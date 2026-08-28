@@ -1,0 +1,654 @@
+:root {
+  --ink: #2b1b16;
+  --muted-ink: #6f4d36;
+  --gold: #a16f2c;
+  --gold-light: #d8b366;
+  --parchment: #ddc38d;
+  --night: #11101d;
+  --night-blue: #1a243b;
+  --wine: #8a4030;
+  --font-body: "Vazirmatn", Tahoma, sans-serif;
+  --font-display: "Lalezar", "Vazirmatn", sans-serif;
+  --font-shop: "Gulzar", "Lalezar", serif;
+
+  /* Scales the whole ornamental frame; every frame offset derives from it. */
+  --frame-scale: 1;
+  --frame-corner: calc(120px * var(--frame-scale));
+  --frame-band: calc(64px * var(--frame-scale));
+  --frame-rule-outer: calc(18px * var(--frame-scale));
+  --frame-rule-gap: calc(11.2px * var(--frame-scale));
+  --frame-rule-heavy: calc(2px * var(--frame-scale));
+  --frame-rule-light: calc(1.2px * var(--frame-scale));
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 50% 10%, rgb(72 57 47 / 45%), transparent 38%),
+    repeating-linear-gradient(90deg, transparent 0 8px, rgb(0 0 0 / 8%) 9px 10px),
+    linear-gradient(110deg, #251a17, #49352b 48%, #1e1614);
+  font-family: var(--font-body);
+}
+
+.card-stage {
+  min-height: 100vh;
+  display: grid;
+
+  /* "safe" keeps the top of the card reachable when it outgrows a short viewport. */
+  place-items: safe center;
+  padding: 48px 20px;
+}
+
+.frame-defs {
+  position: absolute;
+}
+
+.item-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+
+  width: min(100%, 410px);
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  padding: calc(76px * var(--frame-scale)) calc(70px * var(--frame-scale));
+  border-radius: 14px;
+  text-decoration: none;
+  color: inherit;
+  background:
+    linear-gradient(rgb(98 54 22 / 7%) 1px, transparent 1px),
+    radial-gradient(circle at 13% 14%, rgb(85 45 19 / 13%) 0 2px, transparent 3px),
+    radial-gradient(circle at 87% 68%, rgb(85 45 19 / 12%) 0 1px, transparent 2px),
+    radial-gradient(ellipse at 50% 42%, rgb(240 223 180 / 55%), transparent 66%),
+    var(--parchment);
+  background-size: auto, 43px 47px, 51px 59px, auto, auto;
+  box-shadow:
+    0 20px 48px rgb(0 0 0 / 55%),
+    inset 0 0 46px rgb(90 48 18 / 32%),
+    inset 0 0 0 5px rgb(240 223 180 / 35%),
+    inset 0 0 0 6px #8a6127,
+    inset 0 0 0 9px #4a2d18;
+}
+
+.item-card > :not(.botanical-frame) {
+  position: relative;
+  z-index: 2;
+}
+
+.botanical-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.frame-rule {
+  position: absolute;
+  border-color: #86602c;
+  border-style: solid;
+}
+
+.frame-rule--top,
+.frame-rule--bottom {
+  right: var(--frame-corner);
+  left: var(--frame-corner);
+  height: var(--frame-rule-gap);
+}
+
+.frame-rule--top {
+  top: var(--frame-rule-outer);
+  border-width: var(--frame-rule-heavy) 0 var(--frame-rule-light);
+}
+
+.frame-rule--bottom {
+  bottom: var(--frame-rule-outer);
+  border-width: var(--frame-rule-light) 0 var(--frame-rule-heavy);
+}
+
+.frame-rule--left,
+.frame-rule--right {
+  top: var(--frame-corner);
+  bottom: var(--frame-corner);
+  width: var(--frame-rule-gap);
+}
+
+.frame-rule--left {
+  left: var(--frame-rule-outer);
+  border-width: 0 var(--frame-rule-light) 0 var(--frame-rule-heavy);
+}
+
+.frame-rule--right {
+  right: var(--frame-rule-outer);
+  border-width: 0 var(--frame-rule-heavy) 0 var(--frame-rule-light);
+}
+
+.frame-piece {
+  position: absolute;
+  overflow: visible;
+  filter: drop-shadow(0 1px 1px rgb(58 32 17 / 40%));
+}
+
+.frame-corner {
+  width: var(--frame-corner);
+  height: var(--frame-corner);
+}
+
+.frame-corner--tl {
+  top: 0;
+  left: 0;
+}
+
+.frame-corner--tr {
+  top: 0;
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.frame-corner--bl {
+  bottom: 0;
+  left: 0;
+  transform: scaleY(-1);
+}
+
+.frame-corner--br {
+  right: 0;
+  bottom: 0;
+  transform: scale(-1);
+}
+
+.frame-edge {
+  position: absolute;
+}
+
+.frame-edge--top,
+.frame-edge--bottom {
+  right: var(--frame-corner);
+  left: var(--frame-corner);
+  height: var(--frame-band);
+}
+
+.frame-edge--top {
+  top: 0;
+}
+
+.frame-edge--bottom {
+  bottom: 0;
+  transform: scaleY(-1);
+}
+
+.frame-edge--left,
+.frame-edge--right {
+  top: var(--frame-corner);
+  bottom: var(--frame-corner);
+  width: var(--frame-band);
+}
+
+.frame-edge--left {
+  left: 0;
+}
+
+.frame-edge--right {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.frame-vine {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 1px 1px rgb(58 32 17 / 40%));
+}
+
+.frame-node--h1,
+.frame-node--h2,
+.frame-node--h3,
+.frame-node--h4,
+.frame-node--h5 {
+  top: 0;
+  width: var(--frame-band);
+  height: var(--frame-band);
+  margin-left: calc(var(--frame-band) / -2);
+}
+
+.frame-node--h1 {
+  left: 10%;
+}
+
+.frame-node--h2 {
+  left: 21.7%;
+}
+
+.frame-node--h3 {
+  left: 50%;
+  width: calc(80px * var(--frame-scale));
+  margin-left: calc(-40px * var(--frame-scale));
+}
+
+.frame-node--h4 {
+  left: 78.3%;
+}
+
+.frame-node--h5 {
+  left: 90%;
+}
+
+.frame-node--v1,
+.frame-node--v2,
+.frame-node--v3,
+.frame-node--v4,
+.frame-node--v5,
+.frame-node--v6,
+.frame-node--v7,
+.frame-node--v8,
+.frame-node--v9,
+.frame-node--v10,
+.frame-node--v11 {
+  left: 0;
+  width: var(--frame-band);
+  height: var(--frame-band);
+  margin-top: calc(var(--frame-band) / -2);
+}
+
+.frame-node--v1 {
+  top: 8.333%;
+}
+
+.frame-node--v2 {
+  top: 16.667%;
+}
+
+.frame-node--v3 {
+  top: 25%;
+}
+
+.frame-node--v4 {
+  top: 33.333%;
+}
+
+.frame-node--v5 {
+  top: 41.667%;
+}
+
+.frame-node--v6 {
+  top: 50%;
+  height: calc(80px * var(--frame-scale));
+  margin-top: calc(-40px * var(--frame-scale));
+}
+
+.frame-node--v7 {
+  top: 58.333%;
+}
+
+.frame-node--v8 {
+  top: 66.667%;
+}
+
+.frame-node--v9 {
+  top: 75%;
+}
+
+.frame-node--v10 {
+  top: 83.333%;
+}
+
+.frame-node--v11 {
+  top: 91.667%;
+}
+
+.orn-rule,
+.orn-branch,
+.orn-tendril,
+.orn-stalk {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.orn-rule {
+  stroke: #86602c;
+  stroke-width: 2;
+}
+
+.orn-rule--thin {
+  stroke-width: 1.2;
+}
+
+.orn-branch {
+  stroke: url("#gilt-branch");
+  stroke-width: 2.1;
+  vector-effect: non-scaling-stroke;
+}
+
+.orn-branch--fine {
+  stroke-width: 1.4;
+}
+
+.orn-tendril {
+  stroke: #9a7132;
+  stroke-width: 1.2;
+}
+
+.orn-stalk {
+  stroke: #7c5a28;
+  stroke-width: 1.6;
+}
+
+.orn-leaf-body {
+  fill: url("#leaf-olive");
+  stroke: #47401f;
+  stroke-linejoin: round;
+  stroke-width: 1;
+}
+
+.orn-leaf-body--gilt {
+  fill: url("#leaf-gilt");
+  stroke: #44300f;
+}
+
+.orn-leaf-vein {
+  fill: none;
+  stroke: #f2dcb0;
+  stroke-linecap: round;
+  stroke-opacity: 0.5;
+  stroke-width: 0.7;
+}
+
+.orn-petal path {
+  fill: url("#bloom-rose");
+  stroke: #52281c;
+  stroke-linejoin: round;
+  stroke-width: 0.9;
+}
+
+.orn-petal-crease path {
+  fill: none;
+  stroke: #f0d5a6;
+  stroke-linecap: round;
+  stroke-opacity: 0.4;
+  stroke-width: 0.8;
+}
+
+.orn-bloom-core {
+  fill: #d6ab58;
+  stroke: #573520;
+  stroke-width: 1;
+}
+
+.orn-bloom-pip {
+  fill: #4a271d;
+}
+
+.orn-berry {
+  fill: url("#berry-wine");
+  stroke: #43201a;
+  stroke-width: 1;
+}
+
+.orn-berry-shine {
+  fill: #e0ae76;
+  fill-opacity: 0.7;
+}
+
+.card-header {
+  text-align: center;
+}
+
+.eyebrow,
+.item-type,
+.detail-label,
+.card-footer {
+  font-family: var(--font-display);
+  letter-spacing: 0.04em;
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  color: var(--muted-ink);
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.item-card h2,
+.item-card h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 6vw, 2.45rem);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.15;
+}
+
+.item-card--grid h2 {
+  font-size: clamp(1.05rem, 2.4vw, 1.45rem);
+}
+
+.title-flourish {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 72%;
+  margin: 10px auto 5px;
+  color: var(--gold);
+}
+
+.title-flourish span {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, transparent, currentColor);
+}
+
+.title-flourish span:last-child {
+  background: linear-gradient(to left, transparent, currentColor);
+}
+
+.title-flourish b {
+  font-size: 0.8rem;
+}
+
+.item-type {
+  margin: 0;
+  font-size: 0.64rem;
+  font-weight: 600;
+}
+
+.item-portrait {
+  position: relative;
+  display: grid;
+
+  /* Absorbs the leftover height so the fixed 9:16 card never overflows. */
+  flex: 1;
+  min-height: 0;
+  margin: 22px 0 18px;
+  overflow: hidden;
+  place-items: center;
+  border: 2px solid #5b3c26;
+  border-radius: 48% 48% 6px 6px / 20% 20% 3px 3px;
+  background:
+    radial-gradient(circle at 50% 31%, rgb(221 186 103 / 22%), transparent 34%),
+    radial-gradient(circle at 17% 26%, #e7ca74 0 1px, transparent 2px),
+    radial-gradient(circle at 74% 17%, #e7ca74 0 1px, transparent 2px),
+    radial-gradient(circle at 83% 53%, #e7ca74 0 1px, transparent 2px),
+    linear-gradient(var(--night-blue), var(--night));
+  box-shadow:
+    inset 0 0 0 3px var(--gold-light),
+    inset 0 0 0 5px #49301e,
+    inset 0 -25px 50px #080710;
+}
+
+.portrait-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 42%;
+}
+
+.description {
+  margin: 0;
+  font-size: 1.04rem;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.description .lore-mark {
+  color: var(--gold);
+  margin-inline-end: 0.35em;
+}
+
+.item-card--grid {
+  width: 100%;
+  --frame-scale: 0.55;
+  transition: transform 0.25s ease, filter 0.25s ease, box-shadow 0.25s ease;
+}
+
+.item-card--grid:hover {
+  transform: translateY(-8px);
+  filter: brightness(1.06);
+  box-shadow:
+    0 28px 56px rgb(0 0 0 / 60%),
+    inset 0 0 46px rgb(90 48 18 / 32%),
+    inset 0 0 0 5px rgb(240 223 180 / 35%),
+    inset 0 0 0 6px #8a6127,
+    inset 0 0 0 9px #4a2d18;
+}
+
+.item-card--compact .frame-node--h1,
+.item-card--compact .frame-node--h5 {
+  display: none;
+}
+
+.item-price {
+  margin: 10px 0 0;
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  text-align: center;
+}
+
+.item-price s {
+  margin-inline-start: 0.5rem;
+  color: var(--muted-ink);
+  font-size: 0.8rem;
+}
+
+.wax-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0.35rem 1.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: radial-gradient(circle at 32% 28%, #c45a4a, var(--wine) 58%, #5a241c);
+  color: #f4e2c4;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  box-shadow: 0 4px 0 #4a1c16, inset 0 1px 0 rgb(255 220 180 / 35%);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.wax-seal:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.wax-seal:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+
+.card-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 18px;
+  padding: 12px 0;
+  border-top: 1px solid rgb(91 60 38 / 70%);
+  border-bottom: 1px solid rgb(91 60 38 / 70%);
+  text-align: center;
+}
+
+.details > div + div {
+  border-inline-start: 1px solid rgb(91 60 38 / 45%);
+}
+
+.detail-label {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--muted-ink);
+  font-size: 0.55rem;
+  font-weight: 700;
+}
+
+.details strong {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding-top: 14px;
+  color: var(--muted-ink);
+  font-size: 0.57rem;
+  font-weight: 700;
+}
+
+.card-footer p {
+  margin: 0;
+}
+
+.card-footer span {
+  color: var(--gold);
+  font-size: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item-card--grid {
+    transition: none;
+  }
+
+  .item-card--grid:hover {
+    transform: none;
+  }
+}
+
+@media (max-width: 440px) {
+  .card-stage {
+    padding: 18px 10px;
+  }
+
+  .item-card {
+    --frame-scale: 0.74;
+  }
+
+  .frame-node--h1,
+  .frame-node--h5 {
+    display: none;
+  }
+
+  /* Keep the widest lines clear of the corner flourishes. */
+  .eyebrow {
+    font-size: 0.58rem;
+    letter-spacing: 0.07em;
+  }
+
+  .card-footer {
+    gap: 12px;
+    font-size: 0.52rem;
+  }
+}

@@ -1,0 +1,22 @@
+version: "3.8"
+
+services:
+  db:
+    image: postgres:17
+    container_name: magic-cottage-db
+    environment:
+      POSTGRES_USER: cottage
+      POSTGRES_PASSWORD: cottage
+      POSTGRES_DB: magic_cottage
+    ports:
+      - "5432:5432"
+    volumes:
+      - cottage_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cottage -d magic_cottage"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  cottage_pg:

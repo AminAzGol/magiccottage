@@ -1,0 +1,22 @@
+import { Module } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { JwtModule } from "@nestjs/jwt";
+import { AdminAuthController } from "./admin-auth.controller";
+import { AdminAuthService } from "./admin-auth.service";
+import { AdminController } from "./admin.controller";
+import { JwtAuthGuard } from "../common/jwt-auth.guard";
+
+@Module({
+  imports: [
+    JwtModule.registerAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        secret: config.getOrThrow<string>("JWT_SECRET"),
+        signOptions: { expiresIn: config.get("JWT_EXPIRES") ?? "7d" },
+      }),
+    }),
+  ],
+  controllers: [AdminAuthController, AdminController],
+  providers: [AdminAuthService, JwtAuthGuard],
+})
+export class AdminModule {}

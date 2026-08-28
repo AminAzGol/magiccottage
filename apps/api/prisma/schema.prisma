@@ -1,0 +1,127 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum OrderStatus {
+  PENDING_REVIEW
+  CONFIRMED
+  AWAITING_PAYMENT
+  PACKING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+model Category {
+  id          String    @id @default(uuid())
+  slug        String    @unique
+  name        String
+  description String?
+  sortOrder   Int       @default(0)
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Tag {
+  id        String    @id @default(uuid())
+  slug      String    @unique
+  name      String
+  products  Product[]
+  createdAt DateTime  @default(now())
+}
+
+model Product {
+  id             String         @id @default(uuid())
+  slug           String         @unique
+  name           String
+  collectionLine String
+  subtitle       String
+  description    String
+  catalogNo      String         @unique
+  origin         String
+  property       String
+  weightGram     Int
+  priceToman     Int
+  compareAtToman Int?
+  stock          Int            @default(0)
+  isFeatured     Boolean        @default(false)
+  isActive       Boolean        @default(true)
+  categoryId     String
+  category       Category       @relation(fields: [categoryId], references: [id])
+  images         ProductImage[]
+  tags           Tag[]
+  orderItems     OrderItem[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([categoryId])
+  @@index([isActive, isFeatured])
+}
+
+model ProductImage {
+  id        String  @id @default(uuid())
+  url       String
+  alt       String
+  sortOrder Int     @default(0)
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model ShippingMethod {
+  id            String  @id @default(uuid())
+  name          String
+  priceToman    Int
+  estimatedDays Int
+  isActive      Boolean @default(true)
+  orders        Order[]
+}
+
+model Order {
+  id               String         @id @default(uuid())
+  code             String         @unique
+  fullName         String
+  phone            String
+  province         String
+  city             String
+  addressLine      String
+  postalCode       String
+  notes            String?
+  shippingMethodId String?
+  shippingMethod   ShippingMethod? @relation(fields: [shippingMethodId], references: [id], onDelete: SetNull)
+  shippingName     String
+  subtotalToman    Int
+  shippingToman    Int
+  totalToman       Int
+  status           OrderStatus    @default(PENDING_REVIEW)
+  items            OrderItem[]
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([phone])
+  @@index([status])
+}
+
+model OrderItem {
+  id             String   @id @default(uuid())
+  orderId        String
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId      String?
+  product        Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName    String
+  unitPriceToman Int
+  quantity       Int
+}
+
+model AdminUser {
+  id           String   @id @default(uuid())
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+}

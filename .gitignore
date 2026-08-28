@@ -1,0 +1,13 @@
+node_modules
+dist
+build
+.env
+.env.local
+*.log
+.DS_Store
+apps/api/uploads/*
+!apps/api/uploads/.gitkeep
+apps/api/src/generated
+.vscode
+coverage
+*.tsbuildinfo
