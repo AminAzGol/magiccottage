@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Enchanted Item Card Template</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="card-stage">
+      <article class="item-card" aria-label="Enchanted item card template">
+        <svg
+          class="botanical-frame"
+          viewBox="0 0 410 680"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="leaf-green" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#b39b55" />
+              <stop offset=".55" stop-color="#76662e" />
+              <stop offset="1" stop-color="#4d421f" />
+            </linearGradient>
+            <linearGradient id="leaf-gold" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#e1c47a" />
+              <stop offset=".5" stop-color="#ad7b35" />
+              <stop offset="1" stop-color="#765021" />
+            </linearGradient>
+            <radialGradient id="flower-wine">
+              <stop offset="0" stop-color="#d2a15b" />
+              <stop offset=".28" stop-color="#9b4e35" />
+              <stop offset="1" stop-color="#5d291f" />
+            </radialGradient>
+            <filter id="botanical-shadow" x="-30%" y="-30%" width="160%" height="160%">
+              <feDropShadow dx="0" dy="1.2" stdDeviation=".8" flood-color="#2f1b11" flood-opacity=".55" />
+            </filter>
+
+            <g id="leaf" fill="url(#leaf-green)" stroke="#453a1c" stroke-linejoin="round">
+              <path d="M0 0C4-11 14-17 25-14 23-3 16 5 0 0Z" />
+              <path fill="none" stroke="#e0bd6e" stroke-width=".65" d="M2-1c8-4 13-7 20-11M11-6l2-6M15-8l5 1" />
+            </g>
+            <g id="leaf-small" fill="url(#leaf-gold)" stroke="#49341d" stroke-linejoin="round">
+              <path d="M0 0C3-8 10-12 17-10 15-2 9 3 0 0Z" />
+              <path fill="none" stroke="#ecd08a" stroke-width=".6" d="M2-1 14-8" />
+            </g>
+            <g id="flower" fill="url(#flower-wine)" stroke="#51291d" stroke-linejoin="round">
+              <path d="M0 0C-11-3-15-12-10-18-2-18 2-11 0 0Z" />
+              <path d="M0 0C6-10 16-11 20-4 17 4 9 6 0 0Z" />
+              <path d="M0 0C7 8 5 18-3 20-10 14-9 6 0 0Z" />
+              <path d="M0 0C-9 7-18 3-18-5-12-11-5-8 0 0Z" />
+              <circle fill="#d0a451" stroke="#56351f" r="4.5" />
+              <circle fill="#4a271d" stroke="none" r="1.5" />
+            </g>
+            <g id="berries">
+              <path fill="none" stroke="#684921" stroke-width="1.2" d="M0 4C0-4-4-9-9-13M0 1C5-5 8-10 9-15" />
+              <circle fill="#713024" stroke="#48271d" cx="-10" cy="-14" r="4" />
+              <circle fill="#713024" stroke="#48271d" cx="0" cy="-7" r="4.3" />
+              <circle fill="#713024" stroke="#48271d" cx="10" cy="-16" r="3.6" />
+              <circle fill="#d29a62" stroke="none" cx="-11" cy="-15" r="1" />
+              <circle fill="#d29a62" stroke="none" cx="-1" cy="-8" r="1" />
+            </g>
+            <g id="corner-spray" fill="none" stroke="#755326" stroke-linecap="round">
+              <path class="branch" d="M18 91C25 58 38 33 70 17M21 74C43 68 61 58 76 42M27 48C31 32 41 20 57 12" />
+              <path class="tendril" d="M46 48c18-4 22 12 13 17-8 4-15-4-9-10" />
+              <use href="#leaf" transform="translate(26 72) rotate(-82) scale(.8)" />
+              <use href="#leaf" transform="translate(37 55) rotate(-57) scale(.72)" />
+              <use href="#leaf" transform="translate(51 36) rotate(-38) scale(.65)" />
+              <use href="#leaf" transform="translate(28 42) rotate(-104) scale(.65)" />
+              <use href="#leaf-small" transform="translate(47 64) rotate(125)" />
+              <use href="#leaf-small" transform="translate(59 26) rotate(135)" />
+              <use href="#flower" transform="translate(22 84) scale(.58)" />
+              <use href="#berries" transform="translate(66 45) rotate(15) scale(.65)" />
+            </g>
+            <g id="side-garden" fill="none" stroke="#755326" stroke-linecap="round">
+              <path class="branch" d="M29 84C8 128 47 164 25 210S5 294 28 339 49 426 26 469 7 551 29 596" />
+              <path class="branch branch--fine" d="M28 151c-19 9-20 28-5 35M28 276c20 11 20 29 5 38M27 410c-20 10-21 29-5 38M27 525c18 9 19 25 6 35" />
+              <path class="tendril" d="M24 225c-22 0-23-24-7-25 11-1 13 12 5 15M29 357c21 1 22 24 7 25-11 0-13-12-5-16M25 480c-20 1-21-21-7-22 10-1 12 10 5 14" />
+
+              <use href="#leaf" transform="translate(28 111) rotate(-116) scale(.66)" />
+              <use href="#leaf" transform="translate(24 151) rotate(77) scale(.7)" />
+              <use href="#leaf" transform="translate(27 196) rotate(-107) scale(.6)" />
+              <use href="#leaf" transform="translate(25 247) rotate(72) scale(.72)" />
+              <use href="#leaf" transform="translate(26 298) rotate(-112) scale(.66)" />
+              <use href="#leaf" transform="translate(29 350) rotate(76) scale(.62)" />
+              <use href="#leaf" transform="translate(26 399) rotate(-110) scale(.7)" />
+              <use href="#leaf" transform="translate(24 451) rotate(72) scale(.63)" />
+              <use href="#leaf" transform="translate(27 500) rotate(-108) scale(.72)" />
+              <use href="#leaf" transform="translate(25 548) rotate(75) scale(.64)" />
+              <use href="#leaf" transform="translate(29 582) rotate(-112) scale(.68)" />
+
+              <use href="#leaf-small" transform="translate(15 177) rotate(-56) scale(.9)" />
+              <use href="#leaf-small" transform="translate(38 320) rotate(133) scale(.9)" />
+              <use href="#leaf-small" transform="translate(14 433) rotate(-47) scale(.9)" />
+              <use href="#leaf-small" transform="translate(37 563) rotate(132) scale(.85)" />
+
+              <use href="#flower" transform="translate(25 218) scale(.47)" />
+              <use href="#flower" transform="translate(29 472) rotate(30) scale(.44)" />
+              <use href="#berries" transform="translate(23 137) rotate(-18) scale(.54)" />
+              <use href="#berries" transform="translate(31 377) rotate(20) scale(.52)" />
+            </g>
+            <g id="center-ornament" fill="none" stroke="#755326" stroke-linecap="round">
+              <path class="branch" d="M0 0C-24-21-49-21-70-4M0 0C24-21 49-21 70-4" />
+              <path class="tendril" d="M-59-6c-17-9-29 5-20 15 7 8 18 1 13-7M59-6c17-9 29 5 20 15-7 8-18 1-13-7" />
+              <use href="#leaf" transform="translate(-27 -12) rotate(155) scale(.66)" />
+              <use href="#leaf" transform="translate(27 -12) rotate(25) scale(.66)" />
+              <use href="#leaf-small" transform="translate(-52 -11) rotate(131) scale(.9)" />
+              <use href="#leaf-small" transform="translate(52 -11) rotate(49) scale(.9)" />
+              <use href="#flower" transform="scale(.75)" />
+            </g>
+          </defs>
+
+          <rect class="frame-line frame-line--outer" x="10" y="10" width="390" height="660" rx="14" />
+          <rect class="frame-line frame-line--middle" x="15" y="15" width="380" height="650" rx="11" />
+          <rect class="frame-line frame-line--inner" x="22" y="22" width="366" height="636" rx="8" />
+
+          <g class="frame-art" fill="none" stroke="#755326" stroke-linecap="round" filter="url(#botanical-shadow)">
+            <use href="#side-garden" />
+            <use href="#side-garden" transform="translate(410 0) scale(-1 1)" />
+
+            <use href="#corner-spray" />
+            <use href="#corner-spray" transform="translate(410 0) scale(-1 1)" />
+            <use href="#corner-spray" transform="translate(0 680) scale(1 -1)" />
+            <use href="#corner-spray" transform="translate(410 680) scale(-1 -1)" />
+
+            <g class="top-garland">
+              <path class="branch" d="M92 29c34-13 57 7 84-4M318 29c-34-13-57 7-84-4" />
+              <use href="#leaf-small" transform="translate(112 27) rotate(160)" />
+              <use href="#leaf-small" transform="translate(143 29) rotate(15)" />
+              <use href="#leaf-small" transform="translate(298 27) rotate(20) scale(-1 1)" />
+              <use href="#leaf-small" transform="translate(267 29) rotate(165) scale(-1 1)" />
+              <use href="#center-ornament" transform="translate(205 30)" />
+            </g>
+
+            <g class="bottom-garland" transform="translate(0 680) scale(1 -1)">
+              <path class="branch" d="M92 29c34-13 57 7 84-4M318 29c-34-13-57 7-84-4" />
+              <use href="#leaf-small" transform="translate(112 27) rotate(160)" />
+              <use href="#leaf-small" transform="translate(143 29) rotate(15)" />
+              <use href="#leaf-small" transform="translate(298 27) rotate(20) scale(-1 1)" />
+              <use href="#leaf-small" transform="translate(267 29) rotate(165) scale(-1 1)" />
+              <use href="#center-ornament" transform="translate(205 30)" />
+            </g>
+          </g>
+        </svg>
+
+        <header class="card-header">
+          <p class="eyebrow">The Enchanted Collection</p>
+          <h1>Item Name</h1>
+          <div class="title-flourish" aria-hidden="true">
+            <span></span><b>✦</b><span></span>
+          </div>
+          <p class="item-type">Item type · Rarity</p>
+        </header>
+
+        <section class="item-portrait" aria-label="Item artwork placeholder">
+          <div class="moon" aria-hidden="true"></div>
+          <div class="portrait-placeholder">
+            <span class="spark spark--one">✦</span>
+            <span class="spark spark--two">·</span>
+            <span class="spark spark--three">✧</span>
+            <svg viewBox="0 0 140 190" role="img" aria-label="Artwork placeholder">
+              <path
+                d="M53 24h34v15l-7 8v15c28 10 38 34 38 65 0 33-18 47-48 47s-48-14-48-47c0-31 10-55 38-65V47l-7-8V24Z"
+              />
+              <path d="M48 23h44M58 48h24M33 120c19 9 55 9 74 0" />
+              <circle cx="70" cy="112" r="21" />
+              <path d="m70 96 5 11 12 2-9 8 2 12-10-6-10 6 2-12-9-8 12-2 5-11Z" />
+            </svg>
+            <p>Item artwork</p>
+          </div>
+        </section>
+
+        <section class="card-copy">
+          <p class="description">
+            A short, atmospheric description of the item and the story it carries.
+            Replace this text with your own lore.
+          </p>
+
+          <div class="details">
+            <div>
+              <span class="detail-label">Origin</span>
+              <strong>Unknown</strong>
+            </div>
+            <div>
+              <span class="detail-label">Property</span>
+              <strong>Undiscovered</strong>
+            </div>
+            <div>
+              <span class="detail-label">Value</span>
+              <strong>—</strong>
+            </div>
+          </div>
+        </section>
+
+        <footer class="card-footer">
+          <span aria-hidden="true">☾</span>
+          <p>Catalog No. 000</p>
+          <span aria-hidden="true">☽</span>
+        </footer>
+      </article>
+    </main>
+  </body>
+</html>
