@@ -1,0 +1,100 @@
+import type { Category, Paginated, ProductCard, Tag } from "./types";
+
+const API_ORIGIN = process.env.API_ORIGIN ?? "http://localhost:3000";
+const REVALIDATE = 60;
+
+export class CatalogError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message);
+  }
+}
+
+async function catalogGet<T>(path: string): Promise<T> {
+  const res = await fetch(`${API_ORIGIN}/api${path}`, {
+    headers: { accept: "application/json" },
+    next: { revalidate: REVALIDATE },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) {
+    throw new CatalogError("قفسه در دسترس نیست", res.status);
+  }
+  return res.json() as Promise<T>;
+}
+
+export async function getCategories(): Promise<Category[] | null> {
+  try {
+    return await catalogGet<Category[]>("/categories");
+  } catch {
+    return null;
+  }
+}
+
+export async function getTags(): Promise<Tag[] | null> {
+  try {
+    return await catalogGet<Tag[]>("/tags");
+  } catch {
+    return null;
+  }
+}
+
+export async function getProducts(query: URLSearchParams): Promise<Paginated<ProductCard> | null> {
+  try {
+    return await catalogGet<Paginated<ProductCard>>(`/products?${query}`);
+  } catch {
+    return null;
+  }
+}
+
+export async function getFeaturedProducts(): Promise<Paginated<ProductCard> | null> {
+  const query = new URLSearchParams({ featured: "true", pageSize: "4" });
+  return getProducts(query);
+}
+
+export async function getProduct(slug: string): Promise<ProductCard | null> {
+  try {
+    return await catalogGet<ProductCard>(`/products/${encodeURIComponent(slug)}`);
+  } catch (error) {
+    if (error instanceof CatalogError && error.status === 404) return null;
+    return null;
+  }
+}
+
+export async function getRelated(slug: string): Promise<ProductCard[]> {
+  try {
+    return await catalogGet<ProductCard[]>(`/products/${encodeURIComponent(slug)}/related`);
+  } catch {
+    return [];
+  }
+}
+
+export async function getPriceBounds(): Promise<{ min: number; max: number } | null> {
+  try {
+    return await catalogGet<{ min: number; max: number }>("/products/price-bounds");
+  } catch {
+    return null;
+  }
+}
+
+export function shopProductQuery(input: {
+  categorySlug?: string;
+  q?: string;
+  tag?: string;
+  sort?: string;
+  minPrice?: string;
+  maxPrice?: string;
+  page?: string;
+}): URLSearchParams {
+  const query = new URLSearchParams();
+  if (input.categorySlug) query.set("category", input.categorySlug);
+  if (input.q) query.set("q", input.q);
+  if (input.tag) query.set("tag", input.tag);
+  if (input.sort) query.set("sort", input.sort);
+  if (input.minPrice) query.set("minPrice", input.minPrice);
+  if (input.maxPrice) query.set("maxPrice", input.maxPrice);
+  query.set("page", input.page || "1");
+  query.set("pageSize", "12");
+  return query;
+}

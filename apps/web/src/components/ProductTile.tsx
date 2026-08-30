@@ -1,8 +1,11 @@
+"use client";
+
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import Link from "next/link";
 import { formatNumberFa } from "@magic-cottage/shared";
 import { CheckIcon, TileCorners } from "./Icons";
 import { Price, discountPercent } from "./Price";
+import { ShopImage } from "./ShopImage";
 import { useCart } from "../lib/cart";
 import type { ProductCard } from "../lib/types";
 
@@ -27,14 +30,14 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
 
   return (
     <article className="tile">
-      <Link className="tile-link" to={`/product/${product.slug}`}>
+      <Link className="tile-link" href={`/product/${product.slug}`}>
         <div className="tile-art">
           {art ? (
-            <img
+            <ShopImage
               src={art.url}
               alt={art.alt || product.name}
-              loading={eager ? "eager" : "lazy"}
-              decoding="async"
+              sizes="(min-width: 900px) 270px, (min-width: 600px) 31vw, 50vw"
+              priority={eager}
             />
           ) : (
             <span className="tile-art-empty" aria-hidden="true">

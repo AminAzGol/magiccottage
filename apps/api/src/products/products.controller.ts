@@ -12,6 +12,11 @@ export class ProductsController {
     return this.products.list(query);
   }
 
+  @Get("price-bounds")
+  priceBounds() {
+    return this.products.priceBounds();
+  }
+
   @Get(":slug/related")
   related(@Param("slug") slug: string) {
     return this.products.related(slug);

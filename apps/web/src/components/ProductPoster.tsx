@@ -1,5 +1,6 @@
 import { formatNumberFa } from "@magic-cottage/shared";
 import { BotanicalFrame } from "./BotanicalFrame";
+import { ShopImage } from "./ShopImage";
 import type { ProductCard } from "../lib/types";
 
 /**
@@ -25,11 +26,12 @@ export function ProductPoster({ product, imageIndex = 0 }: { product: ProductCar
       </header>
       <div className="poster-portrait">
         {art ? (
-          <img
+          <ShopImage
             className="portrait-art"
             src={art.url}
             alt={art.alt || product.name}
-            decoding="async"
+            sizes="(min-width: 760px) 460px, 100vw"
+            priority
           />
         ) : (
           <span className="portrait-empty" aria-hidden="true">

@@ -1,21 +1,19 @@
 import "dotenv/config";
-import { copyFileSync, mkdirSync, existsSync } from "fs";
+import { existsSync } from "fs";
 import { join, resolve } from "path";
 import { PrismaClient } from "../src/generated/prisma/client.js";
 import { PrismaPg } from "@prisma/adapter-pg";
 import * as argon2 from "argon2";
+import { saveOptimizedImage } from "../src/common/optimize-image";
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL as string });
 const prisma = new PrismaClient({ adapter });
 
 const root = resolve(__dirname, "../../..");
-const uploads = join(process.cwd(), "uploads");
 
-function copyImage(from: string, name: string): string {
-  mkdirSync(uploads, { recursive: true });
-  const dest = join(uploads, name);
-  if (existsSync(from)) copyFileSync(from, dest);
-  return `/uploads/${name}`;
+async function copyImage(from: string, basename: string): Promise<string> {
+  if (!existsSync(from)) return `/uploads/${basename}.webp`;
+  return saveOptimizedImage(from, basename);
 }
 
 async function main() {
@@ -28,20 +26,20 @@ async function main() {
   await prisma.shippingMethod.deleteMany();
   await prisma.adminUser.deleteMany();
 
-  const rabbit = copyImage(
+  const rabbit = await copyImage(
     join(root, "assets/Generated Image August 28, 2026 - 7_45PM.png"),
-    "rabbit-mug.png",
+    "rabbit-mug",
   );
-  const cocoa = copyImage(join(root, "refimages/713b7b4648c5aaed330383d127dcaf67.jpg"), "midnight-cocoa.jpg");
-  const felix = copyImage(join(root, "refimages/07391af0777e3c83aa0c629575af7254.jpg"), "felix-felicis.jpg");
-  const kitchen = copyImage(join(root, "refimages/d6399aa651c21df8b31b2cfd51a7abc0.jpg"), "herb-kitchen.jpg");
-  const library = copyImage(join(root, "refimages/d2226b01b933c97b903181e431e7fbc9.jpg"), "moon-library.jpg");
-  const burrow = copyImage(join(root, "refimages/c3f6e85377d6d65f3673aeaf4ad3e830.jpg"), "tree-burrow.jpg");
-  const tavern = copyImage(join(root, "refimages/1efd7ff7273f97c816ad110c8fd41d5a.jpg"), "tavern-hearth.jpg");
-  const potions = copyImage(join(root, "refimages/7caf3756a53745e2a56317e9dc5fdf8b.jpg"), "potion-sheet.jpg");
-  const rabbitAlt = copyImage(
+  const cocoa = await copyImage(join(root, "refimages/713b7b4648c5aaed330383d127dcaf67.jpg"), "midnight-cocoa");
+  const felix = await copyImage(join(root, "refimages/07391af0777e3c83aa0c629575af7254.jpg"), "felix-felicis");
+  const kitchen = await copyImage(join(root, "refimages/d6399aa651c21df8b31b2cfd51a7abc0.jpg"), "herb-kitchen");
+  const library = await copyImage(join(root, "refimages/d2226b01b933c97b903181e431e7fbc9.jpg"), "moon-library");
+  const burrow = await copyImage(join(root, "refimages/c3f6e85377d6d65f3673aeaf4ad3e830.jpg"), "tree-burrow");
+  const tavern = await copyImage(join(root, "refimages/1efd7ff7273f97c816ad110c8fd41d5a.jpg"), "tavern-hearth");
+  const potions = await copyImage(join(root, "refimages/7caf3756a53745e2a56317e9dc5fdf8b.jpg"), "potion-sheet");
+  const rabbitAlt = await copyImage(
     join(root, "assets/Generated Image August 28, 2026 - 7_44PM.png"),
-    "rabbit-mug-alt.png",
+    "rabbit-mug-alt",
   );
 
   const [tea, cocoaCat, vessels, candles, preserves, herbs] = await Promise.all([

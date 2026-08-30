@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { useEffect, useState } from "react";
 
 export type CartLine = { productId: string; quantity: number };
 
@@ -41,6 +42,18 @@ export const useCart = create<CartState>()(
       clear: () => set({ items: [] }),
       count: () => get().items.reduce((sum, item) => sum + item.quantity, 0),
     }),
-    { name: "cottage-cart" },
+    { name: "cottage-cart", skipHydration: true },
   ),
 );
+
+export function useCartReady() {
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const unsub = useCart.persist.onFinishHydration(() => setReady(true));
+    if (useCart.persist.hasHydrated()) setReady(true);
+    return unsub;
+  }, []);
+
+  return ready;
+}

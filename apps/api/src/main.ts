@@ -5,7 +5,11 @@ import { AppModule } from "./app.module";
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  app.useStaticAssets(join(process.cwd(), "uploads"), { prefix: "/uploads/" });
+  app.useStaticAssets(join(process.cwd(), "uploads"), {
+    prefix: "/uploads/",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+    etag: true,
+  });
   app.setGlobalPrefix("api");
   app.enableCors({
     origin: ["http://localhost:5173", "http://127.0.0.1:5173"],

@@ -1,7 +1,10 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client.js";
-import { ProductQuery } from "@magic-cottage/shared";
+import { ProductQuery, toLatinDigits, toPersianDigits } from "@magic-cottage/shared";
 import { PrismaService } from "../prisma/prisma.service";
+
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const publicSelect = {
   id: true,
@@ -30,11 +33,19 @@ export class ProductsService {
   async list(query: ProductQuery) {
     const where: Prisma.ProductWhereInput = { isActive: true };
     if (query.q) {
-      where.OR = [
-        { name: { contains: query.q, mode: "insensitive" } },
-        { description: { contains: query.q, mode: "insensitive" } },
-        { origin: { contains: query.q, mode: "insensitive" } },
-      ];
+      const raw = query.q.trim();
+      const latin = toLatinDigits(raw);
+      const persian = toPersianDigits(latin);
+      const variants = [...new Set([raw, latin, persian].filter(Boolean))];
+      if (variants.length) {
+        const textSearch = variants.flatMap((term) => [
+          { name: { contains: term, mode: "insensitive" as const } },
+          { description: { contains: term, mode: "insensitive" as const } },
+          { origin: { contains: term, mode: "insensitive" as const } },
+          { catalogNo: { contains: term, mode: "insensitive" as const } },
+        ]);
+        where.OR = UUID.test(latin) ? [...textSearch, { id: latin }] : textSearch;
+      }
     }
     if (query.category) where.category = { slug: query.category };
     if (query.tag) where.tags = { some: { slug: query.tag } };
@@ -76,6 +87,21 @@ export class ProductsService {
       pageSize: query.pageSize,
       pageCount: Math.ceil(total / query.pageSize),
     };
+  }
+
+  async priceBounds() {
+    const STEP = 10_000;
+    const agg = await this.prisma.product.aggregate({
+      where: { isActive: true },
+      _min: { priceToman: true },
+      _max: { priceToman: true },
+    });
+    const rawMin = agg._min.priceToman ?? 0;
+    const rawMax = agg._max.priceToman ?? 1_000_000;
+    const min = Math.max(0, Math.floor(rawMin / STEP) * STEP);
+    let max = Math.ceil(rawMax / STEP) * STEP;
+    if (max <= min) max = min + STEP;
+    return { min, max };
   }
 
   async bySlug(slug: string) {

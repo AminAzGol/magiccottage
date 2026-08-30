@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -12,9 +13,7 @@ import {
   UseInterceptors,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
-import { diskStorage } from "multer";
-import { extname, join } from "path";
-import { randomUUID } from "crypto";
+import { memoryStorage } from "multer";
 import {
   updateOrderStatusSchema,
   upsertCategorySchema,
@@ -25,6 +24,7 @@ import {
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { PrismaService } from "../prisma/prisma.service";
+import { saveOptimizedImage } from "../common/optimize-image";
 
 @Controller("admin")
 @UseGuards(JwtAuthGuard)
@@ -194,13 +194,8 @@ export class AdminController {
   @Post("uploads")
   @UseInterceptors(
     FileInterceptor("file", {
-      storage: diskStorage({
-        destination: join(process.cwd(), "uploads"),
-        filename: (_req, file, cb) => {
-          cb(null, `${randomUUID()}${extname(file.originalname).toLowerCase()}`);
-        },
-      }),
-      limits: { fileSize: 5 * 1024 * 1024 },
+      storage: memoryStorage(),
+      limits: { fileSize: 8 * 1024 * 1024 },
       fileFilter: (_req, file, cb) => {
         if (!/^image\/(jpeg|png|webp|gif)$/.test(file.mimetype)) {
           cb(new Error("فقط تصویر مجاز است"), false);
@@ -210,7 +205,9 @@ export class AdminController {
       },
     }),
   )
-  upload(@UploadedFile() file: Express.Multer.File) {
-    return { url: `/uploads/${file.filename}` };
+  async upload(@UploadedFile() file: Express.Multer.File) {
+    if (!file?.buffer) throw new BadRequestException("فایل ارسال نشد");
+    const url = await saveOptimizedImage(file.buffer);
+    return { url };
   }
 }

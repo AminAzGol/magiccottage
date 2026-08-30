@@ -12,9 +12,9 @@
   --danger: #8f2f22;
   --edge: #8a6127;
   --edge-dark: #4a2d18;
-  --font-body: "Vazirmatn", Tahoma, sans-serif;
-  --font-display: "Lalezar", "Vazirmatn", sans-serif;
-  --font-shop: "Gulzar", "Lalezar", serif;
+  --font-body: var(--font-vazirmatn), Tahoma, sans-serif;
+  --font-display: var(--font-lalezar), var(--font-vazirmatn), sans-serif;
+  --font-shop: var(--font-gulzar), var(--font-lalezar), serif;
 
   /* Scales the whole ornamental frame; every frame offset derives from it. */
   --frame-scale: 1;
@@ -475,7 +475,7 @@ body {
   overflow: hidden;
   place-items: center;
   border: 2px solid #5b3c26;
-  border-radius: 48% 48% 6px 6px / 20% 20% 3px 3px;
+  border-radius: 8px;
   background:
     radial-gradient(circle at 50% 31%, rgb(221 186 103 / 22%), transparent 34%),
     radial-gradient(circle at 17% 26%, #e7ca74 0 1px, transparent 2px),
@@ -489,10 +489,6 @@ body {
 }
 
 .portrait-art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
   object-fit: cover;
   object-position: 50% 42%;
 }

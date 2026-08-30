@@ -1,0 +1,87 @@
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 10px 18px;
+  background: linear-gradient(#3d2a1f, #2a1c16);
+  border-bottom: 3px solid var(--edge);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 45%);
+}
+
+.site-header .shop-name {
+  font-size: 1.25rem;
+}
+
+.site-header nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.site-header nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--gold-light);
+  font-family: var(--font-display);
+  text-decoration: none;
+}
+
+.site-header nav a:hover {
+  background: rgb(216 179 102 / 12%);
+}
+
+.site-header nav a.active {
+  background: rgb(216 179 102 / 18%);
+  color: #f8e7c2;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 10px 6px;
+  border-bottom: 1px solid rgb(91 60 38 / 45%);
+  text-align: start;
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.thumb {
+  position: relative;
+  display: block;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.thumb img {
+  object-fit: cover;
+}
+
+.error {
+  margin: 8px 0;
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.panel .error {
+  color: var(--danger);
+}

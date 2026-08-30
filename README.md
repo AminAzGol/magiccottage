@@ -36,7 +36,7 @@ npm run dev:web
 
 ## ساختار
 
-- `apps/web` — React + Vite
+- `apps/web` — Next.js (App Router)
 - `apps/api` — NestJS + Prisma + Postgres
 - `packages/shared` — طرح‌های Zod، قالب تومان و فهرست استان‌ها
 - `design-reference/` — کارت پوستی اصلی
