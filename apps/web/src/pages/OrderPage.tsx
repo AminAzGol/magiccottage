@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLocation, useParams } from "react-router";
-import { ORDER_STATUS_LABELS, formatJalali, formatToman, type OrderStatus } from "@magic-cottage/shared";
+import { Link, useLocation, useParams } from "react-router";
 import { api } from "../lib/api";
+import { OrderDetails } from "../components/OrderDetails";
 import type { Order } from "../lib/types";
 
 export function OrderPage() {
@@ -14,22 +14,54 @@ export function OrderPage() {
     enabled: Boolean(code) && !fromState,
   });
   const order = fromState ?? query.data;
-  if (!order) return <p className="empty">در حال گشودن طومار سفارش…</p>;
+
+  if (query.isError) {
+    return (
+      <div className="empty-state">
+        <p className="empty-state-mark" aria-hidden="true">
+          ✦
+        </p>
+        <h1 className="empty-state-title">این طومار پیدا نشد</h1>
+        <p>کد سفارش را در صفحهٔ پیگیری امتحان کنید.</p>
+        <Link to="/track" className="wax-seal">
+          پیگیری سفارش
+        </Link>
+      </div>
+    );
+  }
+
+  if (!order) {
+    return (
+      <div className="narrow-page" aria-busy="true">
+        <section className="form-panel panel">
+          <span className="skeleton-line" style={{ width: "55%", height: 24 }} />
+          <span className="skeleton-line" style={{ width: "80%" }} />
+          <span className="skeleton-line" style={{ width: "70%" }} />
+        </section>
+      </div>
+    );
+  }
 
   return (
-    <section className="form-panel panel" style={{ textAlign: "center" }}>
-      <div className="wax-seal-hero">
-        <div>
-          سفارش
-          <br />
-          {order.code}
+    <div className="narrow-page">
+      <section className="form-panel panel order-confirm">
+        <div className="wax-seal-hero" aria-hidden="true">
+          <span>مهر کلبه</span>
         </div>
-      </div>
-      <h1>سفارش ثبت شد</h1>
-      <p>پرداختی انجام نشده. به‌زودی برای هماهنگی پرداخت و ارسال با شما تماس می‌گیریم.</p>
-      <p>وضعیت: {ORDER_STATUS_LABELS[order.status as OrderStatus] ?? order.status}</p>
-      <p>تاریخ: {formatJalali(order.createdAt)}</p>
-      <p>مبلغ: {formatToman(order.totalToman)}</p>
-    </section>
+        <h1>سفارش ثبت شد</h1>
+        <p className="panel-intro">
+          پرداختی انجام نشده است. به‌زودی برای هماهنگی پرداخت و ارسال با شما تماس می‌گیریم.
+        </p>
+        <OrderDetails order={order} />
+        <div className="form-actions">
+          <Link to="/track" className="wax-seal wax-seal--ghost">
+            پیگیری سفارش
+          </Link>
+          <Link to="/shop" className="wax-seal">
+            ادامهٔ خرید
+          </Link>
+        </div>
+      </section>
+    </div>
   );
 }

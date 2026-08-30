@@ -2,12 +2,20 @@ import { Link } from "react-router";
 
 export function NotFoundPage() {
   return (
-    <section className="form-panel panel" style={{ textAlign: "center" }}>
-      <h1>این اتاق در کلبه نیست</h1>
-      <p>صفحه پیدا نشد.</p>
-      <Link to="/" className="wax-seal">
-        بازگشت به خانه
-      </Link>
-    </section>
+    <div className="empty-state">
+      <p className="empty-state-mark" aria-hidden="true">
+        ✦
+      </p>
+      <h1 className="empty-state-title">این اتاق در کلبه نیست</h1>
+      <p>صفحه‌ای که دنبالش بودید پیدا نشد.</p>
+      <div className="form-actions">
+        <Link to="/" className="wax-seal wax-seal--ghost">
+          بازگشت به خانه
+        </Link>
+        <Link to="/shop" className="wax-seal">
+          گشتی در فروشگاه
+        </Link>
+      </div>
+    </div>
   );
 }

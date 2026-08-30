@@ -4,6 +4,19 @@ export function toPersianDigits(value: string | number): string {
   return String(value).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
 }
 
+/** Persian/Arabic-Indic digits back to ASCII so typed input passes numeric validation. */
+export function toLatinDigits(value: string): string {
+  return value.replace(/[۰-۹٠-٩]/g, (d) => {
+    const code = d.charCodeAt(0);
+    return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
+  });
+}
+
+export function digitsOnly(value: string, maxLength?: number): string {
+  const stripped = toLatinDigits(value).replace(/\D/g, "");
+  return maxLength ? stripped.slice(0, maxLength) : stripped;
+}
+
 export function formatToman(amount: number): string {
   return `${tomanFormatter.format(amount)} تومان`;
 }

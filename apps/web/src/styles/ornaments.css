@@ -1,12 +1,17 @@
 :root {
   --ink: #2b1b16;
-  --muted-ink: #6f4d36;
+  --muted-ink: #6b4930;
   --gold: #a16f2c;
-  --gold-light: #d8b366;
+  --gold-dark: #6f4413;
+  --gold-light: #e0bd75;
   --parchment: #ddc38d;
   --night: #11101d;
   --night-blue: #1a243b;
   --wine: #8a4030;
+  --moss: #4f6b3a;
+  --danger: #8f2f22;
+  --edge: #8a6127;
+  --edge-dark: #4a2d18;
   --font-body: "Vazirmatn", Tahoma, sans-serif;
   --font-display: "Lalezar", "Vazirmatn", sans-serif;
   --font-shop: "Gulzar", "Lalezar", serif;
@@ -27,59 +32,25 @@
 
 body {
   min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   color: var(--ink);
   background:
     radial-gradient(circle at 50% 10%, rgb(72 57 47 / 45%), transparent 38%),
     repeating-linear-gradient(90deg, transparent 0 8px, rgb(0 0 0 / 8%) 9px 10px),
     linear-gradient(110deg, #251a17, #49352b 48%, #1e1614);
+  background-attachment: fixed;
   font-family: var(--font-body);
-}
-
-.card-stage {
-  min-height: 100vh;
-  display: grid;
-
-  /* "safe" keeps the top of the card reachable when it outgrows a short viewport. */
-  place-items: safe center;
-  padding: 48px 20px;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: rgb(216 179 102 / 25%);
 }
 
 .frame-defs {
   position: absolute;
 }
 
-.item-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-
-  width: min(100%, 410px);
-  aspect-ratio: 9 / 16;
-  overflow: hidden;
-  padding: calc(76px * var(--frame-scale)) calc(70px * var(--frame-scale));
-  border-radius: 14px;
-  text-decoration: none;
-  color: inherit;
-  background:
-    linear-gradient(rgb(98 54 22 / 7%) 1px, transparent 1px),
-    radial-gradient(circle at 13% 14%, rgb(85 45 19 / 13%) 0 2px, transparent 3px),
-    radial-gradient(circle at 87% 68%, rgb(85 45 19 / 12%) 0 1px, transparent 2px),
-    radial-gradient(ellipse at 50% 42%, rgb(240 223 180 / 55%), transparent 66%),
-    var(--parchment);
-  background-size: auto, 43px 47px, 51px 59px, auto, auto;
-  box-shadow:
-    0 20px 48px rgb(0 0 0 / 55%),
-    inset 0 0 46px rgb(90 48 18 / 32%),
-    inset 0 0 0 5px rgb(240 223 180 / 35%),
-    inset 0 0 0 6px #8a6127,
-    inset 0 0 0 9px #4a2d18;
-}
-
-.item-card > :not(.botanical-frame) {
-  position: relative;
-  z-index: 2;
-}
+/* ── Ornamental frame geometry ─────────────────────────────────────────── */
 
 .botanical-frame {
   position: absolute;
@@ -302,6 +273,8 @@ body {
   top: 91.667%;
 }
 
+/* ── Ornament paint ───────────────────────────────────────────────────── */
+
 .orn-rule,
 .orn-branch,
 .orn-tendril,
@@ -395,37 +368,72 @@ body {
   fill-opacity: 0.7;
 }
 
-.card-header {
+/* ── The ornamental collector card (product page showpiece) ────────────── */
+
+.poster {
+  --frame-scale: 0.56;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 440px;
+  margin-inline: auto;
+  overflow: hidden;
+  padding: calc(var(--frame-band) + 16px) calc(var(--frame-band) + 8px);
+  border-radius: 16px;
+  color: var(--ink);
+  background:
+    linear-gradient(rgb(98 54 22 / 7%) 1px, transparent 1px),
+    radial-gradient(circle at 13% 14%, rgb(85 45 19 / 13%) 0 2px, transparent 3px),
+    radial-gradient(circle at 87% 68%, rgb(85 45 19 / 12%) 0 1px, transparent 2px),
+    radial-gradient(ellipse at 50% 42%, rgb(243 228 189 / 60%), transparent 66%),
+    var(--parchment);
+  background-size: auto, 43px 47px, 51px 59px, auto, auto;
+  box-shadow:
+    0 20px 48px rgb(0 0 0 / 55%),
+    inset 0 0 46px rgb(90 48 18 / 32%),
+    inset 0 0 0 5px rgb(240 223 180 / 35%),
+    inset 0 0 0 6px var(--edge),
+    inset 0 0 0 9px var(--edge-dark);
+}
+
+.poster > :not(.botanical-frame) {
+  position: relative;
+  z-index: 2;
+}
+
+.poster--skeleton {
+  aspect-ratio: 3 / 4;
+  background: var(--parchment);
+  opacity: 0.35;
+}
+
+.poster-header {
   text-align: center;
 }
 
 .eyebrow,
 .item-type,
-.detail-label,
-.card-footer {
+.poster-specs dt,
+.poster-footer {
   font-family: var(--font-display);
   letter-spacing: 0.04em;
 }
 
 .eyebrow {
-  margin: 0 0 8px;
+  margin: 0 0 6px;
   color: var(--muted-ink);
-  font-size: 0.66rem;
+  font-size: 0.68rem;
   font-weight: 700;
 }
 
-.item-card h2,
-.item-card h1 {
+.poster h1 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.35rem, 6vw, 2.45rem);
+  font-size: clamp(1.4rem, 5.6vw, 2.3rem);
   font-weight: 400;
-  letter-spacing: 0;
-  line-height: 1.15;
-}
-
-.item-card--grid h2 {
-  font-size: clamp(1.05rem, 2.4vw, 1.45rem);
+  line-height: 1.2;
 }
 
 .title-flourish {
@@ -433,7 +441,7 @@ body {
   align-items: center;
   gap: 9px;
   width: 72%;
-  margin: 10px auto 5px;
+  margin: 8px auto 5px;
   color: var(--gold);
 }
 
@@ -453,18 +461,17 @@ body {
 
 .item-type {
   margin: 0;
-  font-size: 0.64rem;
+  color: var(--muted-ink);
+  font-size: 0.72rem;
   font-weight: 600;
 }
 
-.item-portrait {
+/* A fixed ratio keeps the artwork generous no matter how long the copy is. */
+.poster-portrait {
   position: relative;
   display: grid;
-
-  /* Absorbs the leftover height so the fixed 9:16 card never overflows. */
-  flex: 1;
-  min-height: 0;
-  margin: 22px 0 18px;
+  aspect-ratio: 1 / 1;
+  margin: 18px 0 16px;
   overflow: hidden;
   place-items: center;
   border: 2px solid #5b3c26;
@@ -490,165 +497,82 @@ body {
   object-position: 50% 42%;
 }
 
-.description {
-  margin: 0;
-  font-size: 1.04rem;
-  line-height: 1.35;
-  text-align: center;
+.portrait-empty {
+  color: var(--gold-light);
+  font-size: 2rem;
+  opacity: 0.5;
 }
 
-.description .lore-mark {
-  color: var(--gold);
-  margin-inline-end: 0.35em;
-}
-
-.item-card--grid {
-  width: 100%;
-  --frame-scale: 0.55;
-  transition: transform 0.25s ease, filter 0.25s ease, box-shadow 0.25s ease;
-}
-
-.item-card--grid:hover {
-  transform: translateY(-8px);
-  filter: brightness(1.06);
-  box-shadow:
-    0 28px 56px rgb(0 0 0 / 60%),
-    inset 0 0 46px rgb(90 48 18 / 32%),
-    inset 0 0 0 5px rgb(240 223 180 / 35%),
-    inset 0 0 0 6px #8a6127,
-    inset 0 0 0 9px #4a2d18;
-}
-
-.item-card--compact .frame-node--h1,
-.item-card--compact .frame-node--h5 {
-  display: none;
-}
-
-.item-price {
-  margin: 10px 0 0;
-  color: var(--gold);
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  text-align: center;
-}
-
-.item-price s {
-  margin-inline-start: 0.5rem;
-  color: var(--muted-ink);
-  font-size: 0.8rem;
-}
-
-.wax-seal {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 42px;
-  padding: 0.35rem 1.25rem;
-  border: 0;
-  border-radius: 999px;
-  background: radial-gradient(circle at 32% 28%, #c45a4a, var(--wine) 58%, #5a241c);
-  color: #f4e2c4;
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  box-shadow: 0 4px 0 #4a1c16, inset 0 1px 0 rgb(255 220 180 / 35%);
-  cursor: pointer;
-  text-decoration: none;
-}
-
-.wax-seal:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.wax-seal:not(:disabled):hover {
-  filter: brightness(1.08);
-}
-
-.card-actions {
-  display: flex;
-  justify-content: center;
-  margin-top: 10px;
-}
-
-.details {
+.poster-specs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  margin-top: 18px;
+  margin: 0;
   padding: 12px 0;
   border-top: 1px solid rgb(91 60 38 / 70%);
   border-bottom: 1px solid rgb(91 60 38 / 70%);
   text-align: center;
 }
 
-.details > div + div {
+.poster-specs > div + div {
   border-inline-start: 1px solid rgb(91 60 38 / 45%);
 }
 
-.detail-label {
-  display: block;
+.poster-specs dt {
   margin-bottom: 3px;
   color: var(--muted-ink);
-  font-size: 0.55rem;
+  font-size: 0.6rem;
   font-weight: 700;
 }
 
-.details strong {
-  font-size: 0.9rem;
+.poster-specs dd {
+  margin: 0;
+  font-size: 0.88rem;
   font-weight: 600;
 }
 
-.card-footer {
+.poster-footer {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  padding-top: 14px;
+  gap: 14px;
+  padding-top: 12px;
   color: var(--muted-ink);
-  font-size: 0.57rem;
+  font-size: 0.62rem;
   font-weight: 700;
 }
 
-.card-footer p {
+.poster-footer p {
   margin: 0;
 }
 
-.card-footer span {
+.poster-footer span {
   color: var(--gold);
   font-size: 1rem;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .item-card--grid {
-    transition: none;
-  }
-
-  .item-card--grid:hover {
-    transform: none;
-  }
-}
-
-@media (max-width: 440px) {
-  .card-stage {
-    padding: 18px 10px;
-  }
-
-  .item-card {
-    --frame-scale: 0.74;
+@media (max-width: 380px) {
+  .poster {
+    --frame-scale: 0.5;
   }
 
   .frame-node--h1,
   .frame-node--h5 {
     display: none;
   }
+}
 
-  /* Keep the widest lines clear of the corner flourishes. */
-  .eyebrow {
-    font-size: 0.58rem;
-    letter-spacing: 0.07em;
+@media (min-width: 560px) {
+  .poster {
+    --frame-scale: 0.72;
   }
 
-  .card-footer {
-    gap: 12px;
-    font-size: 0.52rem;
+  .poster-portrait {
+    aspect-ratio: 4 / 5;
+  }
+}
+
+@media (min-width: 1024px) {
+  .poster {
+    --frame-scale: 0.82;
   }
 }
