@@ -1,17 +1,11 @@
+"use client";
+
 import Link from "next/link";
 import { formatNumberFa } from "@magic-cottage/shared";
-import { ShopImage } from "./ShopImage";
+import { MediaCarousel } from "./MediaGallery";
 import { PromoBadge } from "./PromoBadge";
+import { listingMedia } from "../lib/media";
 import type { CollectionCard } from "../lib/types";
-
-const shelfArt: Record<string, string> = {
-  tea: "/uploads/moon-library.webp",
-  cocoa: "/uploads/midnight-cocoa.webp",
-  vessels: "/uploads/rabbit-mug.webp",
-  candles: "/uploads/tavern-hearth.webp",
-  preserves: "/uploads/potion-sheet.webp",
-  herbs: "/uploads/herb-kitchen.webp",
-};
 
 export function CollectionCardLink({
   collection,
@@ -20,12 +14,16 @@ export function CollectionCardLink({
   collection: CollectionCard;
   sizes?: string;
 }) {
-  const src = collection.imageUrl || shelfArt[collection.shelf.slug] || "/hero-kitchen.jpg";
+  const items = listingMedia(collection);
 
   return (
-    <Link href={`/collection/${collection.slug}`} className="collection-card">
-      <ShopImage src={src} alt="" sizes={sizes} />
-      <span className="collection-label">
+    <div className="collection-card">
+      {items.length ? (
+        <MediaCarousel items={items} alt={collection.name} sizes={sizes} />
+      ) : (
+        <span className="tile-art-empty" aria-hidden="true">✦</span>
+      )}
+      <Link href={`/collection/${collection.slug}`} className="collection-label">
         <strong>{collection.name}</strong>
         {collection.discountPercent ? (
           <PromoBadge promo={{ title: `${formatNumberFa(collection.discountPercent)}٪ تخفیف مجموعه` }} />
@@ -34,9 +32,7 @@ export function CollectionCardLink({
         ) : (
           <small>مجموعه</small>
         )}
-      </span>
-    </Link>
+      </Link>
+    </div>
   );
 }
-
-export { shelfArt };

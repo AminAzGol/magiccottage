@@ -101,11 +101,14 @@ export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
 
 const slugField = z.string().trim().min(1).max(80).regex(/^[a-z0-9-]+$/);
 
+const mediaIdsField = z.array(z.string().uuid()).optional();
+
 export const upsertCategorySchema = z.object({
   slug: slugField,
   name: z.string().trim().min(1).max(80),
   description: z.string().trim().max(400).optional(),
   sortOrder: z.number().int().min(0).default(0),
+  mediaIds: mediaIdsField,
 });
 
 export type UpsertCategoryInput = z.infer<typeof upsertCategorySchema>;
@@ -114,12 +117,12 @@ export const upsertCollectionSchema = z.object({
   slug: slugField,
   name: z.string().trim().min(1).max(80),
   description: z.string().trim().max(400).optional(),
-  imageUrl: z.string().trim().max(400).optional(),
   discountPercent: z.number().int().min(0).max(90).nullable().optional(),
   sortOrder: z.number().int().min(0).default(0),
   isActive: z.boolean().default(true),
   shelfId: z.string().uuid(),
   productIds: z.array(z.string().uuid()).optional(),
+  mediaIds: mediaIdsField,
 });
 
 export type UpsertCollectionInput = z.infer<typeof upsertCollectionSchema>;
@@ -204,9 +207,16 @@ export const upsertProductSchema = z.object({
   options: z.array(optionSchema).optional(),
   skus: z.array(skuSchema).optional(),
   pieces: z.array(pieceSchema).optional(),
+  mediaIds: mediaIdsField,
 });
 
 export type UpsertProductInput = z.infer<typeof upsertProductSchema>;
+
+export const updateMediaSchema = z.object({
+  alt: z.string().trim().max(200).optional(),
+});
+
+export type UpdateMediaInput = z.infer<typeof updateMediaSchema>;
 
 export const updateOrderStatusSchema = z.object({
   status: z.enum(ORDER_STATUSES),

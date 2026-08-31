@@ -24,6 +24,61 @@ enum ProductKind {
   VARIANT
 }
 
+enum MediaKind {
+  IMAGE
+  VIDEO
+}
+
+model Media {
+  id          String           @id @default(uuid())
+  url         String           @unique
+  alt         String           @default("")
+  kind        MediaKind
+  mimeType    String?
+  createdAt   DateTime         @default(now())
+  products    ProductMedia[]
+  collections CollectionMedia[]
+  shelves     ShelfMedia[]
+
+  @@index([kind])
+}
+
+model ProductMedia {
+  id        String  @id @default(uuid())
+  sortOrder Int     @default(0)
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  mediaId   String
+  media     Media   @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, mediaId])
+  @@index([productId, sortOrder])
+}
+
+model CollectionMedia {
+  id           String     @id @default(uuid())
+  sortOrder    Int        @default(0)
+  collectionId String
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  mediaId      String
+  media        Media      @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@unique([collectionId, mediaId])
+  @@index([collectionId, sortOrder])
+}
+
+model ShelfMedia {
+  id        String @id @default(uuid())
+  sortOrder Int    @default(0)
+  shelfId   String
+  shelf     Shelf  @relation(fields: [shelfId], references: [id], onDelete: Cascade)
+  mediaId   String
+  media     Media  @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@unique([shelfId, mediaId])
+  @@index([shelfId, sortOrder])
+}
+
 model Shelf {
   id          String       @id @default(uuid())
   slug        String       @unique
@@ -33,6 +88,7 @@ model Shelf {
   products    Product[]
   collections Collection[]
   promotions  Promotion[]
+  gallery     ShelfMedia[]
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
@@ -40,21 +96,21 @@ model Shelf {
 }
 
 model Collection {
-  id              String      @id @default(uuid())
-  slug            String      @unique
+  id              String            @id @default(uuid())
+  slug            String            @unique
   name            String
   description     String?
-  imageUrl        String?
   discountPercent Int?
-  sortOrder       Int         @default(0)
-  isActive        Boolean     @default(true)
+  sortOrder       Int               @default(0)
+  isActive        Boolean           @default(true)
   shelfId         String
-  shelf           Shelf       @relation(fields: [shelfId], references: [id])
+  shelf           Shelf             @relation(fields: [shelfId], references: [id])
   products        Product[]
   promotions      Promotion[]
   orderItems      OrderItem[]
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  gallery         CollectionMedia[]
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 
   @@index([shelfId])
 }
@@ -87,7 +143,7 @@ model Product {
   shelf           Shelf           @relation(fields: [shelfId], references: [id])
   collectionId    String?
   collection      Collection?     @relation(fields: [collectionId], references: [id], onDelete: SetNull)
-  images          ProductImage[]
+  gallery         ProductMedia[]
   tags            Tag[]
   options         ProductOption[]
   skus            ProductSku[]
@@ -99,15 +155,6 @@ model Product {
   @@index([shelfId])
   @@index([collectionId])
   @@index([isActive, isFeatured])
-}
-
-model ProductImage {
-  id        String  @id @default(uuid())
-  url       String
-  alt       String
-  sortOrder Int     @default(0)
-  productId String
-  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
 model ProductOption {

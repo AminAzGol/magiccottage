@@ -1,15 +1,17 @@
 import { Controller, Get } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { flattenGallery, galleryInclude } from "../catalog/media";
 
 @Controller("categories")
 export class CategoriesController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get()
-  list() {
-    return this.prisma.shelf.findMany({
+  async list() {
+    const rows = await this.prisma.shelf.findMany({
       orderBy: { sortOrder: "asc" },
       include: {
+        gallery: galleryInclude,
         _count: {
           select: {
             products: { where: { isActive: true } },
@@ -18,5 +20,6 @@ export class CategoriesController {
         },
       },
     });
+    return rows.map(flattenGallery);
   }
 }

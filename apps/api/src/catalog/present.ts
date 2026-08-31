@@ -1,5 +1,6 @@
 import { computeSellPrice, isPromotionLive, type PromoInput } from "@magic-cottage/shared";
 import type { ProductKind } from "../generated/prisma/client.js";
+import { coverUrl, galleryInclude, presentMedia, type GalleryJoin } from "./media";
 
 export type PromoRow = {
   title: string;
@@ -50,7 +51,7 @@ export type ProductRecord = {
   collectionId: string | null;
   shelf: { id: string; slug: string; name: string };
   collection: { id: string; slug: string; name: string } | null;
-  images: { id: string; url: string; alt: string; sortOrder: number }[];
+  gallery: GalleryJoin[];
   tags: { id: string; slug: string; name: string }[];
   options: Option[];
   skus: Sku[];
@@ -60,7 +61,7 @@ export type ProductRecord = {
 export const productCatalogInclude = {
   shelf: { select: { id: true, slug: true, name: true } },
   collection: { select: { id: true, slug: true, name: true } },
-  images: { orderBy: { sortOrder: "asc" as const } },
+  gallery: galleryInclude,
   tags: { select: { id: true, slug: true, name: true } },
   options: {
     orderBy: { sortOrder: "asc" as const },
@@ -121,6 +122,7 @@ export function presentProduct(product: ProductRecord, promos: PromoRow[]) {
     promotions: inheritedPromos(product, promos),
   });
   const { stock, soldOut } = availability(product);
+  const media = presentMedia(product.gallery);
   return {
     id: product.id,
     slug: product.slug,
@@ -142,7 +144,9 @@ export function presentProduct(product: ProductRecord, promos: PromoRow[]) {
     soldOut,
     shelf: product.shelf,
     collection: product.collection,
-    images: product.images,
+    media,
+    images: media,
+    imageUrl: coverUrl(media),
     tags: product.tags,
     options: product.options.map((option) => ({
       id: option.id,

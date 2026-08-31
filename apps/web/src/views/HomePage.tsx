@@ -2,7 +2,9 @@ import Link from "next/link";
 import { formatNumberFa } from "@magic-cottage/shared";
 import { ShopImage } from "../components/ShopImage";
 import { ProductTile } from "../components/ProductTile";
-import { CollectionCardLink, shelfArt } from "../components/CollectionCardLink";
+import { CollectionCardLink } from "../components/CollectionCardLink";
+import { MediaCarousel } from "../components/MediaGallery";
+import { listingMedia } from "../lib/media";
 import type { Category, CollectionCard, Paginated, ProductCard } from "../lib/types";
 
 const assurances = [
@@ -89,21 +91,28 @@ export function HomePage({
           <p className="notice">قفسه‌ها باز نشد؛ کمی بعد دوباره تلاش کنید.</p>
         ) : (
           <div className="collection-grid">
-            {categories.slice(0, 6).map((category) => (
-              <Link key={category.id} href={`/shop/${category.slug}`} className="collection-card">
-                <ShopImage
-                  src={shelfArt[category.slug] ?? "/hero-kitchen.jpg"}
-                  alt=""
-                  sizes="(min-width: 1024px) 370px, (min-width: 600px) 31vw, 50vw"
-                />
-                <span className="collection-label">
-                  <strong>{category.name}</strong>
-                  {category._count ? (
-                    <small>{formatNumberFa(category._count.products)} قلم</small>
-                  ) : null}
-                </span>
-              </Link>
-            ))}
+            {categories.slice(0, 6).map((category) => {
+              const items = listingMedia(category);
+              return (
+                <div key={category.id} className="collection-card">
+                  {items.length ? (
+                    <MediaCarousel
+                      items={items}
+                      alt={category.name}
+                      sizes="(min-width: 1024px) 370px, (min-width: 600px) 31vw, 50vw"
+                    />
+                  ) : (
+                    <span className="tile-art-empty" aria-hidden="true">✦</span>
+                  )}
+                  <Link href={`/shop/${category.slug}`} className="collection-label">
+                    <strong>{category.name}</strong>
+                    {category._count ? (
+                      <small>{formatNumberFa(category._count.products)} قلم</small>
+                    ) : null}
+                  </Link>
+                </div>
+              );
+            })}
           </div>
         )}
       </section>

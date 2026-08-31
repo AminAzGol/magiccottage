@@ -10,6 +10,8 @@ import { AdminListBar } from "../../components/admin/AdminListBar";
 import { AdminSheet } from "../../components/admin/AdminSheet";
 import { MoneyField } from "../../components/admin/MoneyField";
 import { AdminSearchPick } from "../../components/admin/AdminSearchPick";
+import { ListingMediaField } from "../../components/admin/ListingMediaField";
+import { coverUrl, type MediaItem } from "../../lib/media";
 import type { Category } from "../../lib/types";
 
 type AdminSku = {
@@ -39,7 +41,8 @@ type AdminProduct = {
   collectionId: string | null;
   shelf: { id: string; name: string };
   collection: { id: string; name: string } | null;
-  images: { id: string; url: string; alt: string }[];
+  images: MediaItem[];
+  media?: MediaItem[];
   tags: { id: string }[];
   options: { id: string; name: string; values: { id: string; label: string }[] }[];
   skus: AdminSku[];
@@ -70,6 +73,7 @@ type FormState = {
   optionsText: { name: string; values: string }[];
   skuStocks: { values: string[]; stock: number; isDefault: boolean }[];
   pieces: { name: string; imageUrl: string; isAvailable: boolean }[];
+  media: MediaItem[];
 };
 
 const empty: FormState = {
@@ -94,6 +98,7 @@ const empty: FormState = {
   optionsText: [],
   skuStocks: [],
   pieces: [],
+  media: [],
 };
 
 function cartesian(options: { name: string; values: string[] }[]) {
@@ -185,6 +190,7 @@ export function AdminProductsPage() {
               })
             : undefined,
         pieces: form.kind === "VARIANT" ? form.pieces : undefined,
+        mediaIds: form.media.map((item) => item.id),
       };
       return api(editing ? `/admin/products/${editing}` : "/admin/products", {
         method: editing ? "PATCH" : "POST",
@@ -196,17 +202,6 @@ export function AdminProductsPage() {
       closeSheet();
     },
   });
-
-  async function upload(productId: string, file: File) {
-    const data = new FormData();
-    data.append("file", file);
-    const uploaded = await api<{ url: string }>("/admin/uploads", { method: "POST", body: data });
-    await api(`/admin/products/${productId}/images`, {
-      method: "POST",
-      body: JSON.stringify({ url: uploaded.url, alt: form.name }),
-    });
-    client.invalidateQueries({ queryKey: ["admin", "products"] });
-  }
 
   function loadProduct(product: AdminProduct) {
     setEditing(product.id);
@@ -245,10 +240,11 @@ export function AdminProductsPage() {
         imageUrl: piece.imageUrl ?? "",
         isAvailable: piece.isAvailable,
       })),
+      media: product.media ?? product.images ?? [],
     });
   }
 
-  const editingProduct = (products.data ?? []).find((product) => product.id === editing);
+  const coverSrc = (product: AdminProduct) => coverUrl(product);
 
   return (
     <section className="admin-page">
@@ -287,9 +283,9 @@ export function AdminProductsPage() {
       <div className="admin-cards">
         {filtered.map((product) => (
           <article key={product.id} className="admin-card panel">
-            <div className={`admin-card-photo${product.images[0] ? "" : " is-empty"}`}>
-              {product.images[0] ? (
-                <ShopImage src={product.images[0].url} alt={product.name} sizes="(max-width: 720px) 100vw, 360px" />
+            <div className={`admin-card-photo${coverSrc(product) ? "" : " is-empty"}`}>
+              {coverSrc(product) ? (
+                <ShopImage src={coverSrc(product)!} alt={product.name} sizes="(max-width: 720px) 100vw, 360px" />
               ) : (
                 product.name.slice(0, 1)
               )}
@@ -566,34 +562,7 @@ export function AdminProductsPage() {
             فعال
           </label>
 
-          {editing && editingProduct ? (
-            <div className="admin-kind-block form-row--wide">
-              <span className="admin-field">تصویرها</span>
-              <div className="admin-photos">
-                {editingProduct.images.map((image) => (
-                  <div key={image.id} className="admin-photo">
-                    <ShopImage src={image.url} alt="" sizes="160px" />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        api(`/admin/images/${image.id}`, { method: "DELETE" }).then(() =>
-                          client.invalidateQueries({ queryKey: ["admin", "products"] }),
-                        )
-                      }
-                    >
-                      حذف
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <label className="admin-file">
-                افزودن تصویر
-                <input type="file" accept="image/*" onChange={(e) => e.target.files?.[0] && upload(editing, e.target.files[0])} />
-              </label>
-            </div>
-          ) : (
-            <p className="field-hint form-row--wide">پس از ذخیره می‌توانید تصویر کالا را بگذارید.</p>
-          )}
+          <ListingMediaField value={form.media} onChange={(media) => setForm({ ...form, media })} />
           {save.isError ? <p className="admin-error form-row--wide">ذخیره نشد. فیلدها را بررسی کنید.</p> : null}
         </form>
       </AdminSheet>

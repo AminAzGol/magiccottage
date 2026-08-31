@@ -1,6 +1,7 @@
 import { BadRequestException } from "@nestjs/common";
 import type { UpsertProductInput } from "@magic-cottage/shared";
 import { Prisma, PrismaClient } from "../generated/prisma/client.js";
+import { galleryInclude, syncGallery } from "./media";
 
 type Tx = PrismaClient | Prisma.TransactionClient;
 
@@ -116,12 +117,14 @@ export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?:
     });
   }
 
+  await syncGallery(tx, { productId: product.id }, dto.mediaIds);
+
   return tx.product.findUniqueOrThrow({
     where: { id: product.id },
     include: {
       shelf: true,
       collection: true,
-      images: { orderBy: { sortOrder: "asc" } },
+      gallery: galleryInclude,
       tags: true,
       options: { include: { values: true }, orderBy: { sortOrder: "asc" } },
       skus: { include: { optionValues: true } },

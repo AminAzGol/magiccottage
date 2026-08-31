@@ -10,6 +10,7 @@ import { Price, discountPercent } from "../components/Price";
 import { CheckIcon } from "../components/Icons";
 import { ShopImage } from "../components/ShopImage";
 import { PromoBadge } from "../components/PromoBadge";
+import { listingMedia } from "../lib/media";
 import { useCart } from "../lib/cart";
 import type { ProductCard } from "../lib/types";
 
@@ -120,9 +121,9 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
       <div className="product-layout">
         <div className="product-art">
           <ProductPoster product={product} imageIndex={activeImage} />
-          {product.images.length > 1 ? (
-            <div className="thumb-strip" role="group" aria-label="تصاویر کالا">
-              {product.images.map((image, index) => (
+          {listingMedia(product).length > 1 ? (
+            <div className="thumb-strip" role="group" aria-label="رسانه کالا">
+              {listingMedia(product).map((image, index) => (
                 <button
                   key={image.id}
                   type="button"
@@ -130,11 +131,15 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
                   aria-pressed={index === activeImage}
                   onClick={() => setActiveImage(index)}
                 >
-                  <ShopImage
-                    src={image.url}
-                    alt={image.alt || `${product.name} — تصویر ${index + 1}`}
-                    sizes="62px"
-                  />
+                  {image.kind === "VIDEO" ? (
+                    <video src={image.url} muted playsInline preload="metadata" />
+                  ) : (
+                    <ShopImage
+                      src={image.url}
+                      alt={image.alt || `${product.name} — تصویر ${index + 1}`}
+                      sizes="62px"
+                    />
+                  )}
                 </button>
               ))}
             </div>

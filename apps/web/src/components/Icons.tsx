@@ -95,6 +95,14 @@ export function PlusIcon({ className }: IconProps) {
   );
 }
 
+export function PlayIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false">
+      <path d="M8 6.5v11l10-5.5Z" fill="currentColor" />
+    </svg>
+  );
+}
+
 /** Small botanical corner reused from the ornament sprite to keep tiles on-theme. */
 export function TileCorners() {
   return (

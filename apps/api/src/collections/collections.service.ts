@@ -7,6 +7,7 @@ import {
   productCatalogInclude,
   type ProductRecord,
 } from "../catalog/present";
+import { coverUrl, galleryInclude, presentMedia, type GalleryJoin } from "../catalog/media";
 
 @Injectable()
 export class CollectionsService {
@@ -22,10 +23,10 @@ export class CollectionsService {
       slug: string;
       name: string;
       description: string | null;
-      imageUrl: string | null;
       discountPercent: number | null;
       shelfId: string;
       shelf: { id: string; slug: string; name: string };
+      gallery: GalleryJoin[];
       products: ProductRecord[];
     },
     promos: Awaited<ReturnType<CollectionsService["promos"]>>,
@@ -45,12 +46,14 @@ export class CollectionsService {
       discountPercent: collection.discountPercent,
       promotions: collectionPromos,
     });
+    const media = presentMedia(collection.gallery);
     return {
       id: collection.id,
       slug: collection.slug,
       name: collection.name,
       description: collection.description,
-      imageUrl: collection.imageUrl,
+      media,
+      imageUrl: coverUrl(media),
       discountPercent: collection.discountPercent,
       shelf: collection.shelf,
       products: presented,
@@ -70,6 +73,7 @@ export class CollectionsService {
         orderBy: { sortOrder: "asc" },
         include: {
           shelf: { select: { id: true, slug: true, name: true } },
+          gallery: galleryInclude,
           products: { where: { isActive: true }, include: productCatalogInclude },
         },
       }),
@@ -86,6 +90,7 @@ export class CollectionsService {
         where: { slug, isActive: true },
         include: {
           shelf: { select: { id: true, slug: true, name: true } },
+          gallery: galleryInclude,
           products: { where: { isActive: true }, include: productCatalogInclude },
         },
       }),

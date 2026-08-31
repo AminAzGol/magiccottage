@@ -5,9 +5,10 @@ import Link from "next/link";
 import { formatNumberFa } from "@magic-cottage/shared";
 import { CheckIcon, TileCorners } from "./Icons";
 import { Price, discountPercent } from "./Price";
-import { ShopImage } from "./ShopImage";
 import { PromoBadge } from "./PromoBadge";
+import { MediaCarousel } from "./MediaGallery";
 import { useCart } from "../lib/cart";
+import { listingMedia } from "../lib/media";
 import type { ProductCard } from "../lib/types";
 
 function defaultAdd(product: ProductCard) {
@@ -28,7 +29,7 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const art = product.images[0];
+  const art = listingMedia(product);
   const soldOut = product.soldOut;
   const lowStock = !soldOut && product.stock > 0 && product.stock <= 3 && product.kind === "STANDARD";
   const off = discountPercent(product.priceToman, product.compareAtToman);
@@ -46,12 +47,12 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
 
   return (
     <article className="tile">
-      <Link className="tile-link" href={`/product/${product.slug}`}>
+      <div className="tile-link">
         <div className="tile-art">
-          {art ? (
-            <ShopImage
-              src={art.url}
-              alt={art.alt || product.name}
+          {art.length ? (
+            <MediaCarousel
+              items={art}
+              alt={product.name}
               sizes="(min-width: 900px) 270px, (min-width: 600px) 31vw, 50vw"
               priority={eager}
             />
@@ -67,13 +68,13 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
             <span className="tile-badge">{formatNumberFa(off)}٪ تخفیف</span>
           ) : null}
         </div>
-        <div className="tile-text">
+        <Link className="tile-text" href={`/product/${product.slug}`}>
           {product.promotion ? <PromoBadge promo={product.promotion} /> : null}
           <p className="tile-eyebrow">{eyebrow}</p>
           <h3 className="tile-name">{product.name}</h3>
           <p className="tile-sub">{product.subtitle}</p>
-        </div>
-      </Link>
+        </Link>
+      </div>
       <div className="tile-foot">
         <Price toman={product.priceToman} compareAt={product.compareAtToman} size="sm" />
         {lowStock ? (

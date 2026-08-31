@@ -1,15 +1,16 @@
+"use client";
+
+import { useState } from "react";
 import { formatNumberFa } from "@magic-cottage/shared";
 import { BotanicalFrame } from "./BotanicalFrame";
-import { ShopImage } from "./ShopImage";
+import { MediaFrame, MediaLightbox } from "./MediaGallery";
+import { listingMedia } from "../lib/media";
 import type { ProductCard } from "../lib/types";
 
-/**
- * The full ornamental "collector card". It is deliberately art-forward: the long
- * description and buying controls live outside so the portrait keeps a fixed,
- * generous share of the card on every screen.
- */
 export function ProductPoster({ product, imageIndex = 0 }: { product: ProductCard; imageIndex?: number }) {
-  const art = product.images[imageIndex] ?? product.images[0];
+  const items = listingMedia(product);
+  const art = items[imageIndex] ?? items[0];
+  const [lightbox, setLightbox] = useState<number | null>(null);
 
   return (
     <article className="poster">
@@ -26,12 +27,13 @@ export function ProductPoster({ product, imageIndex = 0 }: { product: ProductCar
       </header>
       <div className="poster-portrait">
         {art ? (
-          <ShopImage
-            className="portrait-art"
-            src={art.url}
-            alt={art.alt || product.name}
+          <MediaFrame
+            item={art}
+            alt={product.name}
             sizes="(min-width: 760px) 460px, 100vw"
             priority
+            className="portrait-art"
+            onImageClick={() => setLightbox(imageIndex)}
           />
         ) : (
           <span className="portrait-empty" aria-hidden="true">
@@ -58,6 +60,15 @@ export function ProductPoster({ product, imageIndex = 0 }: { product: ProductCar
         <p>شمارهٔ کاتالوگ {product.catalogNo}</p>
         <span aria-hidden="true">☽</span>
       </footer>
+      {lightbox !== null && items.length ? (
+        <MediaLightbox
+          items={items}
+          index={lightbox}
+          alt={product.name}
+          onClose={() => setLightbox(null)}
+          onIndex={setLightbox}
+        />
+      ) : null}
     </article>
   );
 }

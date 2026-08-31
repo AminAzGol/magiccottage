@@ -19,7 +19,10 @@ async function copyImage(from: string, basename: string): Promise<string> {
 async function main() {
   await prisma.orderItem.deleteMany();
   await prisma.order.deleteMany();
-  await prisma.productImage.deleteMany();
+  await prisma.productMedia.deleteMany();
+  await prisma.collectionMedia.deleteMany();
+  await prisma.shelfMedia.deleteMany();
+  await prisma.media.deleteMany();
   await prisma.productPiece.deleteMany();
   await prisma.productSku.deleteMany();
   await prisma.productOptionValue.deleteMany();
@@ -49,24 +52,79 @@ async function main() {
     "rabbit-mug-alt",
   );
 
+  async function mediaId(url: string, alt: string) {
+    const existing = await prisma.media.findUnique({ where: { url } });
+    if (existing) return existing.id;
+    const row = await prisma.media.create({
+      data: { url, alt, kind: "IMAGE", mimeType: "image/webp" },
+    });
+    return row.id;
+  }
+
+  const rabbitMedia = await mediaId(rabbit, "ماگ سرامیکی با نقش خرگوش سفید");
+  const rabbitAltMedia = await mediaId(rabbitAlt, "نمای دیگر ماگ خرگوش");
+  const cocoaMedia = await mediaId(cocoa, "دستور کاکائوی نیمه‌شب");
+  const felixMedia = await mediaId(felix, "شیشهٔ معجون سعادت روی پوست کهنه");
+  const kitchenMedia = await mediaId(kitchen, "آشپزخانه با دسته‌های گیاه خشک");
+  const libraryMedia = await mediaId(library, "کتابخانهٔ گرم زیر نور ماه");
+  const burrowMedia = await mediaId(burrow, "کلبهٔ گرم زیر ریشهٔ درخت");
+  const tavernMedia = await mediaId(tavern, "اجاق گرم مهمانخانه");
+  const potionsMedia = await mediaId(potions, "کارت‌های شیشه و معجون");
+
   const [tea, cocoaCat, vessels, candles, preserves, herbs] = await Promise.all([
     prisma.shelf.create({
-      data: { slug: "tea", name: "چای و دمنوش", description: "برگ‌ها و گل‌هایی که شب‌های کلبه را گرم می‌کنند", sortOrder: 1 },
+      data: {
+        slug: "tea",
+        name: "چای و دمنوش",
+        description: "برگ‌ها و گل‌هایی که شب‌های کلبه را گرم می‌کنند",
+        sortOrder: 1,
+        gallery: { create: [{ mediaId: libraryMedia, sortOrder: 0 }] },
+      },
     }),
     prisma.shelf.create({
-      data: { slug: "cocoa", name: "شکلات و کاکائو", description: "نوشیدنی‌های نیمه‌شب و معجون‌های شیرین", sortOrder: 2 },
+      data: {
+        slug: "cocoa",
+        name: "شکلات و کاکائو",
+        description: "نوشیدنی‌های نیمه‌شب و معجون‌های شیرین",
+        sortOrder: 2,
+        gallery: { create: [{ mediaId: cocoaMedia, sortOrder: 0 }] },
+      },
     }),
     prisma.shelf.create({
-      data: { slug: "vessels", name: "ظروف و ماگ", description: "فنجان‌ها و کاسه‌هایی با نقش‌های کهن", sortOrder: 3 },
+      data: {
+        slug: "vessels",
+        name: "ظروف و ماگ",
+        description: "فنجان‌ها و کاسه‌هایی با نقش‌های کهن",
+        sortOrder: 3,
+        gallery: { create: [{ mediaId: rabbitMedia, sortOrder: 0 }] },
+      },
     }),
     prisma.shelf.create({
-      data: { slug: "candles", name: "شمع و بخور", description: "نور زرد شمع و بوی چوب و صمغ", sortOrder: 4 },
+      data: {
+        slug: "candles",
+        name: "شمع و بخور",
+        description: "نور زرد شمع و بوی چوب و صمغ",
+        sortOrder: 4,
+        gallery: { create: [{ mediaId: tavernMedia, sortOrder: 0 }] },
+      },
     }),
     prisma.shelf.create({
-      data: { slug: "preserves", name: "مربا و عسل", description: "شیشه‌های کوچک از باغ و کندو", sortOrder: 5 },
+      data: {
+        slug: "preserves",
+        name: "مربا و عسل",
+        description: "شیشه‌های کوچک از باغ و کندو",
+        sortOrder: 5,
+        gallery: { create: [{ mediaId: potionsMedia, sortOrder: 0 }] },
+      },
     }),
     prisma.shelf.create({
-      data: { slug: "herbs", name: "گیاهان خشک", description: "دسته‌های آویخته از سقف آشپزخانه", sortOrder: 6 },
+      data: {
+        slug: "herbs",
+        name: "گیاهان خشک",
+        description: "دسته‌های آویخته از سقف آشپزخانه",
+        sortOrder: 6,
+        gallery: { create: [{ mediaId: kitchenMedia, sortOrder: 0 }] },
+      },
     }),
   ]);
 
@@ -75,10 +133,10 @@ async function main() {
       slug: "enchanted",
       name: "مجموعه افسون‌زده",
       description: "سفال‌های دست‌ساز کارگاه کلبه؛ خرید کل مجموعه با تخفیف.",
-      imageUrl: rabbit,
       discountPercent: 15,
       sortOrder: 1,
       shelfId: vessels.id,
+      gallery: { create: [{ mediaId: rabbitMedia, sortOrder: 0 }] },
     },
   });
 
@@ -107,10 +165,10 @@ async function main() {
       shelfId: vessels.id,
       collectionId: enchanted.id,
       tags: { connect: [{ id: rare.id }, { id: cozy.id }] },
-      images: {
+      gallery: {
         create: [
-          { url: rabbit, alt: "ماگ سرامیکی با نقش خرگوش سفید", sortOrder: 0 },
-          { url: rabbitAlt, alt: "نمای دیگر ماگ خرگوش", sortOrder: 1 },
+          { mediaId: rabbitMedia, sortOrder: 0 },
+          { mediaId: rabbitAltMedia, sortOrder: 1 },
         ],
       },
       pieces: {
@@ -139,7 +197,7 @@ async function main() {
       shelfId: vessels.id,
       collectionId: enchanted.id,
       tags: { connect: [{ id: cozy.id }] },
-      images: { create: [{ url: tavern, alt: "فضای گرم مهمانخانه", sortOrder: 0 }] },
+      gallery: { create: [{ mediaId: tavernMedia, sortOrder: 0 }] },
     },
   });
 
@@ -159,7 +217,7 @@ async function main() {
       isFeatured: true,
       shelfId: candles.id,
       tags: { connect: [{ id: cozy.id }, { id: night.id }] },
-      images: { create: [{ url: tavern, alt: "اجاق گرم مهمانخانه", sortOrder: 0 }] },
+      gallery: { create: [{ mediaId: tavernMedia, sortOrder: 0 }] },
     },
   });
 
@@ -206,7 +264,7 @@ async function main() {
     isFeatured: boolean;
     shelfId: string;
     tags: { id: string }[];
-    images: { url: string; alt: string }[];
+    mediaIds: string[];
   }> = [
     {
       slug: "midnight-cocoa",
@@ -222,7 +280,7 @@ async function main() {
       isFeatured: true,
       shelfId: cocoaCat.id,
       tags: [night, ritual],
-      images: [{ url: cocoa, alt: "دستور کاکائوی نیمه‌شب" }],
+      mediaIds: [cocoaMedia],
     },
     {
       slug: "felix-brew",
@@ -238,7 +296,7 @@ async function main() {
       isFeatured: true,
       shelfId: tea.id,
       tags: [rare, ritual],
-      images: [{ url: felix, alt: "شیشهٔ معجون سعادت روی پوست کهنه" }],
+      mediaIds: [felixMedia],
     },
     {
       slug: "lavender-bundles",
@@ -254,7 +312,7 @@ async function main() {
       isFeatured: false,
       shelfId: herbs.id,
       tags: [garden, cozy],
-      images: [{ url: kitchen, alt: "آشپزخانه با دسته‌های گیاه خشک" }],
+      mediaIds: [kitchenMedia],
     },
     {
       slug: "forest-chamomile",
@@ -270,7 +328,7 @@ async function main() {
       isFeatured: false,
       shelfId: tea.id,
       tags: [garden, cozy],
-      images: [{ url: burrow, alt: "کلبهٔ گرم زیر ریشهٔ درخت" }],
+      mediaIds: [burrowMedia],
     },
     {
       slug: "library-incense",
@@ -286,7 +344,7 @@ async function main() {
       isFeatured: false,
       shelfId: candles.id,
       tags: [night, ritual],
-      images: [{ url: library, alt: "کتابخانهٔ گرم زیر نور ماه" }],
+      mediaIds: [libraryMedia],
     },
     {
       slug: "wildflower-honey",
@@ -302,7 +360,7 @@ async function main() {
       isFeatured: true,
       shelfId: preserves.id,
       tags: [garden, rare],
-      images: [{ url: kitchen, alt: "شیشه‌های عسل و گیاه در آشپزخانه" }],
+      mediaIds: [kitchenMedia],
     },
     {
       slug: "rose-jam",
@@ -318,7 +376,7 @@ async function main() {
       isFeatured: false,
       shelfId: preserves.id,
       tags: [garden, cozy],
-      images: [{ url: potions, alt: "کارت‌های شیشه و معجون" }],
+      mediaIds: [potionsMedia],
     },
     {
       slug: "moon-tea",
@@ -334,7 +392,7 @@ async function main() {
       isFeatured: false,
       shelfId: tea.id,
       tags: [night, ritual],
-      images: [{ url: library, alt: "قفسه کتاب در نور ماه" }],
+      mediaIds: [libraryMedia],
     },
     {
       slug: "spice-cocoa-bark",
@@ -350,20 +408,20 @@ async function main() {
       isFeatured: false,
       shelfId: cocoaCat.id,
       tags: [night, cozy],
-      images: [{ url: cocoa, alt: "کاکائو و شکلات نیمه‌شب" }],
+      mediaIds: [cocoaMedia],
     },
   ];
 
   for (const item of standards) {
-    const { tags, images, stock, shelfId, ...data } = item;
+    const { tags, mediaIds, stock, shelfId, ...data } = item;
     await prisma.product.create({
       data: {
         ...data,
         kind: "STANDARD",
         shelfId,
         tags: { connect: tags.map((tag) => ({ id: tag.id })) },
-        images: {
-          create: images.map((image, index) => ({ url: image.url, alt: image.alt, sortOrder: index })),
+        gallery: {
+          create: mediaIds.map((id, index) => ({ mediaId: id, sortOrder: index })),
         },
         skus: { create: [{ stock, isDefault: true }] },
       },

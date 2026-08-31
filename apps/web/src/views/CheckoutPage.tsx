@@ -18,6 +18,7 @@ import { Price } from "../components/Price";
 import { CheckIcon } from "../components/Icons";
 import { SearchSelect } from "../components/SearchSelect";
 import { ShopImage } from "../components/ShopImage";
+import { coverUrl } from "../lib/media";
 import { useCart, useCartReady, cartLineKey, cartProductIds, cartCollectionIds } from "../lib/cart";
 import type { CollectionDetail, Order, Paginated, ProductCard, ShippingMethod } from "../lib/types";
 
@@ -98,15 +99,15 @@ export function CheckoutPage() {
       if (line.kind === "COLLECTION") {
         const collection = byCollection.get(line.collectionId);
         return collection
-          ? { key, name: collection.name, quantity: 1, price: collection.bundlePriceToman, image: collection.imageUrl }
+          ? { key, name: collection.name, quantity: 1, price: collection.bundlePriceToman, image: coverUrl(collection) }
           : null;
       }
       const product = byId.get(line.productId);
       if (!product) return null;
       if (line.kind === "STANDARD") {
-        return { key, name: product.name, quantity: line.quantity, price: product.priceToman, image: product.images[0]?.url ?? null };
+        return { key, name: product.name, quantity: line.quantity, price: product.priceToman, image: coverUrl(product) };
       }
-      return { key, name: product.name, quantity: 1, price: product.priceToman, image: product.images[0]?.url ?? null };
+      return { key, name: product.name, quantity: 1, price: product.priceToman, image: coverUrl(product) };
     })
     .filter((row): row is NonNullable<typeof row> => Boolean(row));
   const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);

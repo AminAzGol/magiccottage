@@ -4,8 +4,9 @@ import Link from "next/link";
 import { formatNumberFa } from "@magic-cottage/shared";
 import { ProductTile } from "../components/ProductTile";
 import { Price } from "../components/Price";
-import { ShopImage } from "../components/ShopImage";
 import { PromoBadge } from "../components/PromoBadge";
+import { MediaCarousel } from "../components/MediaGallery";
+import { listingMedia } from "../lib/media";
 import { useCart } from "../lib/cart";
 import type { CollectionDetail } from "../lib/types";
 
@@ -23,9 +24,13 @@ export function CollectionPage({ collection }: { collection: CollectionDetail })
       </nav>
 
       <header className="collection-hero panel">
-        {collection.imageUrl ? (
+        {listingMedia(collection).length ? (
           <span className="collection-hero-art">
-            <ShopImage src={collection.imageUrl} alt="" sizes="(min-width: 760px) 280px, 40vw" priority />
+            <MediaCarousel
+              items={listingMedia(collection)}
+              alt={collection.name}
+              sizes="(min-width: 760px) 280px, 40vw"
+            />
           </span>
         ) : null}
         <div>

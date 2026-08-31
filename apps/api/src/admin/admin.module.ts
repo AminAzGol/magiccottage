@@ -4,6 +4,7 @@ import { JwtModule } from "@nestjs/jwt";
 import { AdminAuthController } from "./admin-auth.controller";
 import { AdminAuthService } from "./admin-auth.service";
 import { AdminController } from "./admin.controller";
+import { AdminMediaController } from "./admin-media.controller";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
 import { OrdersModule } from "../orders/orders.module";
 
@@ -18,7 +19,7 @@ import { OrdersModule } from "../orders/orders.module";
       }),
     }),
   ],
-  controllers: [AdminAuthController, AdminController],
+  controllers: [AdminAuthController, AdminController, AdminMediaController],
   providers: [AdminAuthService, JwtAuthGuard],
 })
 export class AdminModule {}

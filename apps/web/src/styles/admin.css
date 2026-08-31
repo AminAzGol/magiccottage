@@ -156,6 +156,10 @@
   font-weight: 400;
 }
 
+.admin-sheet .admin-section-title {
+  color: var(--gold-dark);
+}
+
 .admin-page > h1 {
   margin: 4px 2px 2px;
   font-size: 1.55rem;
@@ -774,6 +778,235 @@
   .admin-sheet-foot .wax-seal {
     flex: 0 0 auto;
     min-width: 140px;
+  }
+}
+
+.admin-sheet-root.is-nested {
+  z-index: 55;
+}
+
+.admin-sheet-root.is-nested .admin-sheet {
+  z-index: 56;
+}
+
+.admin-media-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.admin-media-tile {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  overflow: hidden;
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  background: #2a1c16;
+  color: #f8e7c2;
+  text-align: start;
+  cursor: pointer;
+}
+
+.admin-media-tile.is-on {
+  border-color: var(--gold-light);
+  box-shadow: 0 0 0 2px rgb(216 179 102 / 35%);
+}
+
+.admin-media-tile > span {
+  padding: 0 10px 10px;
+  font-size: 0.8rem;
+}
+
+.admin-media-tile img,
+.admin-media-tile video,
+.admin-photo video,
+.admin-cover-preview video {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.admin-media-tile img,
+.admin-media-tile video {
+  position: relative;
+  height: auto;
+}
+
+.admin-media-kind {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(42 28 22 / 78%);
+  color: #f8e7c2;
+  font-size: 0.72rem;
+}
+
+.admin-media-order {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-media-order-item {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 10px;
+  align-items: center;
+}
+
+.admin-media-picker {
+  display: grid;
+  gap: 12px;
+}
+
+.admin-media-detail {
+  display: grid;
+  gap: 12px;
+}
+
+.admin-media-links {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-media-links a {
+  color: var(--gold-dark);
+}
+
+.admin-cover-preview--tall {
+  max-height: 280px;
+  aspect-ratio: 1;
+}
+
+.admin-cover-preview--tall video {
+  aspect-ratio: auto;
+  height: 100%;
+}
+
+.admin-photo video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  object-fit: cover;
+}
+
+.admin-upload {
+  min-width: 0;
+}
+
+.admin-upload-preview {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #2a1c16;
+}
+
+.admin-upload-preview img,
+.admin-upload-preview video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.admin-upload-veil {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px;
+  background: linear-gradient(transparent 30%, rgb(12 8 6 / 78%));
+  pointer-events: none;
+}
+
+.admin-upload-label {
+  color: #f8e7c2;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.admin-upload-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(248 231 194 / 22%);
+}
+
+.admin-upload-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--gold-light);
+  transition: width 0.12s linear;
+}
+
+.admin-upload-preview.is-processing .admin-upload-bar > span {
+  width: 100%;
+  animation: admin-upload-pulse 0.9s ease infinite;
+}
+
+.admin-upload-preview.is-error .admin-upload-veil {
+  background: rgb(70 18 14 / 62%);
+}
+
+.admin-upload-cancel {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(42 28 22 / 78%);
+  color: #f8e7c2;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.admin-upload-caption {
+  display: block;
+  padding: 8px 10px 10px;
+  overflow: hidden;
+  color: #f8e7c2;
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-media-tile.is-upload {
+  cursor: default;
+}
+
+.admin-media-tile.is-upload .admin-upload-preview {
+  border-radius: 14px 14px 0 0;
+}
+
+@keyframes admin-upload-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (min-width: 720px) {
+  .admin-media-grid {
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 

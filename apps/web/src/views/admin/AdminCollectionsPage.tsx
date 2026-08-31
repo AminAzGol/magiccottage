@@ -9,6 +9,8 @@ import { ShopImage } from "../../components/ShopImage";
 import { AdminListBar } from "../../components/admin/AdminListBar";
 import { AdminSheet } from "../../components/admin/AdminSheet";
 import { AdminSearchPick } from "../../components/admin/AdminSearchPick";
+import { ListingMediaField } from "../../components/admin/ListingMediaField";
+import { coverUrl, type MediaItem } from "../../lib/media";
 import type { Category } from "../../lib/types";
 
 type AdminCollection = {
@@ -17,6 +19,7 @@ type AdminCollection = {
   name: string;
   description: string | null;
   imageUrl: string | null;
+  media?: MediaItem[];
   discountPercent: number | null;
   sortOrder: number;
   isActive: boolean;
@@ -32,6 +35,7 @@ const empty = {
   name: "",
   description: "",
   imageUrl: "",
+  media: [] as MediaItem[],
   discountPercent: "" as number | "",
   sortOrder: 0,
   isActive: true,
@@ -89,11 +93,15 @@ export function AdminCollectionsPage() {
       api(editing ? `/admin/collections/${editing}` : "/admin/collections", {
         method: editing ? "PATCH" : "POST",
         body: JSON.stringify({
-          ...form,
+          slug: form.slug,
+          name: form.name,
           description: form.description || undefined,
-          imageUrl: form.imageUrl || undefined,
           discountPercent: form.discountPercent === "" ? null : Number(form.discountPercent),
           sortOrder: Number(form.sortOrder),
+          isActive: form.isActive,
+          shelfId: form.shelfId,
+          productIds: form.productIds,
+          mediaIds: form.media.map((item) => item.id),
         }),
       }),
     onSuccess: () => {
@@ -101,13 +109,6 @@ export function AdminCollectionsPage() {
       closeSheet();
     },
   });
-
-  async function uploadCover(file: File) {
-    const data = new FormData();
-    data.append("file", file);
-    const uploaded = await api<{ url: string }>("/admin/uploads", { method: "POST", body: data });
-    setForm((current) => ({ ...current, imageUrl: uploaded.url }));
-  }
 
   return (
     <section className="admin-page">
@@ -139,9 +140,9 @@ export function AdminCollectionsPage() {
       <div className="admin-cards">
         {filtered.map((item) => (
           <article key={item.id} className="admin-card panel">
-            <div className={`admin-card-photo${item.imageUrl ? "" : " is-empty"}`}>
-              {item.imageUrl ? (
-                <ShopImage src={item.imageUrl} alt={item.name} sizes="(max-width: 720px) 100vw, 360px" />
+            <div className={`admin-card-photo${coverUrl(item) ? "" : " is-empty"}`}>
+              {coverUrl(item) ? (
+                <ShopImage src={coverUrl(item)!} alt={item.name} sizes="(max-width: 720px) 100vw, 360px" />
               ) : (
                 item.name.slice(0, 1)
               )}
@@ -170,6 +171,7 @@ export function AdminCollectionsPage() {
                       name: item.name,
                       description: item.description ?? "",
                       imageUrl: item.imageUrl ?? "",
+                      media: item.media ?? [],
                       discountPercent: item.discountPercent ?? "",
                       sortOrder: item.sortOrder,
                       isActive: item.isActive,
@@ -248,15 +250,7 @@ export function AdminCollectionsPage() {
             <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
             فعال
           </label>
-          <label className="admin-file form-row--wide">
-            تصویر مجموعه
-            {form.imageUrl ? (
-              <div className="admin-cover-preview">
-                <ShopImage src={form.imageUrl} alt="" sizes="320px" />
-              </div>
-            ) : null}
-            <input type="file" accept="image/*" onChange={(e) => e.target.files?.[0] && uploadCover(e.target.files[0])} />
-          </label>
+          <ListingMediaField value={form.media} onChange={(media) => setForm({ ...form, media })} />
           <div className="form-row form-row--wide">
             کالاهای مجموعه
             <AdminSearchPick

@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -8,12 +7,8 @@ import {
   Patch,
   Post,
   Query,
-  UploadedFile,
   UseGuards,
-  UseInterceptors,
 } from "@nestjs/common";
-import { FileInterceptor } from "@nestjs/platform-express";
-import { memoryStorage } from "multer";
 import {
   replaceOrderItemsSchema,
   updateOrderStatusSchema,
@@ -29,19 +24,27 @@ import {
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { PrismaService } from "../prisma/prisma.service";
-import { saveOptimizedImage } from "../common/optimize-image";
 import { writeProduct } from "../catalog/product-write";
 import { OrdersService } from "../orders/orders.service";
+import { flattenGallery, galleryInclude, syncGallery } from "../catalog/media";
 
 const productInclude = {
   shelf: true,
   collection: true,
-  images: { orderBy: { sortOrder: "asc" as const } },
+  gallery: galleryInclude,
   tags: true,
   options: { include: { values: true }, orderBy: { sortOrder: "asc" as const } },
   skus: { include: { optionValues: true } },
   pieces: { orderBy: { sortOrder: "asc" as const } },
 };
+
+const collectionInclude = {
+  shelf: true,
+  gallery: galleryInclude,
+  products: { select: { id: true, name: true } },
+};
+
+const shelfInclude = { gallery: galleryInclude };
 
 @Controller("admin")
 @UseGuards(JwtAuthGuard)
@@ -52,18 +55,19 @@ export class AdminController {
   ) {}
 
   @Get("products")
-  products() {
-    return this.prisma.product.findMany({
+  async products() {
+    const rows = await this.prisma.product.findMany({
       orderBy: { createdAt: "desc" },
       include: productInclude,
     });
+    return rows.map(flattenGallery);
   }
 
   @Post("products")
   createProduct(
     @Body(new ZodValidationPipe(upsertProductSchema)) dto: UpsertProductInput,
   ) {
-    return writeProduct(this.prisma, dto);
+    return this.prisma.$transaction(async (tx) => flattenGallery(await writeProduct(tx, dto)));
   }
 
   @Patch("products/:id")
@@ -71,7 +75,7 @@ export class AdminController {
     @Param("id") id: string,
     @Body(new ZodValidationPipe(upsertProductSchema)) dto: UpsertProductInput,
   ) {
-    return writeProduct(this.prisma, dto, id);
+    return this.prisma.$transaction(async (tx) => flattenGallery(await writeProduct(tx, dto, id)));
   }
 
   @Delete("products/:id")
@@ -79,43 +83,40 @@ export class AdminController {
     return this.prisma.product.delete({ where: { id } });
   }
 
-  @Post("products/:id/images")
-  attachImage(
-    @Param("id") id: string,
-    @Body() body: { url: string; alt?: string },
-  ) {
-    return this.prisma.productImage.create({
-      data: {
-        productId: id,
-        url: body.url,
-        alt: body.alt ?? "",
-      },
-    });
-  }
-
-  @Delete("images/:id")
-  deleteImage(@Param("id") id: string) {
-    return this.prisma.productImage.delete({ where: { id } });
-  }
-
   @Get("categories")
-  categories() {
-    return this.prisma.shelf.findMany({ orderBy: { sortOrder: "asc" } });
+  async categories() {
+    const rows = await this.prisma.shelf.findMany({
+      orderBy: { sortOrder: "asc" },
+      include: shelfInclude,
+    });
+    return rows.map(flattenGallery);
   }
 
   @Post("categories")
-  createCategory(
+  async createCategory(
     @Body(new ZodValidationPipe(upsertCategorySchema)) dto: ReturnType<typeof upsertCategorySchema.parse>,
   ) {
-    return this.prisma.shelf.create({ data: dto });
+    const { mediaIds, ...data } = dto;
+    const row = await this.prisma.$transaction(async (tx) => {
+      const shelf = await tx.shelf.create({ data });
+      await syncGallery(tx, { shelfId: shelf.id }, mediaIds);
+      return tx.shelf.findUniqueOrThrow({ where: { id: shelf.id }, include: shelfInclude });
+    });
+    return flattenGallery(row);
   }
 
   @Patch("categories/:id")
-  updateCategory(
+  async updateCategory(
     @Param("id") id: string,
     @Body(new ZodValidationPipe(upsertCategorySchema)) dto: ReturnType<typeof upsertCategorySchema.parse>,
   ) {
-    return this.prisma.shelf.update({ where: { id }, data: dto });
+    const { mediaIds, ...data } = dto;
+    const row = await this.prisma.$transaction(async (tx) => {
+      await tx.shelf.update({ where: { id }, data });
+      await syncGallery(tx, { shelfId: id }, mediaIds);
+      return tx.shelf.findUniqueOrThrow({ where: { id }, include: shelfInclude });
+    });
+    return flattenGallery(row);
   }
 
   @Delete("categories/:id")
@@ -124,25 +125,30 @@ export class AdminController {
   }
 
   @Get("collections")
-  collections() {
-    return this.prisma.collection.findMany({
+  async collections() {
+    const rows = await this.prisma.collection.findMany({
       orderBy: { sortOrder: "asc" },
-      include: { shelf: true, products: { select: { id: true, name: true } } },
+      include: collectionInclude,
     });
+    return rows.map(flattenGallery);
   }
 
   @Post("collections")
-  createCollection(
+  async createCollection(
     @Body(new ZodValidationPipe(upsertCollectionSchema)) dto: ReturnType<typeof upsertCollectionSchema.parse>,
   ) {
-    const { productIds, ...data } = dto;
-    return this.prisma.collection.create({
-      data: {
-        ...data,
-        products: productIds?.length ? { connect: productIds.map((id) => ({ id })) } : undefined,
-      },
-      include: { shelf: true, products: { select: { id: true, name: true } } },
+    const { productIds, mediaIds, ...data } = dto;
+    const row = await this.prisma.$transaction(async (tx) => {
+      const collection = await tx.collection.create({
+        data: {
+          ...data,
+          products: productIds?.length ? { connect: productIds.map((id) => ({ id })) } : undefined,
+        },
+      });
+      await syncGallery(tx, { collectionId: collection.id }, mediaIds);
+      return tx.collection.findUniqueOrThrow({ where: { id: collection.id }, include: collectionInclude });
     });
+    return flattenGallery(row);
   }
 
   @Patch("collections/:id")
@@ -150,18 +156,22 @@ export class AdminController {
     @Param("id") id: string,
     @Body(new ZodValidationPipe(upsertCollectionSchema)) dto: ReturnType<typeof upsertCollectionSchema.parse>,
   ) {
-    const { productIds, ...data } = dto;
-    if (productIds) {
-      await this.prisma.product.updateMany({ where: { collectionId: id }, data: { collectionId: null } });
-    }
-    return this.prisma.collection.update({
-      where: { id },
-      data: {
-        ...data,
-        products: productIds ? { set: productIds.map((productId) => ({ id: productId })) } : undefined,
-      },
-      include: { shelf: true, products: { select: { id: true, name: true } } },
+    const { productIds, mediaIds, ...data } = dto;
+    const row = await this.prisma.$transaction(async (tx) => {
+      if (productIds) {
+        await tx.product.updateMany({ where: { collectionId: id }, data: { collectionId: null } });
+      }
+      await tx.collection.update({
+        where: { id },
+        data: {
+          ...data,
+          products: productIds ? { set: productIds.map((productId) => ({ id: productId })) } : undefined,
+        },
+      });
+      await syncGallery(tx, { collectionId: id }, mediaIds);
+      return tx.collection.findUniqueOrThrow({ where: { id }, include: collectionInclude });
     });
+    return flattenGallery(row);
   }
 
   @Delete("collections/:id")
@@ -309,25 +319,5 @@ export class AdminController {
     @Body(new ZodValidationPipe(replaceOrderItemsSchema)) dto: ReturnType<typeof replaceOrderItemsSchema.parse>,
   ) {
     return this.orders.replaceItems(id, dto.items);
-  }
-
-  @Post("uploads")
-  @UseInterceptors(
-    FileInterceptor("file", {
-      storage: memoryStorage(),
-      limits: { fileSize: 8 * 1024 * 1024 },
-      fileFilter: (_req, file, cb) => {
-        if (!/^image\/(jpeg|png|webp|gif)$/.test(file.mimetype)) {
-          cb(new Error("فقط تصویر مجاز است"), false);
-          return;
-        }
-        cb(null, true);
-      },
-    }),
-  )
-  async upload(@UploadedFile() file: Express.Multer.File) {
-    if (!file?.buffer) throw new BadRequestException("فایل ارسال نشد");
-    const url = await saveOptimizedImage(file.buffer);
-    return { url };
   }
 }

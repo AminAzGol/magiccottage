@@ -9,6 +9,7 @@ import { Price } from "../components/Price";
 import { QtyStepper } from "../components/QtyStepper";
 import { TrashIcon } from "../components/Icons";
 import { ShopImage } from "../components/ShopImage";
+import { coverUrl } from "../lib/media";
 import { cartCollectionIds, cartLineKey, cartProductIds, useCart, useCartReady } from "../lib/cart";
 import type { CollectionDetail, Paginated, ProductCard } from "../lib/types";
 
@@ -50,7 +51,7 @@ export function CartPage() {
               max: 1,
               label: collection.name,
               href: `/collection/${collection.slug}`,
-              image: collection.imageUrl,
+              image: coverUrl(collection),
               sub: "خرید کل مجموعه",
             }
           : null;
@@ -66,7 +67,7 @@ export function CartPage() {
           max: 1,
           label: product.name,
           href: `/product/${product.slug}`,
-          image: product.images[0]?.url ?? null,
+          image: coverUrl(product),
           sub: "تک‌موجودی",
         };
       }
@@ -81,7 +82,7 @@ export function CartPage() {
           max: 1,
           label: product.name,
           href: `/product/${product.slug}`,
-          image: piece.imageUrl ?? product.images[0]?.url ?? null,
+          image: piece.imageUrl ?? coverUrl(product),
           sub: piece.name,
         };
       }
@@ -95,7 +96,7 @@ export function CartPage() {
         max: Math.max(1, sku.stock),
         label: product.name,
         href: `/product/${product.slug}`,
-        image: product.images[0]?.url ?? null,
+        image: coverUrl(product),
         sub: sku.label || product.subtitle,
       };
     })

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { CloseIcon } from "../Icons";
 
 export function AdminSheet({
@@ -9,35 +9,45 @@ export function AdminSheet({
   onClose,
   children,
   footer,
+  nested = false,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  nested?: boolean;
 }) {
+  const titleId = useId();
   useEffect(() => {
     if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape") return;
+      if (nested) event.stopImmediatePropagation();
+      onClose();
     };
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, nested);
     return () => {
       document.body.style.overflow = previous;
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, nested);
     };
   }, [open, onClose]);
 
   if (!open) return null;
 
   return (
-    <div className="admin-sheet-root" role="dialog" aria-modal="true" aria-labelledby="admin-sheet-title">
+    <div
+      className={`admin-sheet-root${nested ? " is-nested" : ""}`}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+    >
       <button type="button" className="admin-sheet-backdrop" aria-label="بستن" onClick={onClose} />
       <div className="admin-sheet">
         <header className="admin-sheet-head">
-          <h2 id="admin-sheet-title">{title}</h2>
+          <h2 id={titleId}>{title}</h2>
           <button type="button" className="admin-icon-btn" onClick={onClose} aria-label="بستن">
             <CloseIcon />
           </button>

@@ -1,4 +1,5 @@
 import type { ProductKind } from "@magic-cottage/shared";
+import type { MediaItem } from "./media";
 
 export type PromoBadge = {
   title: string;
@@ -28,7 +29,9 @@ export type ProductCard = {
   soldOut: boolean;
   shelf: { id: string; slug: string; name: string };
   collection: { id: string; slug: string; name: string } | null;
-  images: { id: string; url: string; alt: string; sortOrder: number }[];
+  media?: MediaItem[];
+  images: MediaItem[];
+  imageUrl?: string | null;
   tags: { id: string; slug: string; name: string }[];
   options: { id: string; name: string; values: { id: string; label: string }[] }[];
   skus: { id: string; stock: number; isDefault: boolean; label: string | null; optionValueIds: string[] }[];
@@ -48,6 +51,8 @@ export type Category = {
   name: string;
   description: string | null;
   sortOrder: number;
+  media?: MediaItem[];
+  imageUrl?: string | null;
   _count?: { products: number; collections?: number };
 };
 
@@ -56,6 +61,7 @@ export type CollectionCard = {
   slug: string;
   name: string;
   description: string | null;
+  media?: MediaItem[];
   imageUrl: string | null;
   discountPercent: number | null;
   shelf: { id: string; slug: string; name: string };

@@ -34,3 +34,20 @@ export const PRODUCT_KIND_LABELS: Record<ProductKind, string> = {
 
 export const CART_LINE_KINDS = ["UNIQUE", "STANDARD", "VARIANT", "COLLECTION"] as const;
 export type CartLineKind = (typeof CART_LINE_KINDS)[number];
+
+export const MEDIA_KINDS = ["IMAGE", "VIDEO"] as const;
+export type MediaKind = (typeof MEDIA_KINDS)[number];
+
+export const MEDIA_KIND_LABELS: Record<MediaKind, string> = {
+  IMAGE: "تصویر",
+  VIDEO: "ویدیو",
+};
+
+export const LISTING_TYPES = ["product", "collection", "shelf"] as const;
+export type ListingType = (typeof LISTING_TYPES)[number];
+
+export const LISTING_TYPE_LABELS: Record<ListingType, string> = {
+  product: "کالا",
+  collection: "مجموعه",
+  shelf: "قفسه",
+};
