@@ -69,9 +69,10 @@ export function OrderDetails({ order }: { order: Order }) {
             <li key={line.id}>
               <span>
                 {line.productName}
+                {line.pieceName || line.skuLabel ? <small> — {line.pieceName || line.skuLabel}</small> : null}
                 <small> × {formatNumberFa(line.quantity)}</small>
               </span>
-              <Price toman={line.unitPriceToman * line.quantity} size="sm" />
+              <Price toman={line.lineTotalToman ?? line.unitPriceToman * line.quantity} size="sm" />
             </li>
           ))}
         </ul>

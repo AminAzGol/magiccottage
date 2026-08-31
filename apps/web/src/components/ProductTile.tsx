@@ -6,8 +6,20 @@ import { formatNumberFa } from "@magic-cottage/shared";
 import { CheckIcon, TileCorners } from "./Icons";
 import { Price, discountPercent } from "./Price";
 import { ShopImage } from "./ShopImage";
+import { PromoBadge } from "./PromoBadge";
 import { useCart } from "../lib/cart";
 import type { ProductCard } from "../lib/types";
+
+function defaultAdd(product: ProductCard) {
+  if (product.soldOut) return null;
+  if (product.kind === "UNIQUE") return { kind: "UNIQUE" as const, productId: product.id };
+  if (product.kind === "STANDARD" && product.options.length === 0) {
+    const sku = product.skus.find((row) => row.isDefault) ?? product.skus[0];
+    if (!sku || sku.stock < 1) return null;
+    return { kind: "STANDARD" as const, productId: product.id, skuId: sku.id, quantity: 1 };
+  }
+  return null;
+}
 
 export function ProductTile({ product, eager = false }: { product: ProductCard; eager?: boolean }) {
   const add = useCart((s) => s.add);
@@ -17,16 +29,20 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const art = product.images[0];
-  const soldOut = product.stock < 1;
-  const lowStock = !soldOut && product.stock <= 3;
+  const soldOut = product.soldOut;
+  const lowStock = !soldOut && product.stock > 0 && product.stock <= 3 && product.kind === "STANDARD";
   const off = discountPercent(product.priceToman, product.compareAtToman);
+  const quickAdd = defaultAdd(product);
 
   function handleAdd() {
-    add(product.id);
+    if (!quickAdd) return;
+    add(quickAdd);
     setAdded(true);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setAdded(false), 1600);
   }
+
+  const eyebrow = product.collection?.name ?? product.shelf?.name ?? "";
 
   return (
     <article className="tile">
@@ -52,7 +68,8 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
           ) : null}
         </div>
         <div className="tile-text">
-          <p className="tile-eyebrow">{product.collectionLine}</p>
+          {product.promotion ? <PromoBadge promo={product.promotion} /> : null}
+          <p className="tile-eyebrow">{eyebrow}</p>
           <h3 className="tile-name">{product.name}</h3>
           <p className="tile-sub">{product.subtitle}</p>
         </div>
@@ -62,23 +79,29 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
         {lowStock ? (
           <p className="tile-stock">تنها {formatNumberFa(product.stock)} عدد مانده</p>
         ) : null}
-        <button
-          type="button"
-          className={`wax-seal wax-seal--sm tile-add${added ? " is-added" : ""}`}
-          disabled={soldOut}
-          onClick={handleAdd}
-        >
-          {soldOut ? (
-            "ناموجود"
-          ) : added ? (
-            <>
-              <CheckIcon />
-              افزوده شد
-            </>
-          ) : (
-            "افزودن به سبد"
-          )}
-        </button>
+        {quickAdd ? (
+          <button
+            type="button"
+            className={`wax-seal wax-seal--sm tile-add${added ? " is-added" : ""}`}
+            disabled={soldOut}
+            onClick={handleAdd}
+          >
+            {soldOut ? (
+              "ناموجود"
+            ) : added ? (
+              <>
+                <CheckIcon />
+                افزوده شد
+              </>
+            ) : (
+              "افزودن به سبد"
+            )}
+          </button>
+        ) : (
+          <Link href={`/product/${product.slug}`} className="wax-seal wax-seal--sm tile-add">
+            {soldOut ? "ناموجود" : product.kind === "VARIANT" ? "انتخاب گونه" : "انتخاب گزینه"}
+          </Link>
+        )}
       </div>
     </article>
   );

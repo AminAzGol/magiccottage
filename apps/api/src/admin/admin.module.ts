@@ -5,9 +5,11 @@ import { AdminAuthController } from "./admin-auth.controller";
 import { AdminAuthService } from "./admin-auth.service";
 import { AdminController } from "./admin.controller";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
+import { OrdersModule } from "../orders/orders.module";
 
 @Module({
   imports: [
+    OrdersModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({

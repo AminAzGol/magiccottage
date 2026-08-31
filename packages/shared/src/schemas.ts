@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ORDER_STATUSES, PRODUCT_SORTS } from "./constants";
+import { ORDER_STATUSES, PRODUCT_KINDS, PRODUCT_SORTS } from "./constants";
 
 export const iranianPhone = z
   .string()
@@ -9,10 +9,29 @@ export const iranianPostalCode = z
   .string()
   .regex(/^\d{10}$/, "کد پستی باید ۱۰ رقم باشد");
 
-export const createOrderItemSchema = z.object({
-  productId: z.string().uuid(),
-  quantity: z.number().int().min(1).max(99),
-});
+export const createOrderItemSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("UNIQUE"),
+    productId: z.string().uuid(),
+  }),
+  z.object({
+    kind: z.literal("STANDARD"),
+    productId: z.string().uuid(),
+    skuId: z.string().uuid(),
+    quantity: z.number().int().min(1).max(99),
+  }),
+  z.object({
+    kind: z.literal("VARIANT"),
+    productId: z.string().uuid(),
+    pieceId: z.string().uuid(),
+  }),
+  z.object({
+    kind: z.literal("COLLECTION"),
+    collectionId: z.string().uuid(),
+  }),
+]);
+
+export type CreateOrderItemInput = z.infer<typeof createOrderItemSchema>;
 
 export const createOrderSchema = z.object({
   fullName: z.string().trim().min(2, "نام را وارد کنید").max(80),
@@ -27,6 +46,12 @@ export const createOrderSchema = z.object({
 });
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+
+export const replaceOrderItemsSchema = z.object({
+  items: z.array(createOrderItemSchema).min(1, "سفارش نمی‌تواند خالی باشد"),
+});
+
+export type ReplaceOrderItemsInput = z.infer<typeof replaceOrderItemsSchema>;
 
 export const orderLookupSchema = z.object({
   code: z.string().trim().min(3),
@@ -74,8 +99,10 @@ export const adminLoginSchema = z.object({
 
 export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
 
+const slugField = z.string().trim().min(1).max(80).regex(/^[a-z0-9-]+$/);
+
 export const upsertCategorySchema = z.object({
-  slug: z.string().trim().min(1).max(80).regex(/^[a-z0-9-]+$/),
+  slug: slugField,
   name: z.string().trim().min(1).max(80),
   description: z.string().trim().max(400).optional(),
   sortOrder: z.number().int().min(0).default(0),
@@ -83,8 +110,22 @@ export const upsertCategorySchema = z.object({
 
 export type UpsertCategoryInput = z.infer<typeof upsertCategorySchema>;
 
+export const upsertCollectionSchema = z.object({
+  slug: slugField,
+  name: z.string().trim().min(1).max(80),
+  description: z.string().trim().max(400).optional(),
+  imageUrl: z.string().trim().max(400).optional(),
+  discountPercent: z.number().int().min(0).max(90).nullable().optional(),
+  sortOrder: z.number().int().min(0).default(0),
+  isActive: z.boolean().default(true),
+  shelfId: z.string().uuid(),
+  productIds: z.array(z.string().uuid()).optional(),
+});
+
+export type UpsertCollectionInput = z.infer<typeof upsertCollectionSchema>;
+
 export const upsertTagSchema = z.object({
-  slug: z.string().trim().min(1).max(80).regex(/^[a-z0-9-]+$/),
+  slug: slugField,
   name: z.string().trim().min(1).max(80),
 });
 
@@ -99,10 +140,51 @@ export const upsertShippingSchema = z.object({
 
 export type UpsertShippingInput = z.infer<typeof upsertShippingSchema>;
 
+export const upsertPromotionSchema = z.object({
+  title: z.string().trim().min(1).max(80),
+  percent: z.number().int().min(1).max(90).nullable().optional(),
+  amountToman: z.number().int().positive().nullable().optional(),
+  startsAt: z.string().datetime().nullable().optional(),
+  endsAt: z.string().datetime().nullable().optional(),
+  isActive: z.boolean().default(true),
+  shelfId: z.string().uuid().nullable().optional(),
+  collectionId: z.string().uuid().nullable().optional(),
+}).refine((v) => Boolean(v.percent) !== Boolean(v.amountToman), {
+  message: "درصد یا مبلغ پروموشن را وارد کنید",
+}).refine((v) => Boolean(v.shelfId) !== Boolean(v.collectionId), {
+  message: "پروموشن باید روی قفسه یا مجموعه باشد",
+});
+
+export type UpsertPromotionInput = z.infer<typeof upsertPromotionSchema>;
+
+export const upsertSiteSettingSchema = z.object({
+  key: z.string().trim().min(1).max(80),
+  value: z.string().trim().max(200),
+});
+
+export type UpsertSiteSettingInput = z.infer<typeof upsertSiteSettingSchema>;
+
+const optionSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  values: z.array(z.string().trim().min(1).max(40)).min(1),
+});
+
+const skuSchema = z.object({
+  values: z.array(z.string().trim().min(1).max(40)),
+  stock: z.number().int().min(0),
+  isDefault: z.boolean().default(false),
+});
+
+const pieceSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  attributes: z.record(z.string(), z.string()).optional(),
+  imageUrl: z.string().trim().max(400).optional(),
+  isAvailable: z.boolean().default(true),
+});
+
 export const upsertProductSchema = z.object({
-  slug: z.string().trim().min(1).max(80).regex(/^[a-z0-9-]+$/),
+  slug: slugField,
   name: z.string().trim().min(1).max(120),
-  collectionLine: z.string().trim().min(1).max(80),
   subtitle: z.string().trim().min(1).max(80),
   description: z.string().trim().min(1).max(2000),
   catalogNo: z.string().trim().min(1).max(20),
@@ -110,12 +192,18 @@ export const upsertProductSchema = z.object({
   property: z.string().trim().min(1).max(80),
   weightGram: z.number().int().positive(),
   priceToman: z.number().int().positive(),
-  compareAtToman: z.number().int().positive().nullable().optional(),
-  stock: z.number().int().min(0),
+  discountPercent: z.number().int().min(0).max(90).nullable().optional(),
+  kind: z.enum(PRODUCT_KINDS),
+  uniqueAvailable: z.boolean().default(true),
   isFeatured: z.boolean().default(false),
   isActive: z.boolean().default(true),
-  categoryId: z.string().uuid(),
+  shelfId: z.string().uuid(),
+  collectionId: z.string().uuid().nullable().optional(),
   tagIds: z.array(z.string().uuid()).optional(),
+  stock: z.number().int().min(0).optional(),
+  options: z.array(optionSchema).optional(),
+  skus: z.array(skuSchema).optional(),
+  pieces: z.array(pieceSchema).optional(),
 });
 
 export type UpsertProductInput = z.infer<typeof upsertProductSchema>;

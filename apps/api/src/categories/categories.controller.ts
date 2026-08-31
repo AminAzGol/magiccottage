@@ -7,9 +7,16 @@ export class CategoriesController {
 
   @Get()
   list() {
-    return this.prisma.category.findMany({
+    return this.prisma.shelf.findMany({
       orderBy: { sortOrder: "asc" },
-      include: { _count: { select: { products: { where: { isActive: true } } } } },
+      include: {
+        _count: {
+          select: {
+            products: { where: { isActive: true } },
+            collections: { where: { isActive: true } },
+          },
+        },
+      },
     });
   }
 }

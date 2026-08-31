@@ -2,33 +2,22 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client.js";
 import { ProductQuery, toLatinDigits, toPersianDigits } from "@magic-cottage/shared";
 import { PrismaService } from "../prisma/prisma.service";
+import { presentProduct, productCatalogInclude, type ProductRecord, type PromoRow } from "../catalog/present";
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-const publicSelect = {
-  id: true,
-  slug: true,
-  name: true,
-  collectionLine: true,
-  subtitle: true,
-  description: true,
-  catalogNo: true,
-  origin: true,
-  property: true,
-  weightGram: true,
-  priceToman: true,
-  compareAtToman: true,
-  stock: true,
-  isFeatured: true,
-  category: { select: { id: true, slug: true, name: true } },
-  images: { orderBy: { sortOrder: "asc" as const } },
-  tags: { select: { id: true, slug: true, name: true } },
-} satisfies Prisma.ProductSelect;
-
 @Injectable()
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async activePromos(): Promise<PromoRow[]> {
+    return this.prisma.promotion.findMany({ where: { isActive: true } });
+  }
+
+  presentMany(products: ProductRecord[], promos: PromoRow[]) {
+    return products.map((product) => presentProduct(product, promos));
+  }
 
   async list(query: ProductQuery) {
     const where: Prisma.ProductWhereInput = { isActive: true };
@@ -47,7 +36,7 @@ export class ProductsService {
         where.OR = UUID.test(latin) ? [...textSearch, { id: latin }] : textSearch;
       }
     }
-    if (query.category) where.category = { slug: query.category };
+    if (query.category) where.shelf = { slug: query.category };
     if (query.tag) where.tags = { some: { slug: query.tag } };
     if (query.featured) where.isFeatured = true;
     if (query.ids) {
@@ -69,19 +58,20 @@ export class ProductsService {
             : { createdAt: "desc" };
 
     const skip = (query.page - 1) * query.pageSize;
-    const [items, total] = await Promise.all([
+    const [rows, total, promos] = await Promise.all([
       this.prisma.product.findMany({
         where,
         orderBy,
         skip,
         take: query.pageSize,
-        select: publicSelect,
+        include: productCatalogInclude,
       }),
       this.prisma.product.count({ where }),
+      this.activePromos(),
     ]);
 
     return {
-      items,
+      items: this.presentMany(rows as unknown as ProductRecord[], promos),
       total,
       page: query.page,
       pageSize: query.pageSize,
@@ -105,24 +95,31 @@ export class ProductsService {
   }
 
   async bySlug(slug: string) {
-    const product = await this.prisma.product.findFirst({
-      where: { slug, isActive: true },
-      select: publicSelect,
-    });
+    const [product, promos] = await Promise.all([
+      this.prisma.product.findFirst({
+        where: { slug, isActive: true },
+        include: productCatalogInclude,
+      }),
+      this.activePromos(),
+    ]);
     if (!product) throw new NotFoundException("کالا پیدا نشد");
-    return product;
+    return presentProduct(product as unknown as ProductRecord, promos);
   }
 
   async related(slug: string) {
     const current = await this.prisma.product.findFirst({
       where: { slug, isActive: true },
-      select: { id: true, categoryId: true },
+      select: { id: true, shelfId: true },
     });
     if (!current) return [];
-    return this.prisma.product.findMany({
-      where: { isActive: true, categoryId: current.categoryId, id: { not: current.id } },
-      take: 4,
-      select: publicSelect,
-    });
+    const [rows, promos] = await Promise.all([
+      this.prisma.product.findMany({
+        where: { isActive: true, shelfId: current.shelfId, id: { not: current.id } },
+        take: 4,
+        include: productCatalogInclude,
+      }),
+      this.activePromos(),
+    ]);
+    return this.presentMany(rows as unknown as ProductRecord[], promos);
   }
 }

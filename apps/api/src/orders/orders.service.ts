@@ -3,13 +3,23 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { CreateOrderInput, persianYear } from "@magic-cottage/shared";
+import { CreateOrderInput, CreateOrderItemInput, computeSellPrice, persianYear } from "@magic-cottage/shared";
 import { Prisma } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.service";
+import { InventoryService } from "../inventory/inventory.service";
+import {
+  defaultSku,
+  inheritedPromos,
+  skuLabel,
+  type PromoRow,
+} from "../catalog/present";
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly inventory: InventoryService,
+  ) {}
 
   async create(dto: CreateOrderInput) {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -33,37 +43,16 @@ export class OrdersService {
         throw new BadRequestException("روش ارسال نامعتبر است");
       }
 
-      const ids = [...new Set(dto.items.map((item) => item.productId))];
-      const products = await tx.product.findMany({ where: { id: { in: ids } } });
-      const byId = new Map(products.map((product) => [product.id, product]));
-
-      const merged = new Map<string, number>();
-      for (const line of dto.items) {
-        merged.set(line.productId, (merged.get(line.productId) ?? 0) + line.quantity);
-      }
-
+      const expanded = await this.inventory.expandLines(tx, dto.items);
+      const promos = await tx.promotion.findMany({ where: { isActive: true } });
       const orderItems: Prisma.OrderItemCreateWithoutOrderInput[] = [];
       let subtotal = 0;
 
-      for (const [productId, quantity] of merged) {
-        const product = byId.get(productId);
-        if (!product || !product.isActive) {
-          throw new BadRequestException("یکی از کالاها دیگر در فروشگاه نیست");
-        }
-        const decremented = await tx.product.updateMany({
-          where: { id: productId, isActive: true, stock: { gte: quantity } },
-          data: { stock: { decrement: quantity } },
-        });
-        if (decremented.count !== 1) {
-          throw new BadRequestException(`موجودی «${product.name}» کافی نیست`);
-        }
-        subtotal += product.priceToman * quantity;
-        orderItems.push({
-          product: { connect: { id: product.id } },
-          productName: product.name,
-          unitPriceToman: product.priceToman,
-          quantity,
-        });
+      for (const { line, collectionId } of expanded) {
+        await this.inventory.reserve(tx, line);
+        const built = await this.buildItem(tx, line, promos, collectionId);
+        subtotal += built.lineTotalToman;
+        orderItems.push(built);
       }
 
       const year = persianYear();
@@ -97,6 +86,60 @@ export class OrdersService {
     });
   }
 
+  private async buildItem(
+    tx: Prisma.TransactionClient,
+    line: CreateOrderItemInput,
+    promos: PromoRow[],
+    collectionId?: string,
+  ): Promise<Prisma.OrderItemCreateWithoutOrderInput> {
+    if (line.kind === "COLLECTION") {
+      throw new BadRequestException("مجموعه باید به قلم‌ها باز شود");
+    }
+    const product = await this.inventory.loadProduct(tx, line.productId);
+    const collection = collectionId
+      ? await tx.collection.findUnique({ where: { id: collectionId } })
+      : null;
+    const discountPercent = collection ? collection.discountPercent : product.discountPercent;
+    const priced = computeSellPrice({
+      baseToman: product.priceToman,
+      discountPercent,
+      promotions: inheritedPromos(product, promos),
+    });
+    const quantity = line.kind === "STANDARD" ? line.quantity : 1;
+    const promotionToman = Math.max(0, (priced.afterDiscount - priced.priceToman) * quantity);
+    const unitPriceToman = priced.afterDiscount;
+    const lineTotalToman = priced.priceToman * quantity;
+
+    let skuLabelText: string | null = null;
+    let pieceName: string | null = null;
+    let skuId: string | undefined;
+    let pieceId: string | undefined;
+
+    if (line.kind === "STANDARD") {
+      const sku = product.skus.find((row) => row.id === line.skuId) ?? defaultSku(product);
+      skuId = line.skuId;
+      skuLabelText = sku ? skuLabel(sku) : null;
+    }
+    if (line.kind === "VARIANT") {
+      pieceId = line.pieceId;
+      pieceName = product.pieces.find((piece) => piece.id === line.pieceId)?.name ?? null;
+    }
+
+    return {
+      product: { connect: { id: product.id } },
+      sku: skuId ? { connect: { id: skuId } } : undefined,
+      piece: pieceId ? { connect: { id: pieceId } } : undefined,
+      collection: collectionId ? { connect: { id: collectionId } } : undefined,
+      productName: product.name,
+      skuLabel: skuLabelText,
+      pieceName,
+      unitPriceToman,
+      promotionToman,
+      lineTotalToman,
+      quantity,
+    };
+  }
+
   async lookup(code: string, phone: string) {
     const order = await this.prisma.order.findFirst({
       where: { code: code.trim(), phone },
@@ -113,5 +156,64 @@ export class OrdersService {
     });
     if (!order) throw new NotFoundException("سفارش پیدا نشد");
     return order;
+  }
+
+  async updateStatus(id: string, status: Prisma.OrderUpdateInput["status"]) {
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({ where: { id }, include: { items: true } });
+      if (!order) throw new NotFoundException("سفارش پیدا نشد");
+      if (order.status === "CANCELLED" && status !== "CANCELLED") {
+        throw new BadRequestException("سفارش لغو‌شده را نمی‌توان بازگرداند");
+      }
+      if (status === "CANCELLED" && !order.inventoryReleased) {
+        for (const item of order.items) {
+          await this.inventory.releaseStored(tx, item);
+        }
+        return tx.order.update({
+          where: { id },
+          data: { status: "CANCELLED", inventoryReleased: true },
+          include: { items: true },
+        });
+      }
+      return tx.order.update({
+        where: { id },
+        data: { status: status as never },
+        include: { items: true },
+      });
+    });
+  }
+
+  async replaceItems(id: string, items: CreateOrderItemInput[]) {
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({ where: { id }, include: { items: true } });
+      if (!order) throw new NotFoundException("سفارش پیدا نشد");
+      if (order.status === "CANCELLED" || order.inventoryReleased) {
+        throw new BadRequestException("سفارش لغو‌شده قابل ویرایش نیست");
+      }
+      for (const item of order.items) {
+        await this.inventory.releaseStored(tx, item);
+      }
+      await tx.orderItem.deleteMany({ where: { orderId: id } });
+
+      const expanded = await this.inventory.expandLines(tx, items);
+      const promos = await tx.promotion.findMany({ where: { isActive: true } });
+      const created: Prisma.OrderItemCreateWithoutOrderInput[] = [];
+      let subtotal = 0;
+      for (const { line, collectionId } of expanded) {
+        await this.inventory.reserve(tx, line);
+        const built = await this.buildItem(tx, line, promos, collectionId);
+        subtotal += built.lineTotalToman;
+        created.push(built);
+      }
+      return tx.order.update({
+        where: { id },
+        data: {
+          subtotalToman: subtotal,
+          totalToman: subtotal + order.shippingToman,
+          items: { create: created },
+        },
+        include: { items: true },
+      });
+    });
   }
 }

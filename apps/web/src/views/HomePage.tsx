@@ -2,16 +2,8 @@ import Link from "next/link";
 import { formatNumberFa } from "@magic-cottage/shared";
 import { ShopImage } from "../components/ShopImage";
 import { ProductTile } from "../components/ProductTile";
-import type { Category, Paginated, ProductCard } from "../lib/types";
-
-const collectionArt: Record<string, string> = {
-  tea: "/uploads/moon-library.webp",
-  cocoa: "/uploads/midnight-cocoa.webp",
-  vessels: "/uploads/rabbit-mug.webp",
-  candles: "/uploads/tavern-hearth.webp",
-  preserves: "/uploads/potion-sheet.webp",
-  herbs: "/uploads/herb-kitchen.webp",
-};
+import { CollectionCardLink, shelfArt } from "../components/CollectionCardLink";
+import type { Category, CollectionCard, Paginated, ProductCard } from "../lib/types";
 
 const assurances = [
   { title: "ارسال به سراسر ایران", note: "بسته‌بندی پارچه‌ای و مهر و موم شده" },
@@ -21,10 +13,14 @@ const assurances = [
 
 export function HomePage({
   categories,
+  collections,
   featured,
+  promoText,
 }: {
   categories: Category[] | null;
+  collections: CollectionCard[] | null;
   featured: Paginated<ProductCard> | null;
+  promoText: string;
 }) {
   return (
     <>
@@ -38,15 +34,17 @@ export function HomePage({
           />
         </div>
         <div className="hero-copy panel">
-          <p className="hero-promo">
-            <span className="hero-promo-spark" aria-hidden="true">
-              ✦
-            </span>
-            ۲۰ درصد تخفیف پیشواز پاییز
-            <span className="hero-promo-spark" aria-hidden="true">
-              ✦
-            </span>
-          </p>
+          {promoText ? (
+            <p className="hero-promo">
+              <span className="hero-promo-spark" aria-hidden="true">
+                ✦
+              </span>
+              {promoText}
+              <span className="hero-promo-spark" aria-hidden="true">
+                ✦
+              </span>
+            </p>
+          ) : null}
           <h1>به کلبه همه‌چی فروشی خوش اومدین</h1>
           <Link href="/shop" className="wax-seal">
             به فروشگاه وارد شوید
@@ -66,10 +64,25 @@ export function HomePage({
         ))}
       </ul>
 
-      <section aria-labelledby="collections-title">
+      {collections && collections.length > 0 ? (
+        <section aria-labelledby="sets-title">
+          <div className="section-head">
+            <h2 className="section-title" id="sets-title">
+              مجموعه‌ها
+            </h2>
+          </div>
+          <div className="collection-grid">
+            {collections.map((collection) => (
+              <CollectionCardLink key={collection.id} collection={collection} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <section aria-labelledby="shelves-title">
         <div className="section-head">
-          <h2 className="section-title" id="collections-title">
-            مجموعه‌ها
+          <h2 className="section-title" id="shelves-title">
+            قفسه‌ها
           </h2>
         </div>
         {categories === null ? (
@@ -79,7 +92,7 @@ export function HomePage({
             {categories.slice(0, 6).map((category) => (
               <Link key={category.id} href={`/shop/${category.slug}`} className="collection-card">
                 <ShopImage
-                  src={collectionArt[category.slug] ?? "/hero-kitchen.jpg"}
+                  src={shelfArt[category.slug] ?? "/hero-kitchen.jpg"}
                   alt=""
                   sizes="(min-width: 1024px) 370px, (min-width: 600px) 31vw, 50vw"
                 />

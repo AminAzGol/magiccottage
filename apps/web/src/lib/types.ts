@@ -1,21 +1,45 @@
+import type { ProductKind } from "@magic-cottage/shared";
+
+export type PromoBadge = {
+  title: string;
+  percent?: number | null;
+  amountToman?: number | null;
+};
+
 export type ProductCard = {
   id: string;
   slug: string;
   name: string;
-  collectionLine: string;
   subtitle: string;
   description: string;
   catalogNo: string;
   origin: string;
   property: string;
   weightGram: number;
+  kind: ProductKind;
+  discountPercent: number | null;
+  uniqueAvailable: boolean;
+  isFeatured: boolean;
+  isActive?: boolean;
   priceToman: number;
   compareAtToman: number | null;
+  promotion: PromoBadge | null;
   stock: number;
-  isFeatured: boolean;
-  category: { id: string; slug: string; name: string };
+  soldOut: boolean;
+  shelf: { id: string; slug: string; name: string };
+  collection: { id: string; slug: string; name: string } | null;
   images: { id: string; url: string; alt: string; sortOrder: number }[];
   tags: { id: string; slug: string; name: string }[];
+  options: { id: string; name: string; values: { id: string; label: string }[] }[];
+  skus: { id: string; stock: number; isDefault: boolean; label: string | null; optionValueIds: string[] }[];
+  pieces: {
+    id: string;
+    name: string;
+    attributes: unknown;
+    imageUrl: string | null;
+    isAvailable: boolean;
+    sortOrder: number;
+  }[];
 };
 
 export type Category = {
@@ -24,7 +48,27 @@ export type Category = {
   name: string;
   description: string | null;
   sortOrder: number;
+  _count?: { products: number; collections?: number };
+};
+
+export type CollectionCard = {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  imageUrl: string | null;
+  discountPercent: number | null;
+  shelf: { id: string; slug: string; name: string };
   _count?: { products: number };
+};
+
+export type CollectionDetail = CollectionCard & {
+  products: ProductCard[];
+  bundleAvailable: boolean;
+  bundleBaseToman: number;
+  bundlePriceToman: number;
+  bundleCompareAtToman: number | null;
+  promotion: PromoBadge | null;
 };
 
 export type Tag = { id: string; slug: string; name: string };
@@ -55,7 +99,14 @@ export type Order = {
   items: {
     id: string;
     productName: string;
+    skuLabel?: string | null;
+    pieceName?: string | null;
+    productId?: string | null;
+    skuId?: string | null;
+    pieceId?: string | null;
     unitPriceToman: number;
+    promotionToman?: number;
+    lineTotalToman?: number;
     quantity: number;
   }[];
 };

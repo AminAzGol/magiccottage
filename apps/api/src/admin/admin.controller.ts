@@ -15,62 +15,63 @@ import {
 import { FileInterceptor } from "@nestjs/platform-express";
 import { memoryStorage } from "multer";
 import {
+  replaceOrderItemsSchema,
   updateOrderStatusSchema,
   upsertCategorySchema,
+  upsertCollectionSchema,
   upsertProductSchema,
+  upsertPromotionSchema,
   upsertShippingSchema,
+  upsertSiteSettingSchema,
   upsertTagSchema,
+  type UpsertProductInput,
 } from "@magic-cottage/shared";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { PrismaService } from "../prisma/prisma.service";
 import { saveOptimizedImage } from "../common/optimize-image";
+import { writeProduct } from "../catalog/product-write";
+import { OrdersService } from "../orders/orders.service";
+
+const productInclude = {
+  shelf: true,
+  collection: true,
+  images: { orderBy: { sortOrder: "asc" as const } },
+  tags: true,
+  options: { include: { values: true }, orderBy: { sortOrder: "asc" as const } },
+  skus: { include: { optionValues: true } },
+  pieces: { orderBy: { sortOrder: "asc" as const } },
+};
 
 @Controller("admin")
 @UseGuards(JwtAuthGuard)
 export class AdminController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly orders: OrdersService,
+  ) {}
 
   @Get("products")
   products() {
     return this.prisma.product.findMany({
       orderBy: { createdAt: "desc" },
-      include: {
-        category: true,
-        images: { orderBy: { sortOrder: "asc" } },
-        tags: true,
-      },
+      include: productInclude,
     });
   }
 
   @Post("products")
   createProduct(
-    @Body(new ZodValidationPipe(upsertProductSchema)) dto: ReturnType<typeof upsertProductSchema.parse>,
+    @Body(new ZodValidationPipe(upsertProductSchema)) dto: UpsertProductInput,
   ) {
-    const { tagIds, ...data } = dto;
-    return this.prisma.product.create({
-      data: {
-        ...data,
-        tags: tagIds?.length ? { connect: tagIds.map((id) => ({ id })) } : undefined,
-      },
-      include: { category: true, images: true, tags: true },
-    });
+    return writeProduct(this.prisma, dto);
   }
 
   @Patch("products/:id")
   updateProduct(
     @Param("id") id: string,
-    @Body(new ZodValidationPipe(upsertProductSchema)) dto: ReturnType<typeof upsertProductSchema.parse>,
+    @Body(new ZodValidationPipe(upsertProductSchema)) dto: UpsertProductInput,
   ) {
-    const { tagIds, ...data } = dto;
-    return this.prisma.product.update({
-      where: { id },
-      data: {
-        ...data,
-        tags: tagIds ? { set: tagIds.map((tagId) => ({ id: tagId })) } : undefined,
-      },
-      include: { category: true, images: true, tags: true },
-    });
+    return writeProduct(this.prisma, dto, id);
   }
 
   @Delete("products/:id")
@@ -99,14 +100,14 @@ export class AdminController {
 
   @Get("categories")
   categories() {
-    return this.prisma.category.findMany({ orderBy: { sortOrder: "asc" } });
+    return this.prisma.shelf.findMany({ orderBy: { sortOrder: "asc" } });
   }
 
   @Post("categories")
   createCategory(
     @Body(new ZodValidationPipe(upsertCategorySchema)) dto: ReturnType<typeof upsertCategorySchema.parse>,
   ) {
-    return this.prisma.category.create({ data: dto });
+    return this.prisma.shelf.create({ data: dto });
   }
 
   @Patch("categories/:id")
@@ -114,12 +115,58 @@ export class AdminController {
     @Param("id") id: string,
     @Body(new ZodValidationPipe(upsertCategorySchema)) dto: ReturnType<typeof upsertCategorySchema.parse>,
   ) {
-    return this.prisma.category.update({ where: { id }, data: dto });
+    return this.prisma.shelf.update({ where: { id }, data: dto });
   }
 
   @Delete("categories/:id")
   deleteCategory(@Param("id") id: string) {
-    return this.prisma.category.delete({ where: { id } });
+    return this.prisma.shelf.delete({ where: { id } });
+  }
+
+  @Get("collections")
+  collections() {
+    return this.prisma.collection.findMany({
+      orderBy: { sortOrder: "asc" },
+      include: { shelf: true, products: { select: { id: true, name: true } } },
+    });
+  }
+
+  @Post("collections")
+  createCollection(
+    @Body(new ZodValidationPipe(upsertCollectionSchema)) dto: ReturnType<typeof upsertCollectionSchema.parse>,
+  ) {
+    const { productIds, ...data } = dto;
+    return this.prisma.collection.create({
+      data: {
+        ...data,
+        products: productIds?.length ? { connect: productIds.map((id) => ({ id })) } : undefined,
+      },
+      include: { shelf: true, products: { select: { id: true, name: true } } },
+    });
+  }
+
+  @Patch("collections/:id")
+  async updateCollection(
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(upsertCollectionSchema)) dto: ReturnType<typeof upsertCollectionSchema.parse>,
+  ) {
+    const { productIds, ...data } = dto;
+    if (productIds) {
+      await this.prisma.product.updateMany({ where: { collectionId: id }, data: { collectionId: null } });
+    }
+    return this.prisma.collection.update({
+      where: { id },
+      data: {
+        ...data,
+        products: productIds ? { set: productIds.map((productId) => ({ id: productId })) } : undefined,
+      },
+      include: { shelf: true, products: { select: { id: true, name: true } } },
+    });
+  }
+
+  @Delete("collections/:id")
+  deleteCollection(@Param("id") id: string) {
+    return this.prisma.collection.delete({ where: { id } });
   }
 
   @Get("tags")
@@ -143,6 +190,75 @@ export class AdminController {
   @Delete("tags/:id")
   deleteTag(@Param("id") id: string) {
     return this.prisma.tag.delete({ where: { id } });
+  }
+
+  @Get("promotions")
+  promotions() {
+    return this.prisma.promotion.findMany({
+      orderBy: { createdAt: "desc" },
+      include: { shelf: true, collection: true },
+    });
+  }
+
+  @Post("promotions")
+  createPromotion(
+    @Body(new ZodValidationPipe(upsertPromotionSchema)) dto: ReturnType<typeof upsertPromotionSchema.parse>,
+  ) {
+    return this.prisma.promotion.create({
+      data: {
+        title: dto.title,
+        percent: dto.percent ?? null,
+        amountToman: dto.amountToman ?? null,
+        startsAt: dto.startsAt ? new Date(dto.startsAt) : null,
+        endsAt: dto.endsAt ? new Date(dto.endsAt) : null,
+        isActive: dto.isActive,
+        shelfId: dto.shelfId ?? null,
+        collectionId: dto.collectionId ?? null,
+      },
+      include: { shelf: true, collection: true },
+    });
+  }
+
+  @Patch("promotions/:id")
+  updatePromotion(
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(upsertPromotionSchema)) dto: ReturnType<typeof upsertPromotionSchema.parse>,
+  ) {
+    return this.prisma.promotion.update({
+      where: { id },
+      data: {
+        title: dto.title,
+        percent: dto.percent ?? null,
+        amountToman: dto.amountToman ?? null,
+        startsAt: dto.startsAt ? new Date(dto.startsAt) : null,
+        endsAt: dto.endsAt ? new Date(dto.endsAt) : null,
+        isActive: dto.isActive,
+        shelfId: dto.shelfId ?? null,
+        collectionId: dto.collectionId ?? null,
+      },
+      include: { shelf: true, collection: true },
+    });
+  }
+
+  @Delete("promotions/:id")
+  deletePromotion(@Param("id") id: string) {
+    return this.prisma.promotion.delete({ where: { id } });
+  }
+
+  @Get("settings")
+  settings() {
+    return this.prisma.siteSetting.findMany();
+  }
+
+  @Patch("settings")
+  upsertSetting(
+    @Body(new ZodValidationPipe(upsertSiteSettingSchema)) dto: ReturnType<typeof upsertSiteSettingSchema.parse>,
+  ) {
+    return this.prisma.siteSetting.upsert({
+      where: { key: dto.key },
+      create: dto,
+      update: { value: dto.value },
+    });
   }
 
   @Get("shipping")
@@ -171,7 +287,7 @@ export class AdminController {
   }
 
   @Get("orders")
-  orders(@Query("status") status?: string) {
+  ordersList(@Query("status") status?: string) {
     return this.prisma.order.findMany({
       where: status ? { status: status as never } : undefined,
       orderBy: { createdAt: "desc" },
@@ -184,11 +300,15 @@ export class AdminController {
     @Param("id") id: string,
     @Body(new ZodValidationPipe(updateOrderStatusSchema)) dto: ReturnType<typeof updateOrderStatusSchema.parse>,
   ) {
-    return this.prisma.order.update({
-      where: { id },
-      data: { status: dto.status },
-      include: { items: true },
-    });
+    return this.orders.updateStatus(id, dto.status);
+  }
+
+  @Patch("orders/:id/items")
+  replaceItems(
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(replaceOrderItemsSchema)) dto: ReturnType<typeof replaceOrderItemsSchema.parse>,
+  ) {
+    return this.orders.replaceItems(id, dto.items);
   }
 
   @Post("uploads")

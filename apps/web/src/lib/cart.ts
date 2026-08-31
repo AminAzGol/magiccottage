@@ -1,14 +1,34 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { useEffect, useState } from "react";
+import type { CreateOrderItemInput } from "@magic-cottage/shared";
 
-export type CartLine = { productId: string; quantity: number };
+export type CartLine = CreateOrderItemInput;
+
+export function cartLineKey(line: CartLine) {
+  if (line.kind === "STANDARD") return `s:${line.skuId}`;
+  if (line.kind === "VARIANT") return `v:${line.pieceId}`;
+  if (line.kind === "UNIQUE") return `u:${line.productId}`;
+  return `c:${line.collectionId}`;
+}
+
+export function cartLineQty(line: CartLine) {
+  return line.kind === "STANDARD" ? line.quantity : 1;
+}
+
+export function cartProductIds(items: CartLine[]) {
+  return [...new Set(items.flatMap((line) => (line.kind === "COLLECTION" ? [] : [line.productId])))];
+}
+
+export function cartCollectionIds(items: CartLine[]) {
+  return [...new Set(items.flatMap((line) => (line.kind === "COLLECTION" ? [line.collectionId] : [])))];
+}
 
 type CartState = {
   items: CartLine[];
-  add: (productId: string, quantity?: number) => void;
-  setQty: (productId: string, quantity: number) => void;
-  remove: (productId: string) => void;
+  add: (line: CartLine) => void;
+  setQty: (key: string, quantity: number) => void;
+  remove: (key: string) => void;
   clear: () => void;
   count: () => number;
 };
@@ -17,32 +37,47 @@ export const useCart = create<CartState>()(
   persist(
     (set, get) => ({
       items: [],
-      add: (productId, quantity = 1) => {
+      add: (line) => {
         const items = [...get().items];
-        const index = items.findIndex((item) => item.productId === productId);
-        if (index >= 0) {
-          items[index] = { ...items[index], quantity: items[index].quantity + quantity };
-        } else {
-          items.push({ productId, quantity });
+        const key = cartLineKey(line);
+        const index = items.findIndex((item) => cartLineKey(item) === key);
+        if (index < 0) {
+          items.push(line);
+          set({ items });
+          return;
         }
-        set({ items });
+        const current = items[index];
+        if (current.kind === "STANDARD" && line.kind === "STANDARD") {
+          items[index] = { ...current, quantity: Math.min(99, current.quantity + line.quantity) };
+          set({ items });
+        }
       },
-      setQty: (productId, quantity) => {
+      setQty: (key, quantity) => {
         if (quantity < 1) {
-          set({ items: get().items.filter((item) => item.productId !== productId) });
+          set({ items: get().items.filter((item) => cartLineKey(item) !== key) });
           return;
         }
         set({
           items: get().items.map((item) =>
-            item.productId === productId ? { ...item, quantity } : item,
+            cartLineKey(item) === key && item.kind === "STANDARD" ? { ...item, quantity } : item,
           ),
         });
       },
-      remove: (productId) => set({ items: get().items.filter((item) => item.productId !== productId) }),
+      remove: (key) => set({ items: get().items.filter((item) => cartLineKey(item) !== key) }),
       clear: () => set({ items: [] }),
-      count: () => get().items.reduce((sum, item) => sum + item.quantity, 0),
+      count: () => get().items.reduce((sum, item) => sum + cartLineQty(item), 0),
     }),
-    { name: "cottage-cart", skipHydration: true },
+    {
+      name: "cottage-cart-v2",
+      skipHydration: true,
+      merge: (persisted, current) => {
+        const raw = persisted as { items?: unknown } | undefined;
+        const items = Array.isArray(raw?.items)
+          ? raw.items.filter((item): item is CartLine => Boolean(item && typeof item === "object" && "kind" in item))
+          : [];
+        return { ...current, items };
+      },
+    },
   ),
 );
 

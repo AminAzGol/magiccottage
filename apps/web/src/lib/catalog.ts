@@ -1,4 +1,4 @@
-import type { Category, Paginated, ProductCard, Tag } from "./types";
+import type { Category, CollectionCard, CollectionDetail, Paginated, ProductCard, Tag } from "./types";
 
 const API_ORIGIN = process.env.API_ORIGIN ?? "http://localhost:3000";
 const REVALIDATE = 60;
@@ -27,6 +27,31 @@ async function catalogGet<T>(path: string): Promise<T> {
 export async function getCategories(): Promise<Category[] | null> {
   try {
     return await catalogGet<Category[]>("/categories");
+  } catch {
+    return null;
+  }
+}
+
+export async function getCollections(): Promise<CollectionCard[] | null> {
+  try {
+    return await catalogGet<CollectionCard[]>("/collections");
+  } catch {
+    return null;
+  }
+}
+
+export async function getCollection(slug: string): Promise<CollectionDetail | null> {
+  try {
+    return await catalogGet<CollectionDetail>(`/collections/${encodeURIComponent(slug)}`);
+  } catch (error) {
+    if (error instanceof CatalogError && error.status === 404) return null;
+    return null;
+  }
+}
+
+export async function getHomeSettings(): Promise<{ promoText: string } | null> {
+  try {
+    return await catalogGet<{ promoText: string }>("/settings/home");
   } catch {
     return null;
   }

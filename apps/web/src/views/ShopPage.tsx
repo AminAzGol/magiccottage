@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { formatNumberFa } from "@magic-cottage/shared";
 import { ProductTile } from "../components/ProductTile";
+import { CollectionCardLink } from "../components/CollectionCardLink";
 import { ShopFilters } from "./ShopFilters";
 import { shopHref, type ShopSearch } from "../lib/shop-query";
-import type { Category, Paginated, ProductCard, Tag } from "../lib/types";
+import type { Category, CollectionCard, Paginated, ProductCard, Tag } from "../lib/types";
 
 const SORT_LABELS: Record<string, string> = {
   newest: "تازه‌ترین",
@@ -18,6 +19,7 @@ export function ShopPage({
   categories,
   tags,
   products,
+  collections,
   priceBounds,
 }: {
   categorySlug?: string;
@@ -25,6 +27,7 @@ export function ShopPage({
   categories: Category[];
   tags: Tag[];
   products: Paginated<ProductCard> | null;
+  collections: CollectionCard[];
   priceBounds: { min: number; max: number };
 }) {
   const pathname = categorySlug ? `/shop/${categorySlug}` : "/shop";
@@ -33,6 +36,19 @@ export function ShopPage({
   const total = products?.total ?? 0;
   const pageCount = products?.pageCount ?? 0;
   const current = Number(search.page) || 1;
+  const needle = search.q.trim().toLowerCase();
+  const visibleCollections = collections.filter((collection) => {
+    if (category && collection.shelf.slug !== category.slug) return false;
+    if (
+      needle &&
+      !`${collection.name} ${collection.description ?? ""} ${collection.shelf.name}`.toLowerCase().includes(needle)
+    ) {
+      return false;
+    }
+    return true;
+  });
+  const hasProducts = Boolean(products?.items.length);
+  const hasCollections = visibleCollections.length > 0;
 
   const chips = [
     category
@@ -84,7 +100,13 @@ export function ShopPage({
       <div className="shop-results">
         <div className="section-head">
           <h1 className="section-title">{title}</h1>
-          {products ? <p className="result-count">{formatNumberFa(total)} قلم</p> : null}
+          {products || hasCollections ? (
+            <p className="result-count">
+              {hasCollections ? `${formatNumberFa(visibleCollections.length)} مجموعه` : null}
+              {hasCollections && products ? " · " : null}
+              {products ? `${formatNumberFa(total)} قلم` : null}
+            </p>
+          ) : null}
         </div>
 
         {category?.description ? <p className="shop-intro">{category.description}</p> : null}
@@ -103,15 +125,39 @@ export function ShopPage({
           </ul>
         ) : null}
 
+        {hasCollections ? (
+          <section className="shop-collections" aria-labelledby="shop-collections-title">
+            <h2 className="shop-subhead" id="shop-collections-title">
+              مجموعه‌ها
+            </h2>
+            <div className="collection-grid">
+              {visibleCollections.map((collection) => (
+                <CollectionCardLink key={collection.id} collection={collection} />
+              ))}
+            </div>
+          </section>
+        ) : null}
+
         {products === null ? (
           <p className="notice">قفسه باز نشد؛ کمی بعد دوباره تلاش کنید.</p>
-        ) : products.items.length ? (
-          <div className="tile-grid">
-            {products.items.map((product, index) => (
-              <ProductTile key={product.id} product={product} eager={index < 2} />
-            ))}
-          </div>
-        ) : (
+        ) : hasProducts ? (
+          <section className="shop-products" aria-labelledby="shop-products-title">
+            {hasCollections ? (
+              <h2 className="shop-subhead" id="shop-products-title">
+                کالاها
+              </h2>
+            ) : (
+              <h2 className="sr-only" id="shop-products-title">
+                کالاها
+              </h2>
+            )}
+            <div className="tile-grid">
+              {products.items.map((product, index) => (
+                <ProductTile key={product.id} product={product} eager={index < 2} />
+              ))}
+            </div>
+          </section>
+        ) : hasCollections ? null : (
           <div className="empty-state">
             <p className="empty-state-mark" aria-hidden="true">
               ✦

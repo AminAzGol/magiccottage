@@ -7,16 +7,22 @@ import { ShippingModule } from "./shipping/shipping.module";
 import { OrdersModule } from "./orders/orders.module";
 import { AdminModule } from "./admin/admin.module";
 import { TagsModule } from "./tags/tags.module";
+import { CollectionsModule } from "./collections/collections.module";
+import { SettingsModule } from "./settings/settings.module";
+import { InventoryModule } from "./inventory/inventory.module";
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
+    InventoryModule,
     CategoriesModule,
+    CollectionsModule,
     ProductsModule,
     TagsModule,
     ShippingModule,
     OrdersModule,
+    SettingsModule,
     AdminModule,
   ],
 })

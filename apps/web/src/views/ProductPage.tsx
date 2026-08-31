@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { formatNumberFa } from "@magic-cottage/shared";
 import { ProductPoster } from "../components/ProductPoster";
@@ -9,6 +9,7 @@ import { QtyStepper } from "../components/QtyStepper";
 import { Price, discountPercent } from "../components/Price";
 import { CheckIcon } from "../components/Icons";
 import { ShopImage } from "../components/ShopImage";
+import { PromoBadge } from "../components/PromoBadge";
 import { useCart } from "../lib/cart";
 import type { ProductCard } from "../lib/types";
 
@@ -17,32 +18,85 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
   const [qty, setQty] = useState(1);
   const [activeImage, setActiveImage] = useState(0);
   const [added, setAdded] = useState(false);
+  const [pickedValues, setPickedValues] = useState<Record<string, string>>({});
+  const [pickedPieces, setPickedPieces] = useState<string[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     setQty(1);
     setActiveImage(0);
     setAdded(false);
-  }, [product.id]);
+    setPickedPieces([]);
+    const initial: Record<string, string> = {};
+    for (const option of product.options) {
+      const first = option.values[0];
+      if (first) initial[option.id] = first.id;
+    }
+    setPickedValues(initial);
+  }, [product.id, product.options]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const soldOut = product.stock < 1;
+  const matchedSku = useMemo(() => {
+    if (product.kind !== "STANDARD") return product.skus[0] ?? null;
+    if (!product.options.length) return product.skus.find((sku) => sku.isDefault) ?? product.skus[0] ?? null;
+    const selected = product.options.map((option) => pickedValues[option.id]).filter(Boolean);
+    return (
+      product.skus.find(
+        (sku) =>
+          sku.optionValueIds.length === selected.length &&
+          selected.every((id) => sku.optionValueIds.includes(id)),
+      ) ?? null
+    );
+  }, [product, pickedValues]);
+
+  const availableStock =
+    product.kind === "STANDARD" ? (matchedSku?.stock ?? 0) : product.kind === "UNIQUE" ? (product.uniqueAvailable ? 1 : 0) : product.pieces.filter((p) => p.isAvailable).length;
+  const soldOut =
+    product.kind === "VARIANT"
+      ? product.pieces.every((piece) => !piece.isAvailable)
+      : availableStock < 1;
   const off = discountPercent(product.priceToman, product.compareAtToman);
 
-  function handleAdd() {
-    add(product.id, qty);
+  function flashAdded() {
     setAdded(true);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setAdded(false), 1800);
   }
 
-  const addLabel = soldOut ? (
+  function handleAdd() {
+    if (product.kind === "UNIQUE") {
+      add({ kind: "UNIQUE", productId: product.id });
+      flashAdded();
+      return;
+    }
+    if (product.kind === "STANDARD") {
+      if (!matchedSku || matchedSku.stock < 1) return;
+      add({ kind: "STANDARD", productId: product.id, skuId: matchedSku.id, quantity: qty });
+      flashAdded();
+      return;
+    }
+    const chosen = product.pieces.filter((piece) => pickedPieces.includes(piece.id) && piece.isAvailable);
+    for (const piece of chosen) {
+      add({ kind: "VARIANT", productId: product.id, pieceId: piece.id });
+    }
+    if (chosen.length) {
+      setPickedPieces([]);
+      flashAdded();
+    }
+  }
+
+  const canAdd =
+    product.kind === "VARIANT" ? pickedPieces.length > 0 : !soldOut && (product.kind !== "STANDARD" || Boolean(matchedSku && matchedSku.stock >= 1));
+
+  const addLabel = soldOut && product.kind !== "VARIANT" ? (
     "ناموجود"
   ) : added ? (
     <>
       <CheckIcon />
       افزوده شد
     </>
+  ) : product.kind === "VARIANT" ? (
+    "افزودن گونه‌های انتخاب‌شده"
   ) : (
     "افزودن به سبد"
   );
@@ -52,7 +106,13 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
       <nav className="breadcrumb" aria-label="مسیر">
         <Link href="/">خانه</Link>
         <span aria-hidden="true">›</span>
-        <Link href={`/shop/${product.category.slug}`}>{product.category.name}</Link>
+        <Link href={`/shop/${product.shelf.slug}`}>{product.shelf.name}</Link>
+        {product.collection ? (
+          <>
+            <span aria-hidden="true">›</span>
+            <Link href={`/collection/${product.collection.slug}`}>{product.collection.name}</Link>
+          </>
+        ) : null}
         <span aria-hidden="true">›</span>
         <span aria-current="page">{product.name}</span>
       </nav>
@@ -82,25 +142,88 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
         </div>
 
         <aside className="purchase-panel panel" aria-label="خرید کالا">
+          {product.promotion ? <PromoBadge promo={product.promotion} /> : null}
           <div className="purchase-price">
             <Price toman={product.priceToman} compareAt={product.compareAtToman} size="lg" />
             {off > 0 ? <span className="save-badge">{formatNumberFa(off)}٪ تخفیف</span> : null}
           </div>
 
           <p className={`stock-line${soldOut ? " is-out" : ""}`}>
-            {soldOut
-              ? "این قلم فعلاً در قفسه نیست"
-              : product.stock <= 3
-                ? `تنها ${formatNumberFa(product.stock)} عدد در قفسه مانده`
-                : `${formatNumberFa(product.stock)} عدد در قفسه موجود است`}
+            {product.kind === "UNIQUE"
+              ? soldOut
+                ? "این قلم یکتا فروخته شده"
+                : "فقط یک عدد از این قلم در قفسه است"
+              : product.kind === "VARIANT"
+                ? soldOut
+                  ? "هیچ گونه‌ای در قفسه نیست"
+                  : `${formatNumberFa(availableStock)} گونه در قفسه است`
+                : soldOut
+                  ? "این قلم فعلاً در قفسه نیست"
+                  : availableStock <= 3
+                    ? `تنها ${formatNumberFa(availableStock)} عدد در قفسه مانده`
+                    : `${formatNumberFa(availableStock)} عدد در قفسه موجود است`}
           </p>
 
+          {product.kind === "STANDARD" && product.options.length > 0 ? (
+            <div className="option-picks">
+              {product.options.map((option) => (
+                <fieldset key={option.id} className="option-row">
+                  <legend>{option.name}</legend>
+                  <div className="chip-row">
+                    {option.values.map((value) => (
+                      <button
+                        key={value.id}
+                        type="button"
+                        className={`chip${pickedValues[option.id] === value.id ? " is-on" : ""}`}
+                        onClick={() => setPickedValues((prev) => ({ ...prev, [option.id]: value.id }))}
+                      >
+                        {value.label}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              ))}
+            </div>
+          ) : null}
+
+          {product.kind === "VARIANT" ? (
+            <ul className="piece-list">
+              {product.pieces.map((piece) => (
+                <li key={piece.id}>
+                  <label className={`piece-card${!piece.isAvailable ? " is-out" : ""}`}>
+                    <input
+                      type="checkbox"
+                      disabled={!piece.isAvailable}
+                      checked={pickedPieces.includes(piece.id)}
+                      onChange={() =>
+                        setPickedPieces((prev) =>
+                          prev.includes(piece.id) ? prev.filter((id) => id !== piece.id) : [...prev, piece.id],
+                        )
+                      }
+                    />
+                    {piece.imageUrl ? (
+                      <span className="piece-thumb">
+                        <ShopImage src={piece.imageUrl} alt="" sizes="56px" />
+                      </span>
+                    ) : null}
+                    <span>
+                      <strong>{piece.name}</strong>
+                      <small>{piece.isAvailable ? "موجود" : "فروخته‌شده"}</small>
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
           <div className="buy-row">
-            <QtyStepper value={qty} onChange={setQty} max={Math.max(1, product.stock)} />
+            {product.kind === "STANDARD" ? (
+              <QtyStepper value={qty} onChange={setQty} max={Math.max(1, availableStock)} />
+            ) : null}
             <button
               type="button"
               className={`wax-seal${added ? " is-added" : ""}`}
-              disabled={soldOut}
+              disabled={!canAdd || (soldOut && product.kind !== "VARIANT")}
               onClick={handleAdd}
             >
               {addLabel}
@@ -136,8 +259,8 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
             <h2 className="section-title" id="related-title">
               از همین قفسه
             </h2>
-            <Link href={`/shop/${product.category.slug}`} className="section-link">
-              همهٔ {product.category.name}
+            <Link href={`/shop/${product.shelf.slug}`} className="section-link">
+              همهٔ {product.shelf.name}
             </Link>
           </div>
           <div className="tile-grid">
@@ -150,11 +273,13 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
 
       <div className="buy-bar">
         <Price toman={product.priceToman} size="sm" />
-        <QtyStepper value={qty} onChange={setQty} max={Math.max(1, product.stock)} size="sm" />
+        {product.kind === "STANDARD" ? (
+          <QtyStepper value={qty} onChange={setQty} max={Math.max(1, availableStock)} size="sm" />
+        ) : null}
         <button
           type="button"
           className={`wax-seal${added ? " is-added" : ""}`}
-          disabled={soldOut}
+          disabled={!canAdd || (soldOut && product.kind !== "VARIANT")}
           onClick={handleAdd}
         >
           {addLabel}

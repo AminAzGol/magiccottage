@@ -14,7 +14,7 @@ const links = [
 ];
 
 export function ShopHeader() {
-  const count = useCart((s) => s.items.reduce((sum, item) => sum + item.quantity, 0));
+  const count = useCart((s) => s.items.reduce((sum, item) => sum + (item.kind === "STANDARD" ? item.quantity : 1), 0));
   const ready = useCartReady();
   const pathname = usePathname();
 

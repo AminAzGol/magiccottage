@@ -15,7 +15,7 @@ export function ProductPoster({ product, imageIndex = 0 }: { product: ProductCar
     <article className="poster">
       <BotanicalFrame />
       <header className="poster-header">
-        <p className="eyebrow">{product.collectionLine}</p>
+        <p className="eyebrow">{product.collection?.name ?? product.shelf?.name ?? ""}</p>
         <h1>{product.name}</h1>
         <div className="title-flourish" aria-hidden="true">
           <span />

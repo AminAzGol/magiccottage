@@ -32,9 +32,6 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  async redirects() {
-    return [{ source: "/admin", destination: "/admin/products", permanent: false }];
-  },
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${api}/api/:path*` },

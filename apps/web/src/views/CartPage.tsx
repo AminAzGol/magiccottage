@@ -9,8 +9,8 @@ import { Price } from "../components/Price";
 import { QtyStepper } from "../components/QtyStepper";
 import { TrashIcon } from "../components/Icons";
 import { ShopImage } from "../components/ShopImage";
-import { useCart, useCartReady } from "../lib/cart";
-import type { Paginated, ProductCard } from "../lib/types";
+import { cartCollectionIds, cartLineKey, cartProductIds, useCart, useCartReady } from "../lib/cart";
+import type { CollectionDetail, Paginated, ProductCard } from "../lib/types";
 
 export function CartPage() {
   const ready = useCartReady();
@@ -18,38 +18,104 @@ export function CartPage() {
   const setQty = useCart((s) => s.setQty);
   const remove = useCart((s) => s.remove);
 
+  const productIds = cartProductIds(items);
+  const collectionIds = cartCollectionIds(items);
+
   const products = useQuery({
-    queryKey: ["products", "cart", items.map((i) => i.productId).join(",")],
-    queryFn: () => {
-      const ids = items.map((i) => i.productId).join(",");
-      return api<Paginated<ProductCard>>(`/products?ids=${encodeURIComponent(ids)}&pageSize=48`);
-    },
-    enabled: items.length > 0,
+    queryKey: ["products", "cart", productIds.join(",")],
+    queryFn: () =>
+      api<Paginated<ProductCard>>(`/products?ids=${encodeURIComponent(productIds.join(","))}&pageSize=48`),
+    enabled: productIds.length > 0,
+  });
+  const collections = useQuery({
+    queryKey: ["collections", "cart"],
+    queryFn: () => api<CollectionDetail[]>("/collections"),
+    enabled: collectionIds.length > 0,
   });
 
-  const byId = new Map((products.data?.items ?? []).map((p) => [p.id, p]));
+  const byProduct = new Map((products.data?.items ?? []).map((p) => [p.id, p]));
+  const byCollection = new Map((collections.data ?? []).map((c) => [c.id, c]));
+
   const lines = items
     .map((line) => {
-      const product = byId.get(line.productId);
-      return product ? { ...line, product } : null;
+      const key = cartLineKey(line);
+      if (line.kind === "COLLECTION") {
+        const collection = byCollection.get(line.collectionId);
+        return collection
+          ? {
+              key,
+              line,
+              quantity: 1,
+              price: collection.bundlePriceToman,
+              max: 1,
+              label: collection.name,
+              href: `/collection/${collection.slug}`,
+              image: collection.imageUrl,
+              sub: "خرید کل مجموعه",
+            }
+          : null;
+      }
+      const product = byProduct.get(line.productId);
+      if (!product) return null;
+      if (line.kind === "UNIQUE") {
+        return {
+          key,
+          line,
+          quantity: 1,
+          price: product.priceToman,
+          max: 1,
+          label: product.name,
+          href: `/product/${product.slug}`,
+          image: product.images[0]?.url ?? null,
+          sub: "تک‌موجودی",
+        };
+      }
+      if (line.kind === "VARIANT") {
+        const piece = product.pieces.find((p) => p.id === line.pieceId);
+        if (!piece) return null;
+        return {
+          key,
+          line,
+          quantity: 1,
+          price: product.priceToman,
+          max: 1,
+          label: product.name,
+          href: `/product/${product.slug}`,
+          image: piece.imageUrl ?? product.images[0]?.url ?? null,
+          sub: piece.name,
+        };
+      }
+      const sku = product.skus.find((s) => s.id === line.skuId);
+      if (!sku) return null;
+      return {
+        key,
+        line,
+        quantity: line.quantity,
+        price: product.priceToman,
+        max: Math.max(1, sku.stock),
+        label: product.name,
+        href: `/product/${product.slug}`,
+        image: product.images[0]?.url ?? null,
+        sub: sku.label || product.subtitle,
+      };
     })
-    .filter((row): row is { productId: string; quantity: number; product: ProductCard } => Boolean(row));
+    .filter((row): row is NonNullable<typeof row> => Boolean(row));
 
-  // Products removed from the catalogue would otherwise linger as invisible rows
-  // that still inflate the header badge.
-  const staleIds = products.isSuccess
+  const catalogReady =
+    (productIds.length === 0 || products.isSuccess) && (collectionIds.length === 0 || collections.isSuccess);
+  const staleKeys = catalogReady
     ? items
-        .filter((line) => !byId.has(line.productId))
-        .map((line) => line.productId)
+        .filter((line) => !lines.some((row) => row.key === cartLineKey(line)))
+        .map(cartLineKey)
         .join(",")
     : "";
   useEffect(() => {
-    if (!staleIds) return;
-    for (const id of staleIds.split(",")) remove(id);
-  }, [staleIds, remove]);
+    if (!staleKeys) return;
+    for (const key of staleKeys.split(",")) remove(key);
+  }, [staleKeys, remove]);
 
   const count = lines.reduce((sum, line) => sum + line.quantity, 0);
-  const subtotal = lines.reduce((sum, line) => sum + line.product.priceToman * line.quantity, 0);
+  const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
 
   if (!ready) {
     return (
@@ -86,6 +152,8 @@ export function CartPage() {
     );
   }
 
+  const loading = products.isLoading || collections.isLoading;
+
   return (
     <>
       <div className="section-head">
@@ -95,7 +163,7 @@ export function CartPage() {
 
       <div className="cart-layout">
         <section className="ledger panel" aria-label="کالاهای سبد">
-          {products.isLoading ? (
+          {loading ? (
             <div aria-busy="true">
               {Array.from({ length: items.length }).map((_, i) => (
                 <div className="cart-line" key={i}>
@@ -107,49 +175,43 @@ export function CartPage() {
                 </div>
               ))}
             </div>
-          ) : products.isError ? (
+          ) : products.isError || collections.isError ? (
             <p className="notice">سبد خوانده نشد؛ کمی بعد دوباره تلاش کنید.</p>
           ) : (
             <ul className="cart-lines">
-              {lines.map((line) => (
-                <li className="cart-line" key={line.productId}>
-                  <Link href={`/product/${line.product.slug}`} className="cart-thumb">
-                    {line.product.images[0] ? (
-                      <ShopImage
-                        src={line.product.images[0].url}
-                        alt={line.product.images[0].alt || line.product.name}
-                        sizes="84px"
-                      />
-                    ) : null}
+              {lines.map((row) => (
+                <li className="cart-line" key={row.key}>
+                  <Link href={row.href} className="cart-thumb">
+                    {row.image ? <ShopImage src={row.image} alt={row.label} sizes="84px" /> : null}
                   </Link>
                   <div className="cart-line-main">
-                    <Link href={`/product/${line.product.slug}`} className="cart-name">
-                      {line.product.name}
+                    <Link href={row.href} className="cart-name">
+                      {row.label}
                     </Link>
-                    <p className="cart-sub">{line.product.subtitle}</p>
+                    <p className="cart-sub">{row.sub}</p>
                     <p className="cart-unit">
-                      واحد: <Price toman={line.product.priceToman} size="sm" />
+                      واحد: <Price toman={row.price} size="sm" />
                     </p>
                   </div>
                   <div className="cart-line-controls">
-                    <QtyStepper
-                      value={line.quantity}
-                      onChange={(next) => setQty(line.productId, next)}
-                      min={1}
-                      max={Math.max(1, line.product.stock)}
-                      label={`تعداد ${line.product.name}`}
-                      size="sm"
-                    />
+                    {row.line.kind === "STANDARD" ? (
+                      <QtyStepper
+                        value={row.quantity}
+                        onChange={(next) => setQty(row.key, next)}
+                        min={1}
+                        max={row.max}
+                        label={`تعداد ${row.label}`}
+                        size="sm"
+                      />
+                    ) : (
+                      <p className="cart-sub">× {formatNumberFa(row.quantity)}</p>
+                    )}
                     <p className="cart-total">
-                      <Price toman={line.product.priceToman * line.quantity} />
+                      <Price toman={row.price * row.quantity} />
                     </p>
-                    <button
-                      type="button"
-                      className="icon-button"
-                      onClick={() => remove(line.productId)}
-                    >
+                    <button type="button" className="icon-button" onClick={() => remove(row.key)}>
                       <TrashIcon />
-                      <span className="sr-only">حذف {line.product.name} از سبد</span>
+                      <span className="sr-only">حذف {row.label} از سبد</span>
                     </button>
                   </div>
                 </li>

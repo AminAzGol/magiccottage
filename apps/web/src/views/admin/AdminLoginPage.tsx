@@ -19,14 +19,14 @@ export function AdminLoginPage() {
         body: JSON.stringify({ username, password }),
       });
       setAdminToken(result.token);
-      router.push("/admin/products");
+      router.push("/admin");
     } catch {
       setError("ورود ناموفق بود");
     }
   }
 
   return (
-    <section className="form-panel panel" style={{ maxWidth: 420, margin: "40px auto" }}>
+    <section className="form-panel panel admin-login">
       <h1>ورود نگهبان کلبه</h1>
       <form onSubmit={onSubmit}>
         <label className="form-row">

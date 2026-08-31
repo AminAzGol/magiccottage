@@ -18,8 +18,8 @@ import { Price } from "../components/Price";
 import { CheckIcon } from "../components/Icons";
 import { SearchSelect } from "../components/SearchSelect";
 import { ShopImage } from "../components/ShopImage";
-import { useCart, useCartReady } from "../lib/cart";
-import type { Order, Paginated, ProductCard, ShippingMethod } from "../lib/types";
+import { useCart, useCartReady, cartLineKey, cartProductIds, cartCollectionIds } from "../lib/cart";
+import type { CollectionDetail, Order, Paginated, ProductCard, ShippingMethod } from "../lib/types";
 
 type FormValues = Omit<CreateOrderInput, "items" | "shippingMethodId"> & { shippingMethodId: string };
 
@@ -68,13 +68,19 @@ export function CheckoutPage() {
     queryKey: ["shipping"],
     queryFn: () => api<ShippingMethod[]>("/shipping-methods"),
   });
+  const productIds = cartProductIds(items);
+  const collectionIds = cartCollectionIds(items);
+
   const products = useQuery({
-    queryKey: ["products", "cart", items.map((i) => i.productId).join(",")],
-    queryFn: () => {
-      const ids = items.map((i) => i.productId).join(",");
-      return api<Paginated<ProductCard>>(`/products?ids=${encodeURIComponent(ids)}&pageSize=48`);
-    },
-    enabled: items.length > 0,
+    queryKey: ["products", "cart", productIds.join(",")],
+    queryFn: () =>
+      api<Paginated<ProductCard>>(`/products?ids=${encodeURIComponent(productIds.join(","))}&pageSize=48`),
+    enabled: productIds.length > 0,
+  });
+  const collections = useQuery({
+    queryKey: ["collections", "cart"],
+    queryFn: () => api<CollectionDetail[]>("/collections"),
+    enabled: collectionIds.length > 0,
   });
 
   // Pre-select a method so the second step is never a dead end.
@@ -85,13 +91,25 @@ export function CheckoutPage() {
   }, [shipping.data, selectedShipping, form]);
 
   const byId = new Map((products.data?.items ?? []).map((p) => [p.id, p]));
+  const byCollection = new Map((collections.data ?? []).map((c) => [c.id, c]));
   const lines = items
     .map((line) => {
+      const key = cartLineKey(line);
+      if (line.kind === "COLLECTION") {
+        const collection = byCollection.get(line.collectionId);
+        return collection
+          ? { key, name: collection.name, quantity: 1, price: collection.bundlePriceToman, image: collection.imageUrl }
+          : null;
+      }
       const product = byId.get(line.productId);
-      return product ? { ...line, product } : null;
+      if (!product) return null;
+      if (line.kind === "STANDARD") {
+        return { key, name: product.name, quantity: line.quantity, price: product.priceToman, image: product.images[0]?.url ?? null };
+      }
+      return { key, name: product.name, quantity: 1, price: product.priceToman, image: product.images[0]?.url ?? null };
     })
-    .filter((row): row is { productId: string; quantity: number; product: ProductCard } => Boolean(row));
-  const subtotal = lines.reduce((sum, line) => sum + line.product.priceToman * line.quantity, 0);
+    .filter((row): row is NonNullable<typeof row> => Boolean(row));
+  const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
   const method = shipping.data?.find((s) => s.id === selectedShipping);
   const total = subtotal + (method?.priceToman ?? 0);
 
@@ -108,7 +126,7 @@ export function CheckoutPage() {
     const payload = {
       ...values,
       notes: values.notes || undefined,
-      items: items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
+      items,
     };
     const parsed = createOrderSchema.safeParse(payload);
     if (!parsed.success) {
@@ -384,12 +402,12 @@ export function CheckoutPage() {
                 <h2>کالاها</h2>
                 <ul className="review-lines">
                   {lines.map((line) => (
-                    <li key={line.productId}>
+                    <li key={line.key}>
                       <span>
-                        {line.product.name}
+                        {line.name}
                         <small> × {formatNumberFa(line.quantity)}</small>
                       </span>
-                      <Price toman={line.product.priceToman * line.quantity} size="sm" />
+                      <Price toman={line.price * line.quantity} size="sm" />
                     </li>
                   ))}
                 </ul>
@@ -447,17 +465,15 @@ export function CheckoutPage() {
         <h2>خلاصهٔ سفارش</h2>
         <ul className="summary-items">
           {lines.map((line) => (
-            <li key={line.productId}>
+            <li key={line.key}>
               <span className="summary-item-thumb">
-                {line.product.images[0] ? (
-                  <ShopImage src={line.product.images[0].url} alt="" sizes="44px" />
-                ) : null}
+                {line.image ? <ShopImage src={line.image} alt="" sizes="44px" /> : null}
               </span>
               <span className="summary-item-name">
-                {line.product.name}
+                {line.name}
                 <small>× {formatNumberFa(line.quantity)}</small>
               </span>
-              <Price toman={line.product.priceToman * line.quantity} size="sm" />
+              <Price toman={line.price * line.quantity} size="sm" />
             </li>
           ))}
         </ul>
