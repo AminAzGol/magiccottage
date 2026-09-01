@@ -1,15 +1,12 @@
 import Link from "next/link";
-import { formatNumberFa } from "@magic-cottage/shared";
 import { ShopImage } from "../components/ShopImage";
 import { ProductTile } from "../components/ProductTile";
 import { CollectionCardLink } from "../components/CollectionCardLink";
-import { MediaCarousel } from "../components/MediaGallery";
-import { listingMedia } from "../lib/media";
 import type { Category, CollectionCard, Paginated, ProductCard } from "../lib/types";
 
 const assurances = [
-  { title: "ارسال به سراسر ایران", note: "بسته‌بندی پارچه‌ای و مهر و موم شده" },
-  { title: "پرداخت پس از هماهنگی", note: "سفارش ثبت می‌شود، بعد تماس می‌گیریم" },
+  { title: "ارسال به سراسر ایران", note: "بسته‌بندی کارتونی مقاوم و مهر و موم شده" },
+  { title: "ضمانت سالم رسیدن", note: "آسیب‌دیده؟ ← عکس بفرست ← تعویض رایگان" },
   { title: "دست‌ساز در کلبه", note: "هر قلم در شمار محدود ساخته می‌شود" },
 ];
 
@@ -66,6 +63,27 @@ export function HomePage({
         ))}
       </ul>
 
+      <section aria-labelledby="shelves-title">
+        <div className="section-head">
+          <h2 className="section-title" id="shelves-title">
+            قفسه‌ها
+          </h2>
+        </div>
+        {categories === null ? (
+          <p className="notice">قفسه‌ها باز نشد؛ کمی بعد دوباره تلاش کنید.</p>
+        ) : (
+          <div className="collection-grid">
+            {categories.slice(0, 6).map((category) => (
+              <CollectionCardLink
+                key={category.id}
+                collection={category}
+                href={`/shop/${category.slug}`}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
       {collections && collections.length > 0 ? (
         <section aria-labelledby="sets-title">
           <div className="section-head">
@@ -80,42 +98,6 @@ export function HomePage({
           </div>
         </section>
       ) : null}
-
-      <section aria-labelledby="shelves-title">
-        <div className="section-head">
-          <h2 className="section-title" id="shelves-title">
-            قفسه‌ها
-          </h2>
-        </div>
-        {categories === null ? (
-          <p className="notice">قفسه‌ها باز نشد؛ کمی بعد دوباره تلاش کنید.</p>
-        ) : (
-          <div className="collection-grid">
-            {categories.slice(0, 6).map((category) => {
-              const items = listingMedia(category);
-              return (
-                <div key={category.id} className="collection-card">
-                  {items.length ? (
-                    <MediaCarousel
-                      items={items}
-                      alt={category.name}
-                      sizes="(min-width: 1024px) 370px, (min-width: 600px) 31vw, 50vw"
-                    />
-                  ) : (
-                    <span className="tile-art-empty" aria-hidden="true">✦</span>
-                  )}
-                  <Link href={`/shop/${category.slug}`} className="collection-label">
-                    <strong>{category.name}</strong>
-                    {category._count ? (
-                      <small>{formatNumberFa(category._count.products)} قلم</small>
-                    ) : null}
-                  </Link>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
 
       <section aria-labelledby="featured-title">
         <div className="section-head">

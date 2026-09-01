@@ -18,7 +18,8 @@ import { Price } from "../components/Price";
 import { CheckIcon } from "../components/Icons";
 import { SearchSelect } from "../components/SearchSelect";
 import { ShopImage } from "../components/ShopImage";
-import { coverUrl } from "../lib/media";
+import { coverMedia, type MediaItem } from "../lib/media";
+import { StoryPlayer, VideoPoster } from "../components/MediaGallery";
 import { useCart, useCartReady, cartLineKey, cartProductIds, cartCollectionIds } from "../lib/cart";
 import type { CollectionDetail, Order, Paginated, ProductCard, ShippingMethod } from "../lib/types";
 
@@ -46,6 +47,7 @@ export function CheckoutPage() {
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [story, setStory] = useState<MediaItem | null>(null);
 
   const form = useForm<FormValues>({
     mode: "onTouched",
@@ -77,11 +79,15 @@ export function CheckoutPage() {
     queryFn: () =>
       api<Paginated<ProductCard>>(`/products?ids=${encodeURIComponent(productIds.join(","))}&pageSize=48`),
     enabled: productIds.length > 0,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   });
   const collections = useQuery({
     queryKey: ["collections", "cart"],
     queryFn: () => api<CollectionDetail[]>("/collections"),
     enabled: collectionIds.length > 0,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   });
 
   // Pre-select a method so the second step is never a dead end.
@@ -99,15 +105,15 @@ export function CheckoutPage() {
       if (line.kind === "COLLECTION") {
         const collection = byCollection.get(line.collectionId);
         return collection
-          ? { key, name: collection.name, quantity: 1, price: collection.bundlePriceToman, image: coverUrl(collection) }
+          ? { key, name: collection.name, quantity: 1, price: collection.bundlePriceToman, cover: coverMedia(collection) }
           : null;
       }
       const product = byId.get(line.productId);
       if (!product) return null;
       if (line.kind === "STANDARD") {
-        return { key, name: product.name, quantity: line.quantity, price: product.priceToman, image: coverUrl(product) };
+        return { key, name: product.name, quantity: line.quantity, price: product.priceToman, cover: coverMedia(product) };
       }
-      return { key, name: product.name, quantity: 1, price: product.priceToman, image: coverUrl(product) };
+      return { key, name: product.name, quantity: 1, price: product.priceToman, cover: coverMedia(product) };
     })
     .filter((row): row is NonNullable<typeof row> => Boolean(row));
   const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
@@ -467,9 +473,20 @@ export function CheckoutPage() {
         <ul className="summary-items">
           {lines.map((line) => (
             <li key={line.key}>
-              <span className="summary-item-thumb">
-                {line.image ? <ShopImage src={line.image} alt="" sizes="44px" /> : null}
-              </span>
+              {line.cover?.kind === "VIDEO" ? (
+                <button
+                  type="button"
+                  className="summary-item-thumb"
+                  onClick={() => setStory(line.cover)}
+                  aria-label={`پخش ویدیو ${line.name}`}
+                >
+                  <VideoPoster item={line.cover} />
+                </button>
+              ) : (
+                <span className="summary-item-thumb">
+                  {line.cover ? <ShopImage src={line.cover.url} alt="" sizes="44px" /> : null}
+                </span>
+              )}
               <span className="summary-item-name">
                 {line.name}
                 <small>× {formatNumberFa(line.quantity)}</small>
@@ -495,6 +512,7 @@ export function CheckoutPage() {
           <Price toman={total} size="lg" />
         </p>
       </aside>
+      {story ? <StoryPlayer item={story} alt={story.alt} onClose={() => setStory(null)} /> : null}
     </div>
   );
 }

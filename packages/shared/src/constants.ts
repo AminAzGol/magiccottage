@@ -43,11 +43,31 @@ export const MEDIA_KIND_LABELS: Record<MediaKind, string> = {
   VIDEO: "ویدیو",
 };
 
-export const LISTING_TYPES = ["product", "collection", "shelf"] as const;
+export const LISTING_TYPES = ["product", "collection", "shelf", "article"] as const;
 export type ListingType = (typeof LISTING_TYPES)[number];
 
 export const LISTING_TYPE_LABELS: Record<ListingType, string> = {
   product: "کالا",
   collection: "مجموعه",
   shelf: "قفسه",
+  article: "مقاله",
 };
+
+export const ARTICLE_SECTION_LAYOUTS = ["SINGLE", "SPLIT"] as const;
+export type ArticleSectionLayout = (typeof ARTICLE_SECTION_LAYOUTS)[number];
+
+export const ARTICLE_SECTION_LAYOUT_LABELS: Record<ArticleSectionLayout, string> = {
+  SINGLE: "متن یک‌ستونه",
+  SPLIT: "تصویر + متن",
+};
+
+export const ARTICLE_MEDIA_SIDES = ["START", "END"] as const;
+export type ArticleMediaSide = (typeof ARTICLE_MEDIA_SIDES)[number];
+
+export const ARTICLE_MEDIA_SIDE_LABELS: Record<ArticleMediaSide, string> = {
+  START: "سمت شروع",
+  END: "سمت پایان",
+};
+
+export const ARTICLE_MEDIA_SHARES = [20, 30, 40, 50, 60] as const;
+export type ArticleMediaShare = (typeof ARTICLE_MEDIA_SHARES)[number];

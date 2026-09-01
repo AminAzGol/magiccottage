@@ -5,10 +5,11 @@ import Link from "next/link";
 import { formatNumberFa } from "@magic-cottage/shared";
 import { CheckIcon, TileCorners } from "./Icons";
 import { Price, discountPercent } from "./Price";
+import { ShopImage } from "./ShopImage";
 import { PromoBadge } from "./PromoBadge";
-import { MediaCarousel } from "./MediaGallery";
+import { VideoPoster } from "./MediaGallery";
 import { useCart } from "../lib/cart";
-import { listingMedia } from "../lib/media";
+import { coverMedia } from "../lib/media";
 import type { ProductCard } from "../lib/types";
 
 function defaultAdd(product: ProductCard) {
@@ -29,7 +30,7 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const art = listingMedia(product);
+  const cover = coverMedia(product);
   const soldOut = product.soldOut;
   const lowStock = !soldOut && product.stock > 0 && product.stock <= 3 && product.kind === "STANDARD";
   const off = discountPercent(product.priceToman, product.compareAtToman);
@@ -47,19 +48,25 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
 
   return (
     <article className="tile">
-      <div className="tile-link">
+      <div className="tile-body">
         <div className="tile-art">
-          {art.length ? (
-            <MediaCarousel
-              items={art}
-              alt={product.name}
-              sizes="(min-width: 900px) 270px, (min-width: 600px) 31vw, 50vw"
-              priority={eager}
-            />
+          {cover?.kind === "VIDEO" ? (
+            <Link href={`/product/${product.slug}`} className="media-cover-hit" tabIndex={-1} aria-hidden="true">
+              <VideoPoster item={cover} />
+            </Link>
+          ) : cover ? (
+            <Link href={`/product/${product.slug}`} className="media-cover-hit" tabIndex={-1} aria-hidden="true">
+              <ShopImage
+                src={cover.url}
+                alt=""
+                sizes="(min-width: 900px) 270px, (min-width: 600px) 31vw, 50vw"
+                priority={eager}
+              />
+            </Link>
           ) : (
-            <span className="tile-art-empty" aria-hidden="true">
-              ✦
-            </span>
+            <Link href={`/product/${product.slug}`} className="media-cover-hit" tabIndex={-1} aria-hidden="true">
+              <span className="tile-art-empty">✦</span>
+            </Link>
           )}
           <TileCorners />
           {soldOut ? (

@@ -10,7 +10,8 @@ import { useCart, useCartReady } from "../lib/cart";
 const links = [
   { href: "/", label: "خانه" },
   { href: "/shop", label: "فروشگاه" },
-  { href: "/track", label: "پیگیری سفارش" },
+  { href: "/about", label: "درباره ما" },
+  { href: "/track", label: "سفارش من" },
 ];
 
 export function ShopHeader() {

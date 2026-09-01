@@ -10,6 +10,7 @@ import { Price, discountPercent } from "../components/Price";
 import { CheckIcon } from "../components/Icons";
 import { ShopImage } from "../components/ShopImage";
 import { PromoBadge } from "../components/PromoBadge";
+import { VideoPoster } from "../components/MediaGallery";
 import { listingMedia } from "../lib/media";
 import { useCart } from "../lib/cart";
 import type { ProductCard } from "../lib/types";
@@ -132,7 +133,7 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
                   onClick={() => setActiveImage(index)}
                 >
                   {image.kind === "VIDEO" ? (
-                    <video src={image.url} muted playsInline preload="metadata" />
+                    <VideoPoster item={image} />
                   ) : (
                     <ShopImage
                       src={image.url}

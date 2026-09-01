@@ -1,17 +1,39 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { formatNumberFa } from "@magic-cottage/shared";
 import { ProductTile } from "../components/ProductTile";
 import { Price } from "../components/Price";
 import { PromoBadge } from "../components/PromoBadge";
 import { MediaCarousel } from "../components/MediaGallery";
+import { CheckIcon } from "../components/Icons";
 import { listingMedia } from "../lib/media";
 import { useCart } from "../lib/cart";
 import type { CollectionDetail } from "../lib/types";
 
 export function CollectionPage({ collection }: { collection: CollectionDetail }) {
   const add = useCart((s) => s.add);
+  const [added, setAdded] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  function handleAdd() {
+    add({ kind: "COLLECTION", collectionId: collection.id });
+    setAdded(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setAdded(false), 1800);
+  }
+
+  const addLabel = added ? (
+    <>
+      <CheckIcon />
+      افزوده شد
+    </>
+  ) : (
+    "خرید کل مجموعه"
+  );
 
   return (
     <>
@@ -49,13 +71,11 @@ export function CollectionPage({ collection }: { collection: CollectionDetail })
             ) : null}
           </div>
           {collection.bundleAvailable ? (
-            <button
-              type="button"
-              className="wax-seal"
-              onClick={() => add({ kind: "COLLECTION", collectionId: collection.id })}
-            >
-              خرید کل مجموعه
-            </button>
+            <div className="buy-row">
+              <button type="button" className={`wax-seal${added ? " is-added" : ""}`} onClick={handleAdd}>
+                {addLabel}
+              </button>
+            </div>
           ) : (
             <p className="notice">خرید کل مجموعه وقتی ممکن است که همهٔ قلم‌ها در قفسه باشند.</p>
           )}
@@ -75,6 +95,15 @@ export function CollectionPage({ collection }: { collection: CollectionDetail })
           ))}
         </div>
       </section>
+
+      {collection.bundleAvailable ? (
+        <div className="buy-bar">
+          <Price toman={collection.bundlePriceToman} size="sm" />
+          <button type="button" className={`wax-seal${added ? " is-added" : ""}`} onClick={handleAdd}>
+            {addLabel}
+          </button>
+        </div>
+      ) : null}
     </>
   );
 }

@@ -47,7 +47,7 @@ function orderedUnique(ids: string[]) {
 
 export async function syncGallery(
   tx: Tx,
-  listing: { productId: string } | { collectionId: string } | { shelfId: string },
+  listing: { productId: string } | { collectionId: string } | { shelfId: string } | { articleId: string },
   mediaIds: string[] | undefined,
 ) {
   if (mediaIds === undefined) return;
@@ -75,10 +75,19 @@ export async function syncGallery(
     }
     return;
   }
-  await tx.shelfMedia.deleteMany({ where: { shelfId: listing.shelfId } });
+  if ("shelfId" in listing) {
+    await tx.shelfMedia.deleteMany({ where: { shelfId: listing.shelfId } });
+    if (ordered.length) {
+      await tx.shelfMedia.createMany({
+        data: ordered.map((mediaId, sortOrder) => ({ shelfId: listing.shelfId, mediaId, sortOrder })),
+      });
+    }
+    return;
+  }
+  await tx.articleMedia.deleteMany({ where: { articleId: listing.articleId } });
   if (ordered.length) {
-    await tx.shelfMedia.createMany({
-      data: ordered.map((mediaId, sortOrder) => ({ shelfId: listing.shelfId, mediaId, sortOrder })),
+    await tx.articleMedia.createMany({
+      data: ordered.map((mediaId, sortOrder) => ({ articleId: listing.articleId, mediaId, sortOrder })),
     });
   }
 }
@@ -87,11 +96,18 @@ export function listingFromMedia(row: {
   products: { product: { id: string; name: string; slug: string } }[];
   collections: { collection: { id: string; name: string; slug: string } }[];
   shelves: { shelf: { id: string; name: string; slug: string } }[];
+  articles: { article: { id: string; title: string; slug: string } }[];
 }) {
   return [
     ...row.products.map((join) => ({ type: "product" as const, ...join.product })),
     ...row.collections.map((join) => ({ type: "collection" as const, ...join.collection })),
     ...row.shelves.map((join) => ({ type: "shelf" as const, ...join.shelf })),
+    ...row.articles.map((join) => ({
+      type: "article" as const,
+      id: join.article.id,
+      name: join.article.title,
+      slug: join.article.slug,
+    })),
   ];
 }
 
@@ -99,4 +115,5 @@ export const mediaListingInclude = {
   products: { include: { product: { select: { id: true, name: true, slug: true } } } },
   collections: { include: { collection: { select: { id: true, name: true, slug: true } } } },
   shelves: { include: { shelf: { select: { id: true, name: true, slug: true } } } },
+  articles: { include: { article: { select: { id: true, title: true, slug: true } } } },
 };

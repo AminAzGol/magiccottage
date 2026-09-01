@@ -1,59 +1,79 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CloseIcon, PlayIcon } from "./Icons";
 import { ShopImage } from "./ShopImage";
-import type { MediaItem } from "../lib/media";
+import { videoPreviewSrc, type MediaItem } from "../lib/media";
 
-function VideoSlide({
-  item,
-  active = true,
-  className,
-}: {
-  item: MediaItem;
-  active?: boolean;
-  className?: string;
-}) {
-  const ref = useRef<HTMLVideoElement>(null);
-  const [playing, setPlaying] = useState(false);
+function useBodyLock(onClose: () => void) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
-    if (active) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onCloseRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+}
+
+export function VideoPoster({
+  item,
+  className,
+  onPlay,
+  label = "پخش ویدیو",
+}: {
+  item: MediaItem;
+  className?: string;
+  onPlay?: () => void;
+  label?: string;
+}) {
+  const classNames = `media-video${className ? ` ${className}` : ""}`;
+  const body = (
+    <>
+      <video src={videoPreviewSrc(item.url)} muted playsInline preload="metadata" aria-hidden="true" />
+      <span className="media-play" aria-hidden="true">
+        <PlayIcon />
+      </span>
+    </>
+  );
+  if (onPlay) {
+    return (
+      <button type="button" className={classNames} onClick={onPlay} aria-label={label}>
+        {body}
+      </button>
+    );
+  }
+  return <div className={classNames}>{body}</div>;
+}
+
+function StoryVideo({ item }: { item: MediaItem }) {
+  const ref = useRef<HTMLVideoElement>(null);
+
+  useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
-    node.pause();
-    node.currentTime = 0;
-    setPlaying(false);
-  }, [active]);
+    const play = () => {
+      void node.play().catch(() => {
+        node.muted = true;
+        void node.play().catch(() => undefined);
+      });
+    };
+    if (node.readyState >= 2) play();
+    else node.addEventListener("canplay", play, { once: true });
+    return () => {
+      node.pause();
+      node.removeEventListener("canplay", play);
+    };
+  }, [item.url]);
 
-  return (
-    <div className={`media-video${className ? ` ${className}` : ""}`}>
-      <video
-        ref={ref}
-        src={item.url}
-        playsInline
-        preload="metadata"
-        controls={playing}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={() => setPlaying(false)}
-      />
-      {playing ? null : (
-        <button
-          type="button"
-          className="media-play"
-          aria-label="پخش ویدیو"
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            void ref.current?.play();
-          }}
-        >
-          <PlayIcon />
-        </button>
-      )}
-    </div>
-  );
+  return <video ref={ref} src={item.url} playsInline controls autoPlay preload="auto" />;
 }
 
 export function MediaFrame({
@@ -62,26 +82,24 @@ export function MediaFrame({
   sizes,
   priority,
   className,
-  active = true,
-  onImageClick,
+  onOpen,
 }: {
   item: MediaItem;
   alt: string;
   sizes: string;
   priority?: boolean;
   className?: string;
-  active?: boolean;
-  onImageClick?: () => void;
+  onOpen?: () => void;
 }) {
   if (item.kind === "VIDEO") {
-    return <VideoSlide item={item} active={active} className={className} />;
+    return <VideoPoster item={item} className={className} onPlay={onOpen} label="پخش ویدیو" />;
   }
   const image = (
     <ShopImage src={item.url} alt={item.alt || alt} sizes={sizes} priority={priority} className={className} />
   );
-  if (!onImageClick) return image;
+  if (!onOpen) return image;
   return (
-    <button type="button" className="media-image-btn" onClick={onImageClick} aria-label="نمایش تصویر در اندازه کامل">
+    <button type="button" className="media-image-btn" onClick={onOpen} aria-label="نمایش تصویر در اندازه کامل">
       {image}
     </button>
   );
@@ -101,26 +119,28 @@ export function MediaLightbox({
   onIndex: (index: number) => void;
 }) {
   const current = items[index];
+  const isStory = current?.kind === "VIDEO";
+  useBodyLock(onClose);
 
   useEffect(() => {
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    if (items.length < 2) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
       if (event.key === "ArrowLeft") onIndex((index + 1) % items.length);
       if (event.key === "ArrowRight") onIndex((index - 1 + items.length) % items.length);
     };
     window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = previous;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [index, items.length, onClose, onIndex]);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [index, items.length, onIndex]);
 
   if (!current) return null;
 
   return (
-    <div className="media-lightbox" role="dialog" aria-modal="true" aria-label="نمایش رسانه">
+    <div
+      className={`media-lightbox${isStory ? " is-story" : ""}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={isStory ? "پخش ویدیو" : "نمایش رسانه"}
+    >
       <button type="button" className="media-lightbox-backdrop" aria-label="بستن" onClick={onClose} />
       <button type="button" className="media-lightbox-close" aria-label="بستن" onClick={onClose}>
         <CloseIcon />
@@ -145,15 +165,15 @@ export function MediaLightbox({
           </button>
         </>
       ) : null}
-      <div className="media-lightbox-stage">
-        {current.kind === "VIDEO" ? (
-          <VideoSlide item={current} />
-        ) : (
-          <img src={current.url} alt={current.alt || alt} />
-        )}
+      <div className={`media-lightbox-stage${isStory ? " is-story" : ""}`}>
+        {isStory ? <StoryVideo item={current} /> : <img src={current.url} alt={current.alt || alt} />}
       </div>
     </div>
   );
+}
+
+export function StoryPlayer({ item, alt, onClose }: { item: MediaItem; alt?: string; onClose: () => void }) {
+  return <MediaLightbox items={[item]} index={0} alt={alt ?? ""} onClose={onClose} onIndex={() => undefined} />;
 }
 
 export function MediaCarousel({
@@ -182,7 +202,11 @@ export function MediaCarousel({
   }
 
   if (!current) {
-    return <span className="tile-art-empty" aria-hidden="true">✦</span>;
+    return (
+      <span className="tile-art-empty" aria-hidden="true">
+        ✦
+      </span>
+    );
   }
 
   return (
@@ -215,8 +239,7 @@ export function MediaCarousel({
           alt={alt}
           sizes={sizes}
           priority={priority}
-          active
-          onImageClick={() => {
+          onOpen={() => {
             if (swiped.current) return;
             setLightbox(index);
           }}

@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { ORDER_STATUSES, PRODUCT_KINDS, PRODUCT_SORTS } from "./constants";
+import {
+  ARTICLE_MEDIA_SIDES,
+  ARTICLE_SECTION_LAYOUTS,
+  ORDER_STATUSES,
+  PRODUCT_KINDS,
+  PRODUCT_SORTS,
+} from "./constants";
 
 export const iranianPhone = z
   .string()
@@ -106,7 +112,7 @@ const mediaIdsField = z.array(z.string().uuid()).optional();
 export const upsertCategorySchema = z.object({
   slug: slugField,
   name: z.string().trim().min(1).max(80),
-  description: z.string().trim().max(400).optional(),
+  description: z.string().trim().max(2000).optional(),
   sortOrder: z.number().int().min(0).default(0),
   mediaIds: mediaIdsField,
 });
@@ -116,7 +122,7 @@ export type UpsertCategoryInput = z.infer<typeof upsertCategorySchema>;
 export const upsertCollectionSchema = z.object({
   slug: slugField,
   name: z.string().trim().min(1).max(80),
-  description: z.string().trim().max(400).optional(),
+  description: z.string().trim().max(2000).optional(),
   discountPercent: z.number().int().min(0).max(90).nullable().optional(),
   sortOrder: z.number().int().min(0).default(0),
   isActive: z.boolean().default(true),
@@ -211,6 +217,30 @@ export const upsertProductSchema = z.object({
 });
 
 export type UpsertProductInput = z.infer<typeof upsertProductSchema>;
+
+export const articleSectionSchema = z.object({
+  layout: z.enum(ARTICLE_SECTION_LAYOUTS),
+  markdown: z.string().max(100_000).default(""),
+  mediaId: z.string().uuid().nullable().optional(),
+  mediaSide: z.enum(ARTICLE_MEDIA_SIDES).default("START"),
+  mediaShare: z.union([z.literal(20), z.literal(30), z.literal(40), z.literal(50), z.literal(60)]).default(50),
+});
+
+export type ArticleSectionInput = z.infer<typeof articleSectionSchema>;
+
+export const upsertArticleSchema = z.object({
+  slug: slugField,
+  title: z.string().trim().min(1).max(120),
+  excerpt: z.string().trim().max(400).optional(),
+  coverMediaId: z.string().uuid().nullable().optional(),
+  isPublished: z.boolean().default(false),
+  isAbout: z.boolean().default(false),
+  sortOrder: z.number().int().min(0).default(0),
+  sections: z.array(articleSectionSchema).max(40).default([]),
+  productIds: z.array(z.string().uuid()).optional(),
+});
+
+export type UpsertArticleInput = z.infer<typeof upsertArticleSchema>;
 
 export const updateMediaSchema = z.object({
   alt: z.string().trim().max(200).optional(),

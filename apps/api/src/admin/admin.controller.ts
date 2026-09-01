@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  NotFoundException,
   Param,
   Patch,
   Post,
@@ -12,6 +13,7 @@ import {
 import {
   replaceOrderItemsSchema,
   updateOrderStatusSchema,
+  upsertArticleSchema,
   upsertCategorySchema,
   upsertCollectionSchema,
   upsertProductSchema,
@@ -19,6 +21,7 @@ import {
   upsertShippingSchema,
   upsertSiteSettingSchema,
   upsertTagSchema,
+  type UpsertArticleInput,
   type UpsertProductInput,
 } from "@magic-cottage/shared";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
@@ -27,6 +30,13 @@ import { PrismaService } from "../prisma/prisma.service";
 import { writeProduct } from "../catalog/product-write";
 import { OrdersService } from "../orders/orders.service";
 import { flattenGallery, galleryInclude, syncGallery } from "../catalog/media";
+import {
+  articleAdminInclude,
+  articleAdminListInclude,
+  presentAdminArticle,
+  presentAdminArticleList,
+  writeArticle,
+} from "../catalog/article";
 
 const productInclude = {
   shelf: true,
@@ -177,6 +187,40 @@ export class AdminController {
   @Delete("collections/:id")
   deleteCollection(@Param("id") id: string) {
     return this.prisma.collection.delete({ where: { id } });
+  }
+
+  @Get("articles")
+  async articles() {
+    const rows = await this.prisma.article.findMany({
+      orderBy: { updatedAt: "desc" },
+      include: articleAdminListInclude,
+    });
+    return rows.map(presentAdminArticleList);
+  }
+
+  @Get("articles/:id")
+  async article(@Param("id") id: string) {
+    const row = await this.prisma.article.findUnique({ where: { id }, include: articleAdminInclude });
+    if (!row) throw new NotFoundException("مقاله پیدا نشد");
+    return presentAdminArticle(row);
+  }
+
+  @Post("articles")
+  createArticle(@Body(new ZodValidationPipe(upsertArticleSchema)) dto: UpsertArticleInput) {
+    return this.prisma.$transaction(async (tx) => presentAdminArticle(await writeArticle(tx, dto)));
+  }
+
+  @Patch("articles/:id")
+  updateArticle(
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(upsertArticleSchema)) dto: UpsertArticleInput,
+  ) {
+    return this.prisma.$transaction(async (tx) => presentAdminArticle(await writeArticle(tx, dto, id)));
+  }
+
+  @Delete("articles/:id")
+  deleteArticle(@Param("id") id: string) {
+    return this.prisma.article.delete({ where: { id } });
   }
 
   @Get("tags")

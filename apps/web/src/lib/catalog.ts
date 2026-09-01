@@ -1,4 +1,4 @@
-import type { Category, CollectionCard, CollectionDetail, Paginated, ProductCard, Tag } from "./types";
+import type { Category, CollectionCard, CollectionDetail, Paginated, ProductCard, Tag, ArticleCard, ArticleDetail } from "./types";
 
 const API_ORIGIN = process.env.API_ORIGIN ?? "http://localhost:3000";
 const REVALIDATE = 60;
@@ -12,10 +12,10 @@ export class CatalogError extends Error {
   }
 }
 
-async function catalogGet<T>(path: string): Promise<T> {
+async function catalogGet<T>(path: string, live = false): Promise<T> {
   const res = await fetch(`${API_ORIGIN}/api${path}`, {
     headers: { accept: "application/json" },
-    next: { revalidate: REVALIDATE },
+    ...(live ? { cache: "no-store" as const } : { next: { revalidate: REVALIDATE } }),
     signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) {
@@ -34,7 +34,7 @@ export async function getCategories(): Promise<Category[] | null> {
 
 export async function getCollections(): Promise<CollectionCard[] | null> {
   try {
-    return await catalogGet<CollectionCard[]>("/collections");
+    return await catalogGet<CollectionCard[]>("/collections", true);
   } catch {
     return null;
   }
@@ -42,7 +42,7 @@ export async function getCollections(): Promise<CollectionCard[] | null> {
 
 export async function getCollection(slug: string): Promise<CollectionDetail | null> {
   try {
-    return await catalogGet<CollectionDetail>(`/collections/${encodeURIComponent(slug)}`);
+    return await catalogGet<CollectionDetail>(`/collections/${encodeURIComponent(slug)}`, true);
   } catch (error) {
     if (error instanceof CatalogError && error.status === 404) return null;
     return null;
@@ -67,7 +67,7 @@ export async function getTags(): Promise<Tag[] | null> {
 
 export async function getProducts(query: URLSearchParams): Promise<Paginated<ProductCard> | null> {
   try {
-    return await catalogGet<Paginated<ProductCard>>(`/products?${query}`);
+    return await catalogGet<Paginated<ProductCard>>(`/products?${query}`, true);
   } catch {
     return null;
   }
@@ -80,7 +80,7 @@ export async function getFeaturedProducts(): Promise<Paginated<ProductCard> | nu
 
 export async function getProduct(slug: string): Promise<ProductCard | null> {
   try {
-    return await catalogGet<ProductCard>(`/products/${encodeURIComponent(slug)}`);
+    return await catalogGet<ProductCard>(`/products/${encodeURIComponent(slug)}`, true);
   } catch (error) {
     if (error instanceof CatalogError && error.status === 404) return null;
     return null;
@@ -89,9 +89,35 @@ export async function getProduct(slug: string): Promise<ProductCard | null> {
 
 export async function getRelated(slug: string): Promise<ProductCard[]> {
   try {
-    return await catalogGet<ProductCard[]>(`/products/${encodeURIComponent(slug)}/related`);
+    return await catalogGet<ProductCard[]>(`/products/${encodeURIComponent(slug)}/related`, true);
   } catch {
     return [];
+  }
+}
+
+export async function getArticles(): Promise<ArticleCard[] | null> {
+  try {
+    return await catalogGet<ArticleCard[]>("/articles", true);
+  } catch {
+    return null;
+  }
+}
+
+export async function getArticle(slug: string): Promise<ArticleDetail | null> {
+  try {
+    return await catalogGet<ArticleDetail>(`/articles/${encodeURIComponent(slug)}`, true);
+  } catch (error) {
+    if (error instanceof CatalogError && error.status === 404) return null;
+    return null;
+  }
+}
+
+export async function getAboutArticle(): Promise<ArticleDetail | null> {
+  try {
+    return await catalogGet<ArticleDetail>("/articles/about", true);
+  } catch (error) {
+    if (error instanceof CatalogError && error.status === 404) return null;
+    return null;
   }
 }
 

@@ -26,7 +26,7 @@ export function OrderPage() {
         <h1 className="empty-state-title">این طومار پیدا نشد</h1>
         <p>کد سفارش را در صفحهٔ پیگیری امتحان کنید.</p>
         <Link href="/track" className="wax-seal">
-          پیگیری سفارش
+          سفارش من
         </Link>
       </div>
     );
@@ -57,7 +57,7 @@ export function OrderPage() {
         <OrderDetails order={order} />
         <div className="form-actions">
           <Link href="/track" className="wax-seal wax-seal--ghost">
-            پیگیری سفارش
+            سفارش من
           </Link>
           <Link href="/shop" className="wax-seal">
             ادامهٔ خرید

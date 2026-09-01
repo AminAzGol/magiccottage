@@ -16,8 +16,10 @@ export function ShopFooter() {
       <p>چای، شمع، ماگ و مرباهایی از قفسه‌های یک کلبهٔ جنگلی.</p>
       <nav className="footer-nav" aria-label="ناوبری پاورقی">
         <Link href="/shop">فروشگاه</Link>
+        <Link href="/about">درباره ما</Link>
+        <Link href="/articles">مقالات</Link>
         <Link href="/cart">سبد حصیری</Link>
-        <Link href="/track">پیگیری سفارش</Link>
+        <Link href="/track">سفارش من</Link>
       </nav>
       <p className="footer-note">
         پرداخت آنلاین نداریم؛ سفارش ثبت می‌شود و برای هماهنگی پرداخت با شما تماس می‌گیریم.

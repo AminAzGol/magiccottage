@@ -5,13 +5,13 @@ import { useMemo, useState } from "react";
 import { PRODUCT_KIND_LABELS, PRODUCT_KINDS, applyDiscount, formatToman, type ProductKind } from "@magic-cottage/shared";
 import { api } from "../../lib/api";
 import { matchesQuery } from "../../lib/admin-search";
-import { ShopImage } from "../../components/ShopImage";
 import { AdminListBar } from "../../components/admin/AdminListBar";
 import { AdminSheet } from "../../components/admin/AdminSheet";
 import { MoneyField } from "../../components/admin/MoneyField";
 import { AdminSearchPick } from "../../components/admin/AdminSearchPick";
 import { ListingMediaField } from "../../components/admin/ListingMediaField";
-import { coverUrl, type MediaItem } from "../../lib/media";
+import { AdminCoverPhoto } from "../../components/admin/AdminCoverPhoto";
+import { type MediaItem } from "../../lib/media";
 import type { Category } from "../../lib/types";
 
 type AdminSku = {
@@ -244,8 +244,6 @@ export function AdminProductsPage() {
     });
   }
 
-  const coverSrc = (product: AdminProduct) => coverUrl(product);
-
   return (
     <section className="admin-page">
       <AdminListBar
@@ -283,13 +281,7 @@ export function AdminProductsPage() {
       <div className="admin-cards">
         {filtered.map((product) => (
           <article key={product.id} className="admin-card panel">
-            <div className={`admin-card-photo${coverSrc(product) ? "" : " is-empty"}`}>
-              {coverSrc(product) ? (
-                <ShopImage src={coverSrc(product)!} alt={product.name} sizes="(max-width: 720px) 100vw, 360px" />
-              ) : (
-                product.name.slice(0, 1)
-              )}
-            </div>
+            <AdminCoverPhoto listing={product} name={product.name} />
             <div className="admin-card-body">
               <div className="admin-card-row">
                 <h2 className="admin-card-title">{product.name}</h2>

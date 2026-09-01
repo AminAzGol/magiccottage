@@ -8,6 +8,7 @@ import { OrdersModule } from "./orders/orders.module";
 import { AdminModule } from "./admin/admin.module";
 import { TagsModule } from "./tags/tags.module";
 import { CollectionsModule } from "./collections/collections.module";
+import { ArticlesModule } from "./articles/articles.module";
 import { SettingsModule } from "./settings/settings.module";
 import { InventoryModule } from "./inventory/inventory.module";
 
@@ -18,6 +19,7 @@ import { InventoryModule } from "./inventory/inventory.module";
     InventoryModule,
     CategoriesModule,
     CollectionsModule,
+    ArticlesModule,
     ProductsModule,
     TagsModule,
     ShippingModule,

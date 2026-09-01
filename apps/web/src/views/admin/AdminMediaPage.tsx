@@ -6,6 +6,7 @@ import { LISTING_TYPE_LABELS, MEDIA_KIND_LABELS, type MediaKind } from "@magic-c
 import { api } from "../../lib/api";
 import { matchesQuery } from "../../lib/admin-search";
 import { ShopImage } from "../../components/ShopImage";
+import { VideoPoster } from "../../components/MediaGallery";
 import { AdminListBar } from "../../components/admin/AdminListBar";
 import { AdminSheet } from "../../components/admin/AdminSheet";
 import { UploadPreview } from "../../components/admin/UploadPreview";
@@ -15,6 +16,7 @@ import type { LibraryMedia, MediaListing } from "../../lib/media";
 function listingHref(listing: MediaListing) {
   if (listing.type === "product") return "/admin/products";
   if (listing.type === "collection") return "/admin/collections";
+  if (listing.type === "article") return `/admin/articles/${listing.id}`;
   return "/admin/categories";
 }
 
@@ -108,7 +110,7 @@ export function AdminMediaPage() {
           >
             <span className="admin-photo">
               {item.kind === "VIDEO" ? (
-                <video src={item.url} muted playsInline preload="metadata" />
+                <VideoPoster item={item} />
               ) : (
                 <ShopImage src={item.url} alt={item.alt || ""} sizes="(max-width: 720px) 50vw, 240px" />
               )}
@@ -139,7 +141,7 @@ export function AdminMediaPage() {
       >
         {selected ? (
           <div className="admin-media-detail">
-            <div className="admin-cover-preview admin-cover-preview--tall">
+            <div className={`admin-cover-preview${selected.kind === "VIDEO" ? " admin-cover-preview--story" : " admin-cover-preview--tall"}`}>
               {selected.kind === "VIDEO" ? (
                 <video src={selected.url} controls playsInline preload="metadata" />
               ) : (

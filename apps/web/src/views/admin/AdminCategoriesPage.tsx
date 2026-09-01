@@ -7,8 +7,8 @@ import { matchesQuery } from "../../lib/admin-search";
 import { AdminListBar } from "../../components/admin/AdminListBar";
 import { AdminSheet } from "../../components/admin/AdminSheet";
 import { ListingMediaField } from "../../components/admin/ListingMediaField";
-import { ShopImage } from "../../components/ShopImage";
-import { coverUrl, type MediaItem } from "../../lib/media";
+import { AdminCoverPhoto } from "../../components/admin/AdminCoverPhoto";
+import { type MediaItem } from "../../lib/media";
 import type { Category } from "../../lib/types";
 
 const empty = { slug: "", name: "", description: "", sortOrder: 0, media: [] as MediaItem[] };
@@ -65,13 +65,7 @@ export function AdminCategoriesPage() {
       <div className="admin-cards">
         {filtered.map((item) => (
           <article key={item.id} className="admin-card panel">
-            <div className={`admin-card-photo${coverUrl(item) ? "" : " is-empty"}`}>
-              {coverUrl(item) ? (
-                <ShopImage src={coverUrl(item)!} alt={item.name} sizes="(max-width: 720px) 100vw, 360px" />
-              ) : (
-                item.name.slice(0, 1)
-              )}
-            </div>
+            <AdminCoverPhoto listing={item} name={item.name} />
             <div className="admin-card-body">
               <div className="admin-card-row">
                 <h2 className="admin-card-title">{item.name}</h2>

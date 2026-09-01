@@ -33,7 +33,7 @@ export function ProductPoster({ product, imageIndex = 0 }: { product: ProductCar
             sizes="(min-width: 760px) 460px, 100vw"
             priority
             className="portrait-art"
-            onImageClick={() => setLightbox(imageIndex)}
+            onOpen={() => setLightbox(imageIndex)}
           />
         ) : (
           <span className="portrait-empty" aria-hidden="true">

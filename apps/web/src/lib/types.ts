@@ -64,6 +64,7 @@ export type CollectionCard = {
   media?: MediaItem[];
   imageUrl: string | null;
   discountPercent: number | null;
+  bundleAvailable?: boolean;
   shelf: { id: string; slug: string; name: string };
   _count?: { products: number };
 };
@@ -78,6 +79,33 @@ export type CollectionDetail = CollectionCard & {
 };
 
 export type Tag = { id: string; slug: string; name: string };
+
+export type ArticleSection = {
+  id: string;
+  layout: "SINGLE" | "SPLIT";
+  markdown: string;
+  media: MediaItem | null;
+  mediaSide: "START" | "END";
+  mediaShare: number;
+};
+
+export type ArticleCard = {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  publishedAt: string | null;
+  isAbout?: boolean;
+  cover?: MediaItem | null;
+  media?: MediaItem[];
+  imageUrl?: string | null;
+};
+
+export type ArticleDetail = ArticleCard & {
+  library: MediaItem[];
+  sections: ArticleSection[];
+  relatedProducts: ProductCard[];
+};
 
 export type ShippingMethod = {
   id: string;

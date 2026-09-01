@@ -44,7 +44,7 @@ export function TrackPage() {
   return (
     <div className="narrow-page">
       <section className="form-panel panel">
-        <h1>پیگیری سفارش</h1>
+        <h1>سفارش من</h1>
         <p className="panel-intro">کد سفارش و شمارهٔ موبایلی که هنگام ثبت وارد کرده‌اید را بنویسید.</p>
         <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
           <div className="form-grid">

@@ -239,10 +239,18 @@
   position: relative;
   width: 100%;
   aspect-ratio: 4 / 3;
+  padding: 0;
+  border: 0;
   background: #2a1c16;
+  color: inherit;
 }
 
-.admin-card-photo img {
+button.admin-card-photo {
+  cursor: pointer;
+}
+
+.admin-card-photo img,
+.admin-card-photo video {
   object-fit: cover;
 }
 
@@ -294,6 +302,9 @@
 .admin-inline-actions button,
 .admin-option-card > button,
 .admin-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 40px;
   padding: 0 12px;
   border: 1.5px solid var(--edge);
@@ -301,6 +312,7 @@
   background: transparent;
   color: var(--gold-dark);
   font-family: var(--font-display);
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -887,9 +899,52 @@
   aspect-ratio: 1;
 }
 
-.admin-cover-preview--tall video {
-  aspect-ratio: auto;
+.admin-cover-preview--story {
+  aspect-ratio: 9 / 16;
+  width: min(100%, 280px);
+  max-height: min(70dvh, 520px);
+  margin-inline: auto;
+  border-radius: 18px;
+  background: #140d0a;
+}
+
+.admin-cover-preview--tall video,
+.admin-cover-preview--story video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
   height: 100%;
+  aspect-ratio: auto;
+  object-fit: cover;
+}
+
+.admin-photo .media-video,
+.admin-card-photo .media-video,
+.admin-media-tile .media-video {
+  position: absolute;
+  inset: 0;
+}
+
+.admin-photo .media-video video,
+.admin-card-photo .media-video video,
+.admin-media-tile .media-video video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  object-fit: cover;
+}
+
+.admin-photo .media-play svg,
+.admin-media-tile .media-play svg {
+  width: 22px;
+  height: 22px;
+}
+
+.admin-card-photo .media-play svg {
+  width: 36px;
+  height: 36px;
 }
 
 .admin-photo video {
@@ -1007,6 +1062,45 @@
 @media (min-width: 720px) {
   .admin-media-grid {
     grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.admin-md {
+  min-height: 220px;
+  font-family: inherit;
+}
+
+.admin-article-form {
+  display: grid;
+  gap: 12px;
+}
+
+.admin-article-meta,
+.admin-article-sections,
+.admin-article-related {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
+.admin-editor-bar .admin-inline-actions {
+  flex: none;
+}
+
+.admin-article-sections .admin-option-card {
+  gap: 12px;
+}
+
+@media (min-width: 720px) {
+  .admin-article-meta {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .admin-article-meta > .form-row--wide,
+  .admin-article-meta > .admin-kind-block,
+  .admin-article-meta > .admin-check,
+  .admin-article-meta > .field-hint {
+    grid-column: 1 / -1;
   }
 }
 

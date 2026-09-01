@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { formatNumberFa } from "@magic-cottage/shared";
@@ -9,7 +9,8 @@ import { Price } from "../components/Price";
 import { QtyStepper } from "../components/QtyStepper";
 import { TrashIcon } from "../components/Icons";
 import { ShopImage } from "../components/ShopImage";
-import { coverUrl } from "../lib/media";
+import { coverMedia, type MediaItem } from "../lib/media";
+import { StoryPlayer, VideoPoster } from "../components/MediaGallery";
 import { cartCollectionIds, cartLineKey, cartProductIds, useCart, useCartReady } from "../lib/cart";
 import type { CollectionDetail, Paginated, ProductCard } from "../lib/types";
 
@@ -18,6 +19,7 @@ export function CartPage() {
   const items = useCart((s) => s.items);
   const setQty = useCart((s) => s.setQty);
   const remove = useCart((s) => s.remove);
+  const [story, setStory] = useState<MediaItem | null>(null);
 
   const productIds = cartProductIds(items);
   const collectionIds = cartCollectionIds(items);
@@ -27,11 +29,15 @@ export function CartPage() {
     queryFn: () =>
       api<Paginated<ProductCard>>(`/products?ids=${encodeURIComponent(productIds.join(","))}&pageSize=48`),
     enabled: productIds.length > 0,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   });
   const collections = useQuery({
     queryKey: ["collections", "cart"],
     queryFn: () => api<CollectionDetail[]>("/collections"),
     enabled: collectionIds.length > 0,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   });
 
   const byProduct = new Map((products.data?.items ?? []).map((p) => [p.id, p]));
@@ -51,7 +57,7 @@ export function CartPage() {
               max: 1,
               label: collection.name,
               href: `/collection/${collection.slug}`,
-              image: coverUrl(collection),
+              cover: coverMedia(collection),
               sub: "خرید کل مجموعه",
             }
           : null;
@@ -67,7 +73,7 @@ export function CartPage() {
           max: 1,
           label: product.name,
           href: `/product/${product.slug}`,
-          image: coverUrl(product),
+          cover: coverMedia(product),
           sub: "تک‌موجودی",
         };
       }
@@ -82,7 +88,9 @@ export function CartPage() {
           max: 1,
           label: product.name,
           href: `/product/${product.slug}`,
-          image: piece.imageUrl ?? coverUrl(product),
+          cover: piece.imageUrl
+            ? { id: piece.id, url: piece.imageUrl, alt: piece.name, kind: "IMAGE" as const }
+            : coverMedia(product),
           sub: piece.name,
         };
       }
@@ -96,7 +104,7 @@ export function CartPage() {
         max: Math.max(1, sku.stock),
         label: product.name,
         href: `/product/${product.slug}`,
-        image: coverUrl(product),
+        cover: coverMedia(product),
         sub: sku.label || product.subtitle,
       };
     })
@@ -182,9 +190,20 @@ export function CartPage() {
             <ul className="cart-lines">
               {lines.map((row) => (
                 <li className="cart-line" key={row.key}>
-                  <Link href={row.href} className="cart-thumb">
-                    {row.image ? <ShopImage src={row.image} alt={row.label} sizes="84px" /> : null}
-                  </Link>
+                  {row.cover?.kind === "VIDEO" ? (
+                    <button
+                      type="button"
+                      className="cart-thumb"
+                      onClick={() => setStory(row.cover)}
+                      aria-label={`پخش ویدیو ${row.label}`}
+                    >
+                      <VideoPoster item={row.cover} />
+                    </button>
+                  ) : (
+                    <Link href={row.href} className="cart-thumb">
+                      {row.cover ? <ShopImage src={row.cover.url} alt={row.label} sizes="84px" /> : null}
+                    </Link>
+                  )}
                   <div className="cart-line-main">
                     <Link href={row.href} className="cart-name">
                       {row.label}
@@ -247,6 +266,7 @@ export function CartPage() {
           </Link>
         </aside>
       </div>
+      {story ? <StoryPlayer item={story} alt={story.alt} onClose={() => setStory(null)} /> : null}
     </>
   );
 }

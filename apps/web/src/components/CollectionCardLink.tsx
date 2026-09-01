@@ -1,38 +1,60 @@
-"use client";
-
 import Link from "next/link";
 import { formatNumberFa } from "@magic-cottage/shared";
-import { MediaCarousel } from "./MediaGallery";
-import { PromoBadge } from "./PromoBadge";
-import { listingMedia } from "../lib/media";
-import type { CollectionCard } from "../lib/types";
+import { ShopImage } from "./ShopImage";
+import { VideoPoster } from "./MediaGallery";
+import { TileCorners } from "./Icons";
+import { coverMedia, type MediaItem } from "../lib/media";
+
+type CardListing = {
+  id?: string;
+  slug: string;
+  name: string;
+  media?: MediaItem[];
+  images?: MediaItem[];
+  imageUrl?: string | null;
+  discountPercent?: number | null;
+  _count?: { products: number };
+};
+
+function cardMeta(collection: CardListing, kicker?: string) {
+  if (collection._count) return `${formatNumberFa(collection._count.products)} قلم`;
+  return kicker ?? "مجموعه";
+}
+
+function CardCover({ collection, sizes }: { collection: CardListing; sizes: string }) {
+  const cover = coverMedia(collection);
+  if (cover?.kind === "VIDEO") return <VideoPoster item={cover} />;
+  return <ShopImage src={cover?.url || "/hero-kitchen.jpg"} alt="" sizes={sizes} />;
+}
 
 export function CollectionCardLink({
   collection,
+  href,
+  kicker,
   sizes = "(min-width: 1024px) 370px, (min-width: 600px) 31vw, 50vw",
 }: {
-  collection: CollectionCard;
+  collection: CardListing;
+  href?: string;
+  kicker?: string;
   sizes?: string;
 }) {
-  const items = listingMedia(collection);
+  const dest = href ?? `/collection/${collection.slug}`;
 
   return (
-    <div className="collection-card">
-      {items.length ? (
-        <MediaCarousel items={items} alt={collection.name} sizes={sizes} />
-      ) : (
-        <span className="tile-art-empty" aria-hidden="true">✦</span>
-      )}
-      <Link href={`/collection/${collection.slug}`} className="collection-label">
-        <strong>{collection.name}</strong>
+    <Link href={dest} className="collection-card">
+      <span className="collection-card-art">
+        <CardCover collection={collection} sizes={sizes} />
+        <TileCorners />
         {collection.discountPercent ? (
-          <PromoBadge promo={{ title: `${formatNumberFa(collection.discountPercent)}٪ تخفیف مجموعه` }} />
-        ) : collection._count ? (
-          <small>{formatNumberFa(collection._count.products)} قلم</small>
-        ) : (
-          <small>مجموعه</small>
-        )}
-      </Link>
-    </div>
+          <span className="tile-badge">{formatNumberFa(collection.discountPercent)}٪ تخفیف</span>
+        ) : null}
+      </span>
+      <span className="collection-label">
+        <span className="collection-label-text">
+          <strong>{collection.name}</strong>
+          <small>{cardMeta(collection, kicker)}</small>
+        </span>
+      </span>
+    </Link>
   );
 }
