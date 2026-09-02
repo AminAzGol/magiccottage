@@ -15,12 +15,14 @@ export type PromoRow = {
 
 type OptionValue = { id: string; label: string; sortOrder: number };
 type Option = { id: string; name: string; sortOrder: number; values: OptionValue[] };
+type MediaRef = { id: string; url: string; alt: string; kind: "IMAGE" | "VIDEO"; mimeType: string | null };
 type Sku = {
   id: string;
   stock: number;
   isDefault: boolean;
   isActive: boolean;
   optionValues: { id: string; label: string }[];
+  media?: MediaRef | null;
 };
 type Piece = {
   id: string;
@@ -29,6 +31,7 @@ type Piece = {
   imageUrl: string | null;
   isAvailable: boolean;
   sortOrder: number;
+  media?: MediaRef | null;
 };
 
 export type ProductRecord = {
@@ -37,8 +40,7 @@ export type ProductRecord = {
   name: string;
   subtitle: string;
   description: string;
-  catalogNo: string;
-  origin: string;
+  origin: { name: string };
   property: string;
   weightGram: number;
   priceToman: number;
@@ -59,6 +61,7 @@ export type ProductRecord = {
 };
 
 export const productCatalogInclude = {
+  origin: { select: { name: true } },
   shelf: { select: { id: true, slug: true, name: true } },
   collection: { select: { id: true, slug: true, name: true } },
   gallery: galleryInclude,
@@ -67,8 +70,8 @@ export const productCatalogInclude = {
     orderBy: { sortOrder: "asc" as const },
     include: { values: { orderBy: { sortOrder: "asc" as const } } },
   },
-  skus: { where: { isActive: true }, include: { optionValues: true } },
-  pieces: { orderBy: { sortOrder: "asc" as const } },
+  skus: { where: { isActive: true }, include: { optionValues: true, media: true } },
+  pieces: { orderBy: { sortOrder: "asc" as const }, include: { media: true } },
 };
 
 export function livePromos(rows: PromoRow[], now = new Date()): PromoRow[] {
@@ -129,8 +132,7 @@ export function presentProduct(product: ProductRecord, promos: PromoRow[]) {
     name: product.name,
     subtitle: product.subtitle,
     description: product.description,
-    catalogNo: product.catalogNo,
-    origin: product.origin,
+    origin: product.origin.name,
     property: product.property,
     weightGram: product.weightGram,
     kind: product.kind,
@@ -159,12 +161,13 @@ export function presentProduct(product: ProductRecord, promos: PromoRow[]) {
       isDefault: sku.isDefault,
       label: skuLabel(sku),
       optionValueIds: sku.optionValues.map((value) => value.id),
+      imageUrl: sku.media?.url ?? null,
     })),
     pieces: product.pieces.map((piece) => ({
       id: piece.id,
       name: piece.name,
       attributes: piece.attributes,
-      imageUrl: piece.imageUrl,
+      imageUrl: piece.media?.url ?? piece.imageUrl,
       isAvailable: piece.isAvailable,
       sortOrder: piece.sortOrder,
     })),

@@ -30,8 +30,7 @@ export class ProductsService {
         const textSearch = variants.flatMap((term) => [
           { name: { contains: term, mode: "insensitive" as const } },
           { description: { contains: term, mode: "insensitive" as const } },
-          { origin: { contains: term, mode: "insensitive" as const } },
-          { catalogNo: { contains: term, mode: "insensitive" as const } },
+          { origin: { name: { contains: term, mode: "insensitive" as const } } },
         ]);
         where.OR = UUID.test(latin) ? [...textSearch, { id: latin }] : textSearch;
       }

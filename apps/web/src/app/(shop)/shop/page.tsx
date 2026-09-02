@@ -1,10 +1,8 @@
 import { ShopPage } from "@/views/ShopPage";
-import { getCategories, getCollections, getPriceBounds, getProducts, getTags, shopProductQuery } from "@/lib/catalog";
+import { getCategories, getCollections, getProducts, getTags, shopProductQuery } from "@/lib/catalog";
 import { parseShopSearch } from "@/lib/shop-query";
 
 export const dynamic = "force-dynamic";
-
-const FALLBACK_BOUNDS = { min: 0, max: 2_000_000 };
 
 export default async function Page({
   searchParams,
@@ -12,12 +10,11 @@ export default async function Page({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const search = parseShopSearch(await searchParams);
-  const [categories, tags, products, collections, priceBounds] = await Promise.all([
+  const [categories, tags, products, collections] = await Promise.all([
     getCategories(),
     getTags(),
     getProducts(shopProductQuery(search)),
     getCollections(),
-    getPriceBounds(),
   ]);
 
   return (
@@ -27,7 +24,6 @@ export default async function Page({
       tags={tags ?? []}
       products={products}
       collections={collections ?? []}
-      priceBounds={priceBounds ?? FALLBACK_BOUNDS}
     />
   );
 }

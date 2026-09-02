@@ -28,6 +28,7 @@ async function main() {
   await prisma.productOptionValue.deleteMany();
   await prisma.productOption.deleteMany();
   await prisma.product.deleteMany();
+  await prisma.origin.deleteMany();
   await prisma.promotion.deleteMany();
   await prisma.collection.deleteMany();
   await prisma.tag.deleteMany();
@@ -148,6 +149,15 @@ async function main() {
     prisma.tag.create({ data: { slug: "ritual", name: "آیینی" } }),
   ]);
 
+  async function originId(name: string) {
+    const row = await prisma.origin.upsert({
+      where: { name },
+      create: { name },
+      update: {},
+    });
+    return row.id;
+  }
+
   const rabbitMug = await prisma.product.create({
     data: {
       slug: "rabbit-mug",
@@ -155,8 +165,7 @@ async function main() {
       subtitle: "سفال دست‌ساز · چندگونه",
       description:
         "فنجانی سبز-آبی با قاب زرین. هر نسخه لعاب و ترک متفاوتی دارد؛ می‌توانید چند گونه را با هم بردارید.",
-      catalogNo: "۰۰۱",
-      origin: "کارگاه کلبه",
+      originId: await originId("کارگاه کلبه"),
       property: "گرم‌نگه‌دار",
       weightGram: 380,
       priceToman: 890_000,
@@ -173,8 +182,8 @@ async function main() {
       },
       pieces: {
         create: [
-          { name: "نسخهٔ سبز با قاب زرین", imageUrl: rabbit, isAvailable: true, sortOrder: 0 },
-          { name: "نسخهٔ مهتابی با ترک طلا", imageUrl: rabbitAlt, isAvailable: true, sortOrder: 1 },
+          { name: "نسخهٔ سبز با قاب زرین", imageUrl: rabbit, mediaId: rabbitMedia, isAvailable: true, sortOrder: 0 },
+          { name: "نسخهٔ مهتابی با ترک طلا", imageUrl: rabbitAlt, mediaId: rabbitAltMedia, isAvailable: true, sortOrder: 1 },
         ],
       },
     },
@@ -186,8 +195,7 @@ async function main() {
       name: "کاسهٔ سنگی اجاق",
       subtitle: "سفال · تک‌موجودی",
       description: "کاسه‌ای یکتا با لعاب خاکستری و رگه‌های طلایی. فقط همین یک قطعه در کارگاه مانده.",
-      catalogNo: "۰۱۲",
-      origin: "کارگاه کلبه",
+      originId: await originId("کارگاه کلبه"),
       property: "گرماگیر",
       weightGram: 620,
       priceToman: 640_000,
@@ -207,8 +215,7 @@ async function main() {
       name: "شمع اجاق",
       subtitle: "موم زنبور · موجودی‌دار",
       description: "شمعی از موم زنبور با بوی چوب سوخته و پوست پرتقال. در دو اندازه.",
-      catalogNo: "۰۰۶",
-      origin: "کندوی باغ",
+      originId: await originId("کندوی باغ"),
       property: "روشنایی گرم",
       weightGram: 320,
       priceToman: 340_000,
@@ -237,6 +244,7 @@ async function main() {
       productId: hearth.id,
       stock: 10,
       isDefault: true,
+      mediaId: tavernMedia,
       optionValues: { connect: [{ id: small.id }] },
     },
   });
@@ -245,6 +253,7 @@ async function main() {
       productId: hearth.id,
       stock: 6,
       isDefault: false,
+      mediaId: potionsMedia,
       optionValues: { connect: [{ id: large.id }] },
     },
   });
@@ -254,7 +263,6 @@ async function main() {
     name: string;
     subtitle: string;
     description: string;
-    catalogNo: string;
     origin: string;
     property: string;
     weightGram: number;
@@ -271,7 +279,6 @@ async function main() {
       name: "کاکائوی داغ نیمه‌شب",
       subtitle: "پودر کاکائو · کمیاب",
       description: "مخلوط کاکائوی تیره با دارچین و اندکی فلفل. برای شب‌هایی که جنگل پشت پنجره خاموش است.",
-      catalogNo: "۰۰۲",
       origin: "انبار ادویه",
       property: "گرم‌کننده",
       weightGram: 250,
@@ -287,7 +294,6 @@ async function main() {
       name: "معجون سعادت",
       subtitle: "شربت گیاهی · افسانه‌ای",
       description: "شربتی طلایی از بهارنارنج و زعفران. شادی نمی‌آورد، اما عصر جمعه را کمی درخشان‌تر می‌کند.",
-      catalogNo: "۰۰۳",
       origin: "قفسهٔ شیشه‌ها",
       property: "دلگرم",
       weightGram: 200,
@@ -303,7 +309,6 @@ async function main() {
       name: "دستهٔ اسطوخودوس",
       subtitle: "گیاه خشک · معمولی",
       description: "دسته‌های بنفش که از تیرک چوبی آویخته‌اند. برای کمد لباس و خواب آرام.",
-      catalogNo: "۰۰۴",
       origin: "باغ پشتی",
       property: "آرام‌بخش",
       weightGram: 80,
@@ -319,7 +324,6 @@ async function main() {
       name: "دمنوش بابونهٔ جنگلی",
       subtitle: "گل خشک · معمولی",
       description: "گل‌های ریز بابونه با اندکی بهارنارنج. مناسب شب‌های بلند زمستان.",
-      catalogNo: "۰۰۵",
       origin: "چمنزار شمالی",
       property: "خواب‌آور ملایم",
       weightGram: 60,
@@ -335,7 +339,6 @@ async function main() {
       name: "بخور کتابخانه",
       subtitle: "صمغ و چوب · کمیاب",
       description: "چوب‌های نازک با بوی کاغذ کهنه، سرو و وانیل. برای شب مطالعه.",
-      catalogNo: "۰۰۷",
       origin: "کتابخانهٔ درختی",
       property: "خوشبو",
       weightGram: 90,
@@ -351,7 +354,6 @@ async function main() {
       name: "عسل گل‌های وحشی",
       subtitle: "عسل خام · کمیاب",
       description: "عسلی تیره از گل‌های حاشیهٔ جنگل. در قاشق چوبی سرو شود.",
-      catalogNo: "۰۰۸",
       origin: "کندوی پیر",
       property: "شیرین و صمغی",
       weightGram: 350,
@@ -367,7 +369,6 @@ async function main() {
       name: "مربای گل محمدی",
       subtitle: "مربا · معمولی",
       description: "گلبرگ‌های معطر در شهد کم‌شیرین. برای نان صبح و پنیر کهنه.",
-      catalogNo: "۰۰۹",
       origin: "باغ رز",
       property: "عطر گل",
       weightGram: 280,
@@ -383,7 +384,6 @@ async function main() {
       name: "چای ماه",
       subtitle: "چای سیاه و گل · کمیاب",
       description: "چای سیاه برگ‌درشت با گل‌گاوزبان و پوست لیمو. رنگ فنجان را کبود می‌کند.",
-      catalogNo: "۰۱۰",
       origin: "قفسهٔ مهتاب",
       property: "شب‌بیدار",
       weightGram: 100,
@@ -399,7 +399,6 @@ async function main() {
       name: "شکلات دارچینی",
       subtitle: "تخته شکلات · معمولی",
       description: "شکلات تلخ هفتاد درصد با دارچین و نمک دریا. خرد کنید در کاکائوی داغ.",
-      catalogNo: "۰۱۱",
       origin: "میز شکلات",
       property: "تلخ و گرم",
       weightGram: 120,
@@ -413,11 +412,12 @@ async function main() {
   ];
 
   for (const item of standards) {
-    const { tags, mediaIds, stock, shelfId, ...data } = item;
+    const { tags, mediaIds, stock, shelfId, origin, ...data } = item;
     await prisma.product.create({
       data: {
         ...data,
         kind: "STANDARD",
+        originId: await originId(origin),
         shelfId,
         tags: { connect: tags.map((tag) => ({ id: tag.id })) },
         gallery: {

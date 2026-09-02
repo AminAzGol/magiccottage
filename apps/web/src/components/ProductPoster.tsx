@@ -7,8 +7,16 @@ import { MediaFrame, MediaLightbox } from "./MediaGallery";
 import { listingMedia } from "../lib/media";
 import type { ProductCard } from "../lib/types";
 
-export function ProductPoster({ product, imageIndex = 0 }: { product: ProductCard; imageIndex?: number }) {
-  const items = listingMedia(product);
+export function ProductPoster({
+  product,
+  imageIndex = 0,
+  media,
+}: {
+  product: ProductCard;
+  imageIndex?: number;
+  media?: ReturnType<typeof listingMedia>;
+}) {
+  const items = media ?? listingMedia(product);
   const art = items[imageIndex] ?? items[0];
   const [lightbox, setLightbox] = useState<number | null>(null);
 
@@ -57,7 +65,6 @@ export function ProductPoster({ product, imageIndex = 0 }: { product: ProductCar
       </dl>
       <footer className="poster-footer">
         <span aria-hidden="true">☾</span>
-        <p>شمارهٔ کاتالوگ {product.catalogNo}</p>
         <span aria-hidden="true">☽</span>
       </footer>
       {lightbox !== null && items.length ? (

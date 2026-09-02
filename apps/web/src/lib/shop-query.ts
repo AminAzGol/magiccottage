@@ -23,6 +23,23 @@ export function parseShopSearch(sp: Record<string, string | string[] | undefined
   };
 }
 
+export function parseShopSearchParams(sp: Pick<URLSearchParams, "get">): ShopSearch {
+  return {
+    q: sp.get("q") ?? "",
+    tag: sp.get("tag") ?? "",
+    sort: sp.get("sort") || "newest",
+    minPrice: sp.get("minPrice") ?? "",
+    maxPrice: sp.get("maxPrice") ?? "",
+    page: sp.get("page") || "1",
+  };
+}
+
+export function shopFilterCount(search: ShopSearch, categorySlug?: string) {
+  return [categorySlug, search.q, search.tag, search.minPrice || search.maxPrice, search.sort !== "newest"].filter(
+    Boolean,
+  ).length;
+}
+
 export function shopHref(pathname: string, search: ShopSearch, patch: Partial<ShopSearch> = {}) {
   const next = { ...search, ...patch };
   const qs = new URLSearchParams();

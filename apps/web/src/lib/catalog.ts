@@ -51,7 +51,7 @@ export async function getCollection(slug: string): Promise<CollectionDetail | nu
 
 export async function getHomeSettings(): Promise<{ promoText: string } | null> {
   try {
-    return await catalogGet<{ promoText: string }>("/settings/home");
+    return await catalogGet<{ promoText: string }>("/settings/home", true);
   } catch {
     return null;
   }

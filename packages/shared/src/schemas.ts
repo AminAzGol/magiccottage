@@ -182,12 +182,14 @@ const skuSchema = z.object({
   values: z.array(z.string().trim().min(1).max(40)),
   stock: z.number().int().min(0),
   isDefault: z.boolean().default(false),
+  mediaId: z.string().uuid().nullable().optional(),
 });
 
 const pieceSchema = z.object({
   name: z.string().trim().min(1).max(80),
   attributes: z.record(z.string(), z.string()).optional(),
   imageUrl: z.string().trim().max(400).optional(),
+  mediaId: z.string().uuid().nullable().optional(),
   isAvailable: z.boolean().default(true),
 });
 
@@ -196,7 +198,6 @@ export const upsertProductSchema = z.object({
   name: z.string().trim().min(1).max(120),
   subtitle: z.string().trim().min(1).max(80),
   description: z.string().trim().min(1).max(2000),
-  catalogNo: z.string().trim().min(1).max(20),
   origin: z.string().trim().min(1).max(80),
   property: z.string().trim().min(1).max(80),
   weightGram: z.number().int().positive(),

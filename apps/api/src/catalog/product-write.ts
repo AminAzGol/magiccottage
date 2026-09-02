@@ -5,6 +5,34 @@ import { galleryInclude, syncGallery } from "./media";
 
 type Tx = PrismaClient | Prisma.TransactionClient;
 
+const productWriteInclude = {
+  origin: true,
+  shelf: true,
+  collection: true,
+  gallery: galleryInclude,
+  tags: true,
+  options: { include: { values: true }, orderBy: { sortOrder: "asc" as const } },
+  skus: { include: { optionValues: true, media: true } },
+  pieces: { include: { media: true }, orderBy: { sortOrder: "asc" as const } },
+};
+
+async function originConnect(tx: Tx, name: string) {
+  const origin = await tx.origin.upsert({
+    where: { name },
+    create: { name },
+    update: {},
+  });
+  return { connect: { id: origin.id } };
+}
+
+async function imageMedia(tx: Tx, mediaId: string | null | undefined) {
+  if (!mediaId) return { mediaId: null, imageUrl: null as string | null };
+  const media = await tx.media.findUnique({ where: { id: mediaId } });
+  if (!media) throw new BadRequestException("رسانه پیدا نشد");
+  if (media.kind !== "IMAGE") throw new BadRequestException("گونه فقط تصویر می‌پذیرد");
+  return { mediaId: media.id, imageUrl: media.url };
+}
+
 export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?: string) {
   if (dto.collectionId) {
     const collection = await tx.collection.findUnique({ where: { id: dto.collectionId } });
@@ -19,8 +47,7 @@ export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?:
     name: dto.name,
     subtitle: dto.subtitle,
     description: dto.description,
-    catalogNo: dto.catalogNo,
-    origin: dto.origin,
+    origin: await originConnect(tx, dto.origin),
     property: dto.property,
     weightGram: dto.weightGram,
     priceToman: dto.priceToman,
@@ -75,7 +102,7 @@ export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?:
 
     const skus = dto.skus?.length
       ? dto.skus
-      : [{ values: [] as string[], stock: dto.stock ?? 0, isDefault: true }];
+      : [{ values: [] as string[], stock: dto.stock ?? 0, isDefault: true, mediaId: null }];
 
     const defaults = skus.filter((sku) => sku.isDefault);
     if (skus.length && defaults.length !== 1) {
@@ -91,11 +118,13 @@ export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?:
           return valueIds.get(`${option.name}:${label}`);
         })
         .filter((id): id is string => Boolean(id));
+      const image = await imageMedia(tx, sku.mediaId);
       await tx.productSku.create({
         data: {
           productId: product.id,
           stock: sku.stock,
           isDefault: sku.isDefault,
+          mediaId: image.mediaId,
           optionValues: connect.length ? { connect: connect.map((id) => ({ id })) } : undefined,
         },
       });
@@ -105,30 +134,26 @@ export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?:
   if (dto.kind === "VARIANT") {
     const pieces = dto.pieces ?? [];
     if (!pieces.length) throw new BadRequestException("دست‌کم یک گونه اضافه کنید");
-    await tx.productPiece.createMany({
-      data: pieces.map((piece, index) => ({
-        productId: product.id,
-        name: piece.name,
-        attributes: piece.attributes as Prisma.InputJsonValue | undefined,
-        imageUrl: piece.imageUrl,
-        isAvailable: piece.isAvailable,
-        sortOrder: index,
-      })),
-    });
+    for (const [index, piece] of pieces.entries()) {
+      const image = await imageMedia(tx, piece.mediaId);
+      await tx.productPiece.create({
+        data: {
+          productId: product.id,
+          name: piece.name,
+          attributes: piece.attributes as Prisma.InputJsonValue | undefined,
+          mediaId: image.mediaId,
+          imageUrl: image.imageUrl ?? piece.imageUrl ?? null,
+          isAvailable: piece.isAvailable,
+          sortOrder: index,
+        },
+      });
+    }
   }
 
   await syncGallery(tx, { productId: product.id }, dto.mediaIds);
 
   return tx.product.findUniqueOrThrow({
     where: { id: product.id },
-    include: {
-      shelf: true,
-      collection: true,
-      gallery: galleryInclude,
-      tags: true,
-      options: { include: { values: true }, orderBy: { sortOrder: "asc" } },
-      skus: { include: { optionValues: true } },
-      pieces: { orderBy: { sortOrder: "asc" } },
-    },
+    include: productWriteInclude,
   });
 }

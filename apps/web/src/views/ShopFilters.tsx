@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { formatNumberFa } from "@magic-cottage/shared";
 import { ChevronIcon, FilterIcon, SearchIcon } from "../components/Icons";
 import { PriceRangePicker } from "../components/PriceRangePicker";
 import { RadioCards } from "../components/RadioCards";
 import { SearchSelect } from "../components/SearchSelect";
-import { shopHref, type ShopSearch } from "../lib/shop-query";
+import { parseShopSearchParams, shopFilterCount, shopHref, type ShopSearch } from "../lib/shop-query";
 import type { Category, Tag } from "../lib/types";
 
 const SORT_OPTIONS = [
@@ -150,5 +150,32 @@ export function ShopFilters({
         ) : null}
       </div>
     </aside>
+  );
+}
+
+export function ShopFiltersFromUrl({
+  categories,
+  tags,
+  priceBounds,
+}: {
+  categories: Category[];
+  tags: Tag[];
+  priceBounds: { min: number; max: number };
+}) {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const search = parseShopSearchParams(params);
+  const categorySlug = pathname.match(/^\/shop\/([^/]+)/)?.[1];
+
+  return (
+    <ShopFilters
+      pathname={pathname}
+      search={search}
+      categorySlug={categorySlug}
+      categories={categories}
+      tags={tags}
+      chipCount={shopFilterCount(search, categorySlug)}
+      priceBounds={priceBounds}
+    />
   );
 }

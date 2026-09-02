@@ -19,15 +19,16 @@ type AdminSku = {
   stock: number;
   isDefault: boolean;
   optionValues: { id: string; label: string }[];
+  media?: MediaItem | null;
+  imageUrl?: string | null;
 };
-type AdminPiece = { id: string; name: string; imageUrl: string | null; isAvailable: boolean };
+type AdminPiece = { id: string; name: string; imageUrl: string | null; isAvailable: boolean; media?: MediaItem | null };
 type AdminProduct = {
   id: string;
   slug: string;
   name: string;
   subtitle: string;
   description: string;
-  catalogNo: string;
   origin: string;
   property: string;
   weightGram: number;
@@ -56,7 +57,6 @@ type FormState = {
   name: string;
   subtitle: string;
   description: string;
-  catalogNo: string;
   origin: string;
   property: string;
   weightGram: number;
@@ -71,8 +71,8 @@ type FormState = {
   tagIds: string[];
   stock: number;
   optionsText: { name: string; values: string }[];
-  skuStocks: { values: string[]; stock: number; isDefault: boolean }[];
-  pieces: { name: string; imageUrl: string; isAvailable: boolean }[];
+  skuStocks: { values: string[]; stock: number; isDefault: boolean; media: MediaItem[] }[];
+  pieces: { name: string; media: MediaItem[]; isAvailable: boolean }[];
   media: MediaItem[];
 };
 
@@ -81,7 +81,6 @@ const empty: FormState = {
   name: "",
   subtitle: "کالا · معمولی",
   description: "",
-  catalogNo: "",
   origin: "",
   property: "",
   weightGram: 100,
@@ -100,6 +99,17 @@ const empty: FormState = {
   pieces: [],
   media: [],
 };
+
+function asMediaList(media?: MediaItem | null, imageUrl?: string | null): MediaItem[] {
+  if (media) return [media];
+  if (imageUrl) return [{ id: imageUrl, url: imageUrl, alt: "", kind: "IMAGE" }];
+  return [];
+}
+
+function pickedMediaId(items: MediaItem[]) {
+  const id = items[0]?.id;
+  return id && /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+}
 
 function cartesian(options: { name: string; values: string[] }[]) {
   return options.reduce<string[][]>((rows, option) => {
@@ -130,6 +140,10 @@ export function AdminProductsPage() {
     queryKey: ["admin", "collections"],
     queryFn: () => api<CollectionRow[]>("/admin/collections"),
   });
+  const origins = useQuery({
+    queryKey: ["admin", "origins"],
+    queryFn: () => api<{ id: string; name: string }[]>("/admin/origins"),
+  });
 
   const parsedOptions = form.optionsText
     .map((option) => ({
@@ -147,7 +161,7 @@ export function AdminProductsPage() {
     if (shelfFilter !== "all" && product.shelfId !== shelfFilter) return false;
     if (statusFilter === "active" && !product.isActive) return false;
     if (statusFilter === "inactive" && product.isActive) return false;
-    return matchesQuery(query, product.name, product.slug, product.catalogNo, product.shelf.name, product.collection?.name);
+    return matchesQuery(query, product.name, product.slug, product.origin, product.shelf.name, product.collection?.name);
   });
 
   function closeSheet() {
@@ -163,7 +177,6 @@ export function AdminProductsPage() {
         name: form.name,
         subtitle: form.subtitle,
         description: form.description,
-        catalogNo: form.catalogNo,
         origin: form.origin,
         property: form.property,
         weightGram: Number(form.weightGram),
@@ -186,10 +199,19 @@ export function AdminProductsPage() {
                   values,
                   stock: found?.stock ?? 0,
                   isDefault: found?.isDefault ?? index === 0,
+                  mediaId: pickedMediaId(found?.media ?? []),
                 };
               })
             : undefined,
-        pieces: form.kind === "VARIANT" ? form.pieces : undefined,
+        pieces:
+          form.kind === "VARIANT"
+            ? form.pieces.map((piece) => ({
+                name: piece.name,
+                isAvailable: piece.isAvailable,
+                mediaId: pickedMediaId(piece.media),
+                imageUrl: piece.media[0]?.url,
+              }))
+            : undefined,
         mediaIds: form.media.map((item) => item.id),
       };
       return api(editing ? `/admin/products/${editing}` : "/admin/products", {
@@ -199,6 +221,7 @@ export function AdminProductsPage() {
     },
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ["admin", "products"] });
+      client.invalidateQueries({ queryKey: ["admin", "origins"] });
       closeSheet();
     },
   });
@@ -215,7 +238,6 @@ export function AdminProductsPage() {
       name: product.name,
       subtitle: product.subtitle,
       description: product.description,
-      catalogNo: product.catalogNo,
       origin: product.origin,
       property: product.property,
       weightGram: product.weightGram,
@@ -234,10 +256,11 @@ export function AdminProductsPage() {
         values: sku.optionValues.map((value) => value.label),
         stock: sku.stock,
         isDefault: sku.isDefault || index === 0,
+        media: asMediaList(sku.media, sku.imageUrl),
       })),
       pieces: product.pieces.map((piece) => ({
         name: piece.name,
-        imageUrl: piece.imageUrl ?? "",
+        media: asMediaList(piece.media, piece.imageUrl),
         isAvailable: piece.isAvailable,
       })),
       media: product.media ?? product.images ?? [],
@@ -250,7 +273,7 @@ export function AdminProductsPage() {
         title="کالاها"
         query={query}
         onQuery={setQuery}
-        searchPlaceholder="نام، کاتالوگ یا قفسه"
+        searchPlaceholder="نام، خاستگاه یا قفسه"
         addLabel="کالای تازه"
         onAdd={() => {
           setEditing(null);
@@ -357,8 +380,16 @@ export function AdminProductsPage() {
           <label className="form-row">slug<input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} dir="ltr" /></label>
           <label className="form-row">زیرعنوان<input value={form.subtitle} onChange={(e) => setForm({ ...form, subtitle: e.target.value })} /></label>
           <label className="form-row form-row--wide">شرح<textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
-          <label className="form-row">کاتالوگ<input value={form.catalogNo} onChange={(e) => setForm({ ...form, catalogNo: e.target.value })} /></label>
-          <label className="form-row">خاستگاه<input value={form.origin} onChange={(e) => setForm({ ...form, origin: e.target.value })} /></label>
+          <div className="form-row form-row--wide">
+            خاستگاه
+            <AdminSearchPick
+              options={(origins.data ?? []).map((item) => ({ value: item.name, label: item.name }))}
+              values={form.origin ? [form.origin] : []}
+              onChange={(ids) => setForm({ ...form, origin: ids[0] ?? "" })}
+              placeholder="جستجو یا افزودن خاستگاه"
+              allowCreate
+            />
+          </div>
           <label className="form-row">خاصیت<input value={form.property} onChange={(e) => setForm({ ...form, property: e.target.value })} /></label>
           <label className="form-row">وزن (گرم)<input type="number" value={form.weightGram} onChange={(e) => setForm({ ...form, weightGram: Number(e.target.value) })} /></label>
           <MoneyField label="قیمت پایه" value={form.priceToman} onChange={(priceToman) => setForm({ ...form, priceToman })} />
@@ -461,7 +492,13 @@ export function AdminProductsPage() {
                   values,
                   stock: 0,
                   isDefault: index === 0,
+                  media: [] as MediaItem[],
                 };
+                function patchSku(patch: Partial<typeof current>) {
+                  const next = form.skuStocks.filter((sku) => sku.values.join() !== values.join());
+                  next.push({ ...current, ...patch, values });
+                  setForm({ ...form, skuStocks: next });
+                }
                 return (
                   <div key={values.join()} className="admin-sku-card">
                     <span className="admin-sku-combo">{values.join(" / ")}</span>
@@ -470,11 +507,7 @@ export function AdminProductsPage() {
                       <input
                         type="number"
                         value={current.stock}
-                        onChange={(e) => {
-                          const next = form.skuStocks.filter((sku) => sku.values.join() !== values.join());
-                          next.push({ values, stock: Number(e.target.value), isDefault: current.isDefault });
-                          setForm({ ...form, skuStocks: next });
-                        }}
+                        onChange={(e) => patchSku({ stock: Number(e.target.value) })}
                       />
                     </label>
                     <label className="admin-check">
@@ -485,16 +518,29 @@ export function AdminProductsPage() {
                         onChange={() => {
                           setForm({
                             ...form,
-                            skuStocks: generatedSkus.map((combo, skuIndex) => ({
-                              values: combo,
-                              stock: form.skuStocks.find((sku) => sku.values.join() === combo.join())?.stock ?? 0,
-                              isDefault: skuIndex === index,
-                            })),
+                            skuStocks: generatedSkus.map((combo, skuIndex) => {
+                              const found = form.skuStocks.find((sku) => sku.values.join() === combo.join());
+                              return {
+                                values: combo,
+                                stock: found?.stock ?? 0,
+                                isDefault: skuIndex === index,
+                                media: found?.media ?? [],
+                              };
+                            }),
                           });
                         }}
                       />
                       پیش‌فرض
                     </label>
+                    <ListingMediaField
+                      compact
+                      max={1}
+                      kind="IMAGE"
+                      label="تصویر این گونه"
+                      hint=""
+                      value={current.media}
+                      onChange={(media) => patchSku({ media })}
+                    />
                   </div>
                 );
               })}
@@ -530,6 +576,19 @@ export function AdminProductsPage() {
                     />
                     موجود است
                   </label>
+                  <ListingMediaField
+                    compact
+                    max={1}
+                    kind="IMAGE"
+                    label="تصویر گونه"
+                    hint=""
+                    value={piece.media}
+                    onChange={(media) => {
+                      const pieces = [...form.pieces];
+                      pieces[index] = { ...piece, media };
+                      setForm({ ...form, pieces });
+                    }}
+                  />
                   <button type="button" onClick={() => setForm({ ...form, pieces: form.pieces.filter((_, i) => i !== index) })}>
                     حذف گونه
                   </button>
@@ -538,7 +597,7 @@ export function AdminProductsPage() {
               <button
                 type="button"
                 className="admin-ghost"
-                onClick={() => setForm({ ...form, pieces: [...form.pieces, { name: "", imageUrl: "", isAvailable: true }] })}
+                onClick={() => setForm({ ...form, pieces: [...form.pieces, { name: "", media: [], isAvailable: true }] })}
               >
                 افزودن گونه
               </button>
@@ -547,7 +606,7 @@ export function AdminProductsPage() {
 
           <label className="admin-check">
             <input type="checkbox" checked={form.isFeatured} onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })} />
-            ویژه
+            نمایش در صفحه خانه
           </label>
           <label className="admin-check">
             <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />

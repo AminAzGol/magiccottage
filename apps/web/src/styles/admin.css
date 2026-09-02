@@ -546,6 +546,20 @@ button.admin-card-photo {
   align-items: center;
 }
 
+.admin-sku-card .admin-image-field,
+.admin-piece-card .admin-image-field {
+  grid-column: 1 / -1;
+}
+
+.admin-image-field {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-image-field .admin-media-order-item {
+  grid-template-columns: 64px 1fr;
+}
+
 .admin-sku-combo {
   grid-column: 1 / -1;
   font-weight: 700;

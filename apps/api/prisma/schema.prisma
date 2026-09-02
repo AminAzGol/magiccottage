@@ -52,6 +52,8 @@ model Media {
   articles        ArticleMedia[]
   articleCovers   Article[]         @relation("ArticleCover")
   articleSections ArticleSection[]  @relation("ArticleSectionMedia")
+  skus            ProductSku[]
+  pieces          ProductPiece[]
 
   @@index([kind])
 }
@@ -136,14 +138,19 @@ model Tag {
   createdAt DateTime  @default(now())
 }
 
+model Origin {
+  id        String    @id @default(uuid())
+  name      String    @unique
+  products  Product[]
+  createdAt DateTime  @default(now())
+}
+
 model Product {
   id              String          @id @default(uuid())
   slug            String          @unique
   name            String
   subtitle        String
   description     String
-  catalogNo       String          @unique
-  origin          String
   property        String
   weightGram      Int
   priceToman      Int
@@ -152,6 +159,8 @@ model Product {
   uniqueAvailable Boolean         @default(true)
   isFeatured      Boolean         @default(false)
   isActive        Boolean         @default(true)
+  originId        String
+  origin          Origin          @relation(fields: [originId], references: [id])
   shelfId         String          @map("categoryId")
   shelf           Shelf           @relation(fields: [shelfId], references: [id])
   collectionId    String?
@@ -166,6 +175,7 @@ model Product {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
+  @@index([originId])
   @@index([shelfId])
   @@index([collectionId])
   @@index([isActive, isFeatured])
@@ -190,17 +200,20 @@ model ProductOptionValue {
 }
 
 model ProductSku {
-  id           String                @id @default(uuid())
+  id           String               @id @default(uuid())
   skuCode      String?
-  stock        Int                   @default(0)
-  isDefault    Boolean               @default(false)
-  isActive     Boolean               @default(true)
+  stock        Int                  @default(0)
+  isDefault    Boolean              @default(false)
+  isActive     Boolean              @default(true)
   productId    String
-  product      Product               @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product      Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  mediaId      String?
+  media        Media?               @relation(fields: [mediaId], references: [id], onDelete: SetNull)
   optionValues ProductOptionValue[]
   orderItems   OrderItem[]
 
   @@index([productId])
+  @@index([mediaId])
 }
 
 model ProductPiece {
@@ -212,9 +225,12 @@ model ProductPiece {
   sortOrder   Int         @default(0)
   productId   String
   product     Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  mediaId     String?
+  media       Media?      @relation(fields: [mediaId], references: [id], onDelete: SetNull)
   orderItems  OrderItem[]
 
   @@index([productId])
+  @@index([mediaId])
 }
 
 model Promotion {

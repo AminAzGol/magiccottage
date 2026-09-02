@@ -45,10 +45,10 @@ type AdminArticle = {
     mediaSide: ArticleMediaSide;
     mediaShare: number;
   }[];
-  relatedProducts: { id: string; name: string; slug: string; catalogNo: string }[];
+  relatedProducts: { id: string; name: string; slug: string }[];
 };
 
-type ProductPick = { id: string; name: string; slug: string; catalogNo: string };
+type ProductPick = { id: string; name: string; slug: string };
 
 function newSection(layout: ArticleSectionLayout = "SINGLE"): DraftSection {
   return {
@@ -160,14 +160,14 @@ export function AdminArticleEditorPage({ articleId }: { articleId: string | null
   const productOptions = (products.data ?? []).map((product) => ({
     value: product.id,
     label: product.name,
-    keywords: `${product.slug} ${product.catalogNo}`,
+    keywords: product.slug,
   }));
   for (const related of article.data?.relatedProducts ?? []) {
     if (!productOptions.some((option) => option.value === related.id)) {
       productOptions.push({
         value: related.id,
         label: related.name,
-        keywords: `${related.slug} ${related.catalogNo}`,
+        keywords: related.slug,
       });
     }
   }

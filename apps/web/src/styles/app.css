@@ -1428,6 +1428,27 @@ h3 {
   box-shadow: none;
 }
 
+.route-loading {
+  display: grid;
+  place-items: center;
+  min-height: 40vh;
+}
+
+.route-spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid rgb(161 111 44 / 22%);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: route-spin 0.7s linear infinite;
+}
+
+@keyframes route-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @keyframes shimmer {
   to {
     background-position: -200% 0;

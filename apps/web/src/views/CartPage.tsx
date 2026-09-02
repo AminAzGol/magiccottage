@@ -104,7 +104,9 @@ export function CartPage() {
         max: Math.max(1, sku.stock),
         label: product.name,
         href: `/product/${product.slug}`,
-        cover: coverMedia(product),
+        cover: sku.imageUrl
+          ? { id: sku.id, url: sku.imageUrl, alt: sku.label ?? product.name, kind: "IMAGE" as const }
+          : coverMedia(product),
         sub: sku.label || product.subtitle,
       };
     })

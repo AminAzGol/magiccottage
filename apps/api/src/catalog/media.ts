@@ -8,10 +8,17 @@ export const galleryInclude = {
   include: { media: true },
 };
 
+export type MediaRow = { id: string; url: string; alt: string; kind: "IMAGE" | "VIDEO"; mimeType: string | null };
+
 export type GalleryJoin = {
   sortOrder: number;
-  media: { id: string; url: string; alt: string; kind: "IMAGE" | "VIDEO"; mimeType: string | null };
+  media: MediaRow;
 };
+
+export function presentMediaItem(media: MediaRow | null | undefined) {
+  if (!media) return null;
+  return { id: media.id, url: media.url, alt: media.alt, kind: media.kind, mimeType: media.mimeType };
+}
 
 export function presentMedia(gallery: GalleryJoin[]) {
   return gallery.map((row) => ({
@@ -32,6 +39,31 @@ export function coverUrl(gallery: GalleryJoin[] | ReturnType<typeof presentMedia
 export function flattenGallery<T extends { gallery: GalleryJoin[] }>(row: T) {
   const media = presentMedia(row.gallery);
   return { ...row, media, images: media, imageUrl: coverUrl(media) };
+}
+
+export function flattenAdminProduct<
+  T extends {
+    origin: { name: string };
+    gallery: GalleryJoin[];
+    skus: Array<{ media: MediaRow | null }>;
+    pieces: Array<{ media: MediaRow | null; imageUrl: string | null }>;
+  },
+>(row: T) {
+  const flat = flattenGallery(row);
+  return {
+    ...flat,
+    origin: row.origin.name,
+    skus: row.skus.map((sku) => ({
+      ...sku,
+      media: presentMediaItem(sku.media),
+      imageUrl: sku.media?.url ?? null,
+    })),
+    pieces: row.pieces.map((piece) => ({
+      ...piece,
+      media: presentMediaItem(piece.media),
+      imageUrl: piece.media?.url ?? piece.imageUrl,
+    })),
+  };
 }
 
 function orderedUnique(ids: string[]) {

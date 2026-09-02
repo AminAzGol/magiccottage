@@ -57,6 +57,10 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
     product.kind === "VARIANT"
       ? product.pieces.every((piece) => !piece.isAvailable)
       : availableStock < 1;
+  const variantQty = product.kind === "VARIANT" ? pickedPieces.length : 1;
+  const priceTimes = Math.max(1, variantQty);
+  const shownPrice = product.priceToman * priceTimes;
+  const shownCompareAt = product.compareAtToman != null ? product.compareAtToman * priceTimes : null;
   const off = discountPercent(product.priceToman, product.compareAtToman);
 
   function flashAdded() {
@@ -86,6 +90,25 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
       flashAdded();
     }
   }
+
+  const gallery = listingMedia(product);
+  const skuCoverUrl = matchedSku?.imageUrl ?? null;
+  const skuCover =
+    skuCoverUrl
+      ? gallery.find((item) => item.url === skuCoverUrl) ?? {
+          id: matchedSku!.id,
+          url: skuCoverUrl,
+          alt: matchedSku?.label ?? product.name,
+          kind: "IMAGE" as const,
+        }
+      : null;
+  const displayMedia = skuCover && !gallery.some((item) => item.url === skuCover.url) ? [skuCover, ...gallery] : gallery;
+
+  useEffect(() => {
+    if (!skuCoverUrl) return;
+    const index = displayMedia.findIndex((item) => item.url === skuCoverUrl);
+    if (index >= 0) setActiveImage(index);
+  }, [matchedSku?.id, skuCoverUrl]);
 
   const canAdd =
     product.kind === "VARIANT" ? pickedPieces.length > 0 : !soldOut && (product.kind !== "STANDARD" || Boolean(matchedSku && matchedSku.stock >= 1));
@@ -121,10 +144,10 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
 
       <div className="product-layout">
         <div className="product-art">
-          <ProductPoster product={product} imageIndex={activeImage} />
-          {listingMedia(product).length > 1 ? (
+          <ProductPoster product={product} imageIndex={activeImage} media={displayMedia} />
+          {displayMedia.length > 1 ? (
             <div className="thumb-strip" role="group" aria-label="رسانه کالا">
-              {listingMedia(product).map((image, index) => (
+              {displayMedia.map((image, index) => (
                 <button
                   key={image.id}
                   type="button"
@@ -150,7 +173,7 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
         <aside className="purchase-panel panel" aria-label="خرید کالا">
           {product.promotion ? <PromoBadge promo={product.promotion} /> : null}
           <div className="purchase-price">
-            <Price toman={product.priceToman} compareAt={product.compareAtToman} size="lg" />
+            <Price toman={shownPrice} compareAt={shownCompareAt} size="lg" />
             {off > 0 ? <span className="save-badge">{formatNumberFa(off)}٪ تخفیف</span> : null}
           </div>
 
@@ -236,10 +259,6 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
             </button>
           </div>
 
-          <p className="pay-note">
-            پرداخت آنلاین نداریم؛ سفارش ثبت می‌شود و برای هماهنگی پرداخت با شما تماس می‌گیریم.
-          </p>
-
           <section className="lore">
             <h2>روایت این قلم</h2>
             <p>{product.description}</p>
@@ -278,7 +297,7 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
       ) : null}
 
       <div className="buy-bar">
-        <Price toman={product.priceToman} size="sm" />
+        <Price toman={shownPrice} compareAt={shownCompareAt} size="sm" />
         {product.kind === "STANDARD" ? (
           <QtyStepper value={qty} onChange={setQty} max={Math.max(1, availableStock)} size="sm" />
         ) : null}

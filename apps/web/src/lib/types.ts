@@ -13,7 +13,6 @@ export type ProductCard = {
   name: string;
   subtitle: string;
   description: string;
-  catalogNo: string;
   origin: string;
   property: string;
   weightGram: number;
@@ -34,7 +33,7 @@ export type ProductCard = {
   imageUrl?: string | null;
   tags: { id: string; slug: string; name: string }[];
   options: { id: string; name: string; values: { id: string; label: string }[] }[];
-  skus: { id: string; stock: number; isDefault: boolean; label: string | null; optionValueIds: string[] }[];
+  skus: { id: string; stock: number; isDefault: boolean; label: string | null; optionValueIds: string[]; imageUrl?: string | null }[];
   pieces: {
     id: string;
     name: string;

@@ -20,6 +20,7 @@ export function AdminSearchPick({
   disabled = false,
   disabledHint,
   requireQuery = false,
+  allowCreate = false,
 }: {
   options: SearchPickOption[];
   values: string[];
@@ -30,6 +31,7 @@ export function AdminSearchPick({
   disabled?: boolean;
   disabledHint?: string;
   requireQuery?: boolean;
+  allowCreate?: boolean;
 }) {
   const [query, setQuery] = useState("");
 
@@ -38,7 +40,8 @@ export function AdminSearchPick({
   );
 
   const results = useMemo(() => {
-    if (requireQuery && !query.trim()) {
+    const q = query.trim();
+    if (requireQuery && !q) {
       const clear = emptyLabel && !multiple && values.length > 0 ? [{ value: "", label: emptyLabel }] : [];
       return { list: clear, more: false };
     }
@@ -48,10 +51,13 @@ export function AdminSearchPick({
       emptyLabel && !multiple && values.length > 0 && matchesQuery(query, emptyLabel)
         ? [{ value: "", label: emptyLabel }]
         : [];
-    const list = [...clear, ...filtered];
-    const limit = query.trim() ? 12 : 8;
+    const exact = options.some((option) => option.label === q || option.value === q);
+    const create =
+      allowCreate && q && !exact && !values.includes(q) ? [{ value: q, label: `افزودن «${q}»` }] : [];
+    const list = [...create, ...clear, ...filtered];
+    const limit = q ? 12 : 8;
     return { list: list.slice(0, limit), more: list.length > limit };
-  }, [emptyLabel, multiple, options, query, requireQuery, values]);
+  }, [allowCreate, emptyLabel, multiple, options, query, requireQuery, values]);
 
   function pick(value: string) {
     if (disabled) return;

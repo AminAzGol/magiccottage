@@ -29,7 +29,7 @@ import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { PrismaService } from "../prisma/prisma.service";
 import { writeProduct } from "../catalog/product-write";
 import { OrdersService } from "../orders/orders.service";
-import { flattenGallery, galleryInclude, syncGallery } from "../catalog/media";
+import { flattenAdminProduct, flattenGallery, galleryInclude, syncGallery } from "../catalog/media";
 import {
   articleAdminInclude,
   articleAdminListInclude,
@@ -39,13 +39,14 @@ import {
 } from "../catalog/article";
 
 const productInclude = {
+  origin: true,
   shelf: true,
   collection: true,
   gallery: galleryInclude,
   tags: true,
   options: { include: { values: true }, orderBy: { sortOrder: "asc" as const } },
-  skus: { include: { optionValues: true } },
-  pieces: { orderBy: { sortOrder: "asc" as const } },
+  skus: { include: { optionValues: true, media: true } },
+  pieces: { include: { media: true }, orderBy: { sortOrder: "asc" as const } },
 };
 
 const collectionInclude = {
@@ -70,14 +71,14 @@ export class AdminController {
       orderBy: { createdAt: "desc" },
       include: productInclude,
     });
-    return rows.map(flattenGallery);
+    return rows.map(flattenAdminProduct);
   }
 
   @Post("products")
   createProduct(
     @Body(new ZodValidationPipe(upsertProductSchema)) dto: UpsertProductInput,
   ) {
-    return this.prisma.$transaction(async (tx) => flattenGallery(await writeProduct(tx, dto)));
+    return this.prisma.$transaction(async (tx) => flattenAdminProduct(await writeProduct(tx, dto)));
   }
 
   @Patch("products/:id")
@@ -85,7 +86,7 @@ export class AdminController {
     @Param("id") id: string,
     @Body(new ZodValidationPipe(upsertProductSchema)) dto: UpsertProductInput,
   ) {
-    return this.prisma.$transaction(async (tx) => flattenGallery(await writeProduct(tx, dto, id)));
+    return this.prisma.$transaction(async (tx) => flattenAdminProduct(await writeProduct(tx, dto, id)));
   }
 
   @Delete("products/:id")
@@ -221,6 +222,11 @@ export class AdminController {
   @Delete("articles/:id")
   deleteArticle(@Param("id") id: string) {
     return this.prisma.article.delete({ where: { id } });
+  }
+
+  @Get("origins")
+  origins() {
+    return this.prisma.origin.findMany({ orderBy: { name: "asc" } });
   }
 
   @Get("tags")

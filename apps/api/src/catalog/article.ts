@@ -24,7 +24,7 @@ export const articleAdminInclude = {
   sections: { orderBy: { sortOrder: "asc" as const }, include: { media: true } },
   products: {
     orderBy: { sortOrder: "asc" as const },
-    include: { product: { select: { id: true, name: true, slug: true, catalogNo: true } } },
+    include: { product: { select: { id: true, name: true, slug: true } } },
   },
 } as const;
 
@@ -116,7 +116,7 @@ export function presentAdminArticle(row: {
     mediaShare: number;
     media: MediaRow | null;
   }[];
-  products: { product: { id: string; name: string; slug: string; catalogNo: string } }[];
+  products: { product: { id: string; name: string; slug: string } }[];
 }) {
   return {
     id: row.id,

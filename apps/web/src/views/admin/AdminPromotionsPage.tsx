@@ -10,6 +10,10 @@ import { AdminSheet } from "../../components/admin/AdminSheet";
 import { MoneyField } from "../../components/admin/MoneyField";
 import type { Category } from "../../lib/types";
 
+const HOME_PROMO_KEY = "home.promoText";
+
+type SiteSetting = { key: string; value: string };
+
 type AdminPromotion = {
   id: string;
   title: string;
@@ -67,6 +71,14 @@ export function AdminPromotionsPage() {
     queryKey: ["admin", "collections"],
     queryFn: () => api<CollectionRow[]>("/admin/collections"),
   });
+  const settings = useQuery({
+    queryKey: ["admin", "settings"],
+    queryFn: () => api<SiteSetting[]>("/admin/settings"),
+  });
+  const savedHomePromo = settings.data?.find((row) => row.key === HOME_PROMO_KEY)?.value ?? "";
+  const [homePromoDraft, setHomePromoDraft] = useState<string | null>(null);
+  const homePromoText = homePromoDraft ?? savedHomePromo;
+  const homePromoDirty = homePromoText.trim() !== savedHomePromo;
 
   const filtered = (list.data ?? []).filter((item) => {
     if (statusFilter === "active" && !item.isActive) return false;
@@ -101,8 +113,50 @@ export function AdminPromotionsPage() {
     },
   });
 
+  const saveHomePromo = useMutation({
+    mutationFn: () =>
+      api<SiteSetting>("/admin/settings", {
+        method: "PATCH",
+        body: JSON.stringify({ key: HOME_PROMO_KEY, value: homePromoText.trim() }),
+      }),
+    onSuccess: (saved) => {
+      client.setQueryData<SiteSetting[]>(["admin", "settings"], (prev) => {
+        const rows = prev ?? [];
+        return [...rows.filter((row) => row.key !== HOME_PROMO_KEY), saved];
+      });
+      setHomePromoDraft(null);
+    },
+  });
+
   return (
     <section className="admin-page">
+      <article className="admin-card admin-card--plain panel">
+        <h2 className="admin-card-title">بنر صفحهٔ اصلی</h2>
+        <p className="field-hint">این متن روی قهرمان خانه دیده می‌شود و قیمت‌ها را عوض نمی‌کند. خالی بگذارید تا پنهان شود.</p>
+        <form
+          className="admin-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            saveHomePromo.mutate();
+          }}
+        >
+          <label className="form-row form-row--wide">
+            متن پروموشن
+            <input
+              maxLength={200}
+              value={homePromoText}
+              disabled={settings.isLoading}
+              onChange={(e) => setHomePromoDraft(e.target.value)}
+            />
+          </label>
+          {saveHomePromo.isError ? <p className="admin-error">ذخیره نشد. دوباره تلاش کنید.</p> : null}
+          <div className="admin-card-actions">
+            <button type="submit" disabled={settings.isLoading || saveHomePromo.isPending || !homePromoDirty}>
+              {saveHomePromo.isPending ? "در حال ذخیره…" : "ذخیره بنر"}
+            </button>
+          </div>
+        </form>
+      </article>
       <AdminListBar
         title="پروموشن‌ها"
         query={query}

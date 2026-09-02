@@ -28,7 +28,7 @@ type AdminCollection = {
   products: { id: string; name: string }[];
 };
 
-type ProductPick = { id: string; name: string; slug: string; catalogNo: string; shelfId: string };
+type ProductPick = { id: string; name: string; slug: string; shelfId: string };
 
 const empty = {
   slug: "",
@@ -72,7 +72,7 @@ export function AdminCollectionsPage() {
       byId.set(product.id, {
         value: product.id,
         label: product.name,
-        keywords: `${product.slug} ${product.catalogNo}`,
+        keywords: product.slug,
       });
     }
     const current = (list.data ?? []).find((item) => item.id === editing);

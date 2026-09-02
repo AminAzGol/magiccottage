@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { MEDIA_KIND_LABELS } from "@magic-cottage/shared";
+import { MEDIA_KIND_LABELS, type MediaKind } from "@magic-cottage/shared";
 import { UploadPreview } from "./UploadPreview";
 import { AdminMediaLibrarySheet, AdminMediaThumb } from "./AdminMediaLibrarySheet";
 import { useMediaUploads } from "../../lib/use-media-uploads";
@@ -14,12 +14,16 @@ export function ListingMediaField({
   max,
   label = "رسانه",
   hint = "ترتیب تصویرها و ویدیوها همان ترتیبی است که مشتری می‌بیند.",
+  kind = "all",
+  compact = false,
 }: {
   value: MediaItem[];
   onChange: (items: MediaItem[]) => void;
   max?: number;
   label?: string;
   hint?: string;
+  kind?: "all" | MediaKind;
+  compact?: boolean;
 }) {
   const client = useQueryClient();
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -28,6 +32,7 @@ export function ListingMediaField({
   valueRef.current = value;
   const { pending, start, cancel } = useMediaUploads((media) => {
     client.invalidateQueries({ queryKey: ["admin", "media"] });
+    if (kind !== "all" && media.kind !== kind) return;
     if (valueRef.current.some((item) => item.id === media.id)) return;
     onChange(max === 1 ? [media] : [...valueRef.current, media]);
   });
@@ -49,17 +54,19 @@ export function ListingMediaField({
     onChange(max === 1 ? [item] : [...value, item]);
   }
 
+  const accept = kind === "IMAGE" ? "image/*" : "image/*,video/mp4,video/webm,video/quicktime";
+
   return (
-    <div className="admin-kind-block form-row--wide">
+    <div className={compact ? "admin-image-field" : "admin-kind-block form-row--wide"}>
       <span className="admin-field">{label}</span>
-      <p className="field-hint">{hint}</p>
+      {hint ? <p className="field-hint">{hint}</p> : null}
       {value.length || pending.length ? (
         <ol className="admin-media-order">
           {value.map((item, index) => (
             <li key={item.id} className="admin-media-order-item">
               <div className="admin-photo">
                 <AdminMediaThumb item={item} />
-                <span className="admin-media-kind">{MEDIA_KIND_LABELS[item.kind]}</span>
+                {compact ? null : <span className="admin-media-kind">{MEDIA_KIND_LABELS[item.kind]}</span>}
               </div>
               <div className="admin-inline-actions">
                 {max === 1 ? null : (
@@ -86,7 +93,7 @@ export function ListingMediaField({
           ))}
         </ol>
       ) : (
-        <p className="field-hint">هنوز پرونده‌ای به این فهرست وصل نیست.</p>
+        <p className="field-hint">{compact ? "تصویری انتخاب نشده." : "هنوز پرونده‌ای به این فهرست وصل نیست."}</p>
       )}
       <div className="admin-inline-actions">
         <button type="button" className="admin-ghost" onClick={() => setPickerOpen(true)}>
@@ -96,7 +103,7 @@ export function ListingMediaField({
           بارگذاری تازه
           <input
             type="file"
-            accept="image/*,video/mp4,video/webm,video/quicktime"
+            accept={accept}
             multiple={max !== 1}
             onChange={(event) => {
               start(event.target.files);
@@ -110,6 +117,8 @@ export function ListingMediaField({
         onClose={() => setPickerOpen(false)}
         selectedIds={selectedIds}
         onPick={toggle}
+        kind={kind}
+        title={kind === "IMAGE" ? "کتابخانه تصویر" : "کتابخانه رسانه"}
       />
     </div>
   );
