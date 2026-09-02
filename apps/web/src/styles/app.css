@@ -98,14 +98,19 @@ h3 {
 .shop-name {
   grid-area: name;
   align-self: center;
-  color: var(--gold-light);
-  font-family: var(--font-shop);
-
-  /* Gulzar sits on a tall baseline; a roomy line box stops the glyph clipping. */
-  font-size: 1.3rem;
-  line-height: 2.1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
   text-decoration: none;
-  white-space: nowrap;
+}
+
+.shop-name img {
+  display: block;
+  height: 1.7rem;
+  width: auto;
+  max-width: min(100%, 13.5rem);
+  object-fit: contain;
+  object-position: inline-start;
 }
 
 .shop-nav {
@@ -215,10 +220,15 @@ h3 {
 }
 
 .footer-name {
-  color: var(--gold-light);
-  font-family: var(--font-shop);
-  font-size: 1.35rem;
-  line-height: 2;
+  display: flex;
+  justify-content: center;
+}
+
+.footer-name img {
+  display: block;
+  height: 2rem;
+  width: auto;
+  max-width: min(18rem, 80%);
 }
 
 .footer-nav {
@@ -262,7 +272,8 @@ h3 {
   padding: 0.4rem 1.3rem;
   border: 0;
   border-radius: 999px;
-  background: radial-gradient(circle at 32% 28%, #c45a4a, var(--wine) 58%, #5a241c);
+  background-color: var(--wine);
+  background-image: radial-gradient(circle at 32% 28%, #c45a4a, var(--wine) 58%, #5a241c);
   color: #f8e7c8;
   font-family: var(--font-display);
   font-size: 1.02rem;
@@ -305,14 +316,14 @@ h3 {
 }
 
 .wax-seal--ghost {
-  background: transparent;
+  background: var(--parchment);
   border: 1.5px solid var(--edge);
   color: var(--gold-dark);
   box-shadow: none;
 }
 
 .wax-seal--ghost:not(:disabled):hover {
-  background: rgb(122 88 44 / 12%);
+  background: #ead6a8;
   filter: none;
 }
 
@@ -2286,18 +2297,13 @@ h3 {
 }
 
 .wax-seal-hero {
-  display: grid;
-  place-items: center;
-  width: 116px;
-  height: 116px;
-  margin: 4px auto 16px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 32% 28%, #c45a4a, var(--wine) 58%, #5a241c);
-  color: #f8e7c8;
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  text-align: center;
-  box-shadow: 0 8px 0 #4a1c16;
+  display: block;
+  width: 176px;
+  height: auto;
+  margin: 0 auto 8px;
+  filter: drop-shadow(0 10px 14px rgb(42 28 22 / 42%));
+  pointer-events: none;
+  user-select: none;
 }
 
 .order-facts {
@@ -2520,8 +2526,9 @@ h3 {
     padding: 4px 0;
   }
 
-  .shop-name {
-    font-size: 1.5rem;
+  .shop-name img {
+    height: 2rem;
+    max-width: 16rem;
   }
 
   .shop-nav {

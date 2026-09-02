@@ -1,3 +1,5 @@
+import Image from "next/image";
+import Link from "next/link";
 import {
   ORDER_STATUS_LABELS,
   formatJalali,
@@ -16,6 +18,37 @@ const FLOW: OrderStatus[] = [
   "SHIPPED",
   "DELIVERED",
 ];
+
+export function OrderReceipt({ order }: { order: Order }) {
+  return (
+    <div className="narrow-page">
+      <section className="form-panel panel order-confirm">
+        <Image
+          src="/stump.png"
+          alt="مهر کلبه"
+          width={176}
+          height={176}
+          className="wax-seal-hero"
+          sizes="176px"
+          priority
+        />
+        <h1>سفارش ثبت شد</h1>
+        <p className="panel-intro">
+          پرداختی انجام نشده است. به‌زودی برای هماهنگی پرداخت و ارسال با شما تماس می‌گیریم.
+        </p>
+        <OrderDetails order={order} />
+        <div className="form-actions">
+          <Link href="/track" className="wax-seal wax-seal--ghost">
+            سفارش من
+          </Link>
+          <Link href="/shop" className="wax-seal">
+            ادامهٔ خرید
+          </Link>
+        </div>
+      </section>
+    </div>
+  );
+}
 
 export function OrderDetails({ order }: { order: Order }) {
   const status = order.status as OrderStatus;

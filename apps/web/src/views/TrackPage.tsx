@@ -52,7 +52,7 @@ export function TrackPage() {
               کد سفارش
               <input
                 dir="ltr"
-                placeholder="MC-1405-0001"
+                placeholder="512348"
                 autoComplete="off"
                 aria-invalid={Boolean(errors.code)}
                 {...form.register("code", { required: "کد سفارش را وارد کنید" })}

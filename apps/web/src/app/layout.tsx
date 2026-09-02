@@ -1,4 +1,4 @@
-import { Gulzar, Lalezar, Vazirmatn } from "next/font/google";
+import { Lalezar, Vazirmatn } from "next/font/google";
 import type { Metadata, Viewport } from "next";
 import { Providers } from "./providers";
 import "@/styles/ornaments.css";
@@ -15,14 +15,6 @@ const lalezar = Lalezar({
   subsets: ["arabic", "latin"],
   weight: "400",
   variable: "--font-lalezar",
-  display: "swap",
-  preload: false,
-});
-
-const gulzar = Gulzar({
-  subsets: ["arabic"],
-  weight: "400",
-  variable: "--font-gulzar",
   display: "swap",
   preload: false,
 });
@@ -48,7 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       lang="fa"
       dir="rtl"
-      className={`${vazirmatn.variable} ${lalezar.variable} ${gulzar.variable}`}
+      className={`${vazirmatn.variable} ${lalezar.variable}`}
     >
       <body>
         <Providers>

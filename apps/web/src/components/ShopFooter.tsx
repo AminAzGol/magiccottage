@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ShopWordmark } from "./ShopWordmark";
 
 export function ShopFooter() {
   return (
@@ -12,7 +13,9 @@ export function ShopFooter() {
         </svg>
         <span />
       </div>
-      <p className="footer-name">کلبه همه‌چی فروشی</p>
+      <p className="footer-name">
+        <ShopWordmark />
+      </p>
       <p>چای، شمع، ماگ و مرباهایی از قفسه‌های یک کلبهٔ جنگلی.</p>
       <nav className="footer-nav" aria-label="ناوبری پاورقی">
         <Link href="/shop">فروشگاه</Link>

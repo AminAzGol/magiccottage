@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { formatNumberFa } from "@magic-cottage/shared";
 import { BasketIcon } from "./Icons";
 import { NavLink } from "./NavLink";
+import { ShopWordmark } from "./ShopWordmark";
 import { useCart, useCartReady } from "../lib/cart";
 
 const links = [
@@ -27,7 +28,7 @@ export function ShopHeader() {
     <header className="shop-header">
       <div className="shop-header-inner">
         <NavLink href="/" className="shop-name" end>
-          کلبه همه‌چی فروشی
+          <ShopWordmark />
         </NavLink>
         <nav className="shop-nav" aria-label="ناوبری اصلی">
           {links.map((link) => (

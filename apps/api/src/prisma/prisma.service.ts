@@ -8,7 +8,13 @@ export class PrismaService extends PrismaClient implements OnModuleInit {
     const adapter = new PrismaPg({
       connectionString: process.env.DATABASE_URL as string,
     });
-    super({ adapter });
+    super({
+      adapter,
+      transactionOptions: {
+        maxWait: 10_000,
+        timeout: 20_000,
+      },
+    });
   }
 
   async onModuleInit() {

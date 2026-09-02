@@ -123,6 +123,7 @@ export type Order = {
   addressLine: string;
   postalCode: string;
   notes: string | null;
+  shippingMethodId: string | null;
   shippingName: string;
   subtotalToman: number;
   shippingToman: number;
@@ -137,6 +138,8 @@ export type Order = {
     productId?: string | null;
     skuId?: string | null;
     pieceId?: string | null;
+    collectionId?: string | null;
+    collection?: { id: string; name: string } | null;
     unitPriceToman: number;
     promotionToman?: number;
     lineTotalToman?: number;

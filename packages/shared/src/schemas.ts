@@ -19,17 +19,20 @@ export const createOrderItemSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("UNIQUE"),
     productId: z.string().uuid(),
+    collectionId: z.string().uuid().optional(),
   }),
   z.object({
     kind: z.literal("STANDARD"),
     productId: z.string().uuid(),
     skuId: z.string().uuid(),
     quantity: z.number().int().min(1).max(99),
+    collectionId: z.string().uuid().optional(),
   }),
   z.object({
     kind: z.literal("VARIANT"),
     productId: z.string().uuid(),
     pieceId: z.string().uuid(),
+    collectionId: z.string().uuid().optional(),
   }),
   z.object({
     kind: z.literal("COLLECTION"),
@@ -254,3 +257,17 @@ export const updateOrderStatusSchema = z.object({
 });
 
 export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;
+
+export const updateOrderSchema = z.object({
+  fullName: z.string().trim().min(2, "نام را وارد کنید").max(80),
+  phone: iranianPhone,
+  province: z.string().min(1, "استان را انتخاب کنید"),
+  city: z.string().min(1, "شهر را انتخاب کنید"),
+  addressLine: z.string().trim().min(8, "نشانی کامل را وارد کنید").max(400),
+  postalCode: iranianPostalCode,
+  notes: z.string().trim().max(500).nullable().optional(),
+  shippingMethodId: z.string().uuid("روش ارسال را انتخاب کنید"),
+  items: z.array(createOrderItemSchema).min(1, "سفارش نمی‌تواند خالی باشد"),
+});
+
+export type UpdateOrderInput = z.infer<typeof updateOrderSchema>;

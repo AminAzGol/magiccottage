@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Controller, useForm, type UseFormRegisterReturn } from "react-hook-form";
@@ -17,6 +17,7 @@ import { api, ApiError } from "../lib/api";
 import { Price } from "../components/Price";
 import { CheckIcon } from "../components/Icons";
 import { SearchSelect } from "../components/SearchSelect";
+import { OrderReceipt } from "../components/OrderDetails";
 import { ShopImage } from "../components/ShopImage";
 import { coverMedia, type MediaItem } from "../lib/media";
 import { StoryPlayer, VideoPoster } from "../components/MediaGallery";
@@ -41,12 +42,14 @@ function numeric(field: UseFormRegisterReturn, maxLength: number) {
 
 export function CheckoutPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const ready = useCartReady();
   const items = useCart((s) => s.items);
   const clear = useCart((s) => s.clear);
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [placed, setPlaced] = useState<Order | null>(null);
   const [story, setStory] = useState<MediaItem | null>(null);
 
   const form = useForm<FormValues>({
@@ -143,13 +146,25 @@ export function CheckoutPage() {
     setSubmitting(true);
     try {
       const order = await api<Order>("/orders", { method: "POST", body: JSON.stringify(parsed.data) });
+      queryClient.setQueryData(["order", order.code], order);
+      setPlaced(order);
       clear();
-      router.push(`/order/${order.code}`);
+      router.replace(`/order/${order.code}`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "ثبت سفارش ممکن نشد");
-    } finally {
+      const clientError = err instanceof ApiError && err.status >= 400 && err.status < 500;
+      if (clientError) {
+        setError(err.message);
+      } else if (err instanceof Error && err.message) {
+        setError("مشکلی نامشخص پیش‌ آمده لطفا چند دقیقه دیگر مجدد تلاش کنید");
+      } else {
+        setError("ثبت سفارش ممکن نشد");
+      }
       setSubmitting(false);
     }
+  }
+
+  if (placed) {
+    return <OrderReceipt order={placed} />;
   }
 
   if (!ready) {

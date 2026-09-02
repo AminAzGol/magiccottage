@@ -14,7 +14,6 @@
   --edge-dark: #4a2d18;
   --font-body: var(--font-vazirmatn), Tahoma, sans-serif;
   --font-display: var(--font-lalezar), var(--font-vazirmatn), sans-serif;
-  --font-shop: var(--font-gulzar), var(--font-lalezar), serif;
 
   /* Scales the whole ornamental frame; every frame offset derives from it. */
   --frame-scale: 1;

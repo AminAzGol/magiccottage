@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -20,12 +21,15 @@ import { JwtAuthGuard } from "../common/jwt-auth.guard";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { PrismaService } from "../prisma/prisma.service";
 import { removeUpload, saveOptimizedImage, saveVideoFile } from "../common/optimize-image";
+import { remoteRemove, remoteUpload } from "../common/remote-uploads";
 import { listingFromMedia, mediaListingInclude } from "../catalog/media";
 
 const IMAGE_MIME = /^image\/(jpeg|png|webp|gif)$/;
 const VIDEO_MIME = /^video\/(mp4|webm|quicktime)$/;
 const IMAGE_MAX = 8 * 1024 * 1024;
 const VIDEO_MAX = 50 * 1024 * 1024;
+
+type AuthedRequest = { headers: { authorization?: string } };
 
 @Controller("admin")
 @UseGuards(JwtAuthGuard)
@@ -74,12 +78,15 @@ export class AdminMediaController {
   }
 
   @Delete("media/:id")
-  async remove(@Param("id") id: string) {
+  async remove(@Param("id") id: string, @Req() req: AuthedRequest) {
     const existing = await this.prisma.media.findUnique({
       where: { id },
       include: mediaListingInclude,
     });
     if (!existing) throw new NotFoundException("پرونده پیدا نشد");
+    if (await remoteRemove(id, req.headers.authorization)) {
+      return { ok: true, listings: listingFromMedia(existing) };
+    }
     await this.prisma.media.delete({ where: { id } });
     await removeUpload(existing.url);
     return { ok: true, listings: listingFromMedia(existing) };
@@ -99,12 +106,14 @@ export class AdminMediaController {
       },
     }),
   )
-  async upload(@UploadedFile() file: Express.Multer.File) {
+  async upload(@UploadedFile() file: Express.Multer.File, @Req() req: AuthedRequest) {
     if (!file?.buffer) throw new BadRequestException("فایل ارسال نشد");
     const isVideo = VIDEO_MIME.test(file.mimetype);
     if (!isVideo && file.size > IMAGE_MAX) {
       throw new BadRequestException("حجم تصویر نباید بیشتر از ۸ مگابایت باشد");
     }
+    const remote = await remoteUpload(file, req.headers.authorization);
+    if (remote) return remote;
     const url = isVideo
       ? await saveVideoFile(file.buffer, file.mimetype)
       : await saveOptimizedImage(file.buffer);

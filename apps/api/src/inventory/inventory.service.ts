@@ -1,35 +1,74 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import type { CreateOrderItemInput } from "@magic-cottage/shared";
-import { Prisma } from "../generated/prisma/client.js";
+import { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.service";
-import { defaultSku, memberInStock, productCatalogInclude, type ProductRecord } from "../catalog/present";
+import { defaultSku, memberInStock, type ProductRecord } from "../catalog/present";
 
-type Tx = Prisma.TransactionClient;
+type Tx = PrismaClient | Prisma.TransactionClient;
+export type ExpandedOrderLine = Exclude<CreateOrderItemInput, { kind: "COLLECTION" }>;
+export type ExpandedCartLine = { line: ExpandedOrderLine; collectionId?: string };
+export type StoredOrderItem = {
+  productId: string | null;
+  skuId: string | null;
+  pieceId: string | null;
+  quantity: number;
+  collectionId?: string | null;
+};
 
 const productForStock = {
-  ...productCatalogInclude,
+  skus: { where: { isActive: true }, include: { optionValues: true } },
+  pieces: { orderBy: { sortOrder: "asc" as const } },
 } satisfies Prisma.ProductInclude;
 
 @Injectable()
 export class InventoryService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async loadProduct(tx: Tx, productId: string) {
-    const product = await tx.product.findUnique({
-      where: { id: productId },
+  async loadProducts(tx: Tx, productIds: string[]) {
+    const ids = [...new Set(productIds)];
+    const rows = await tx.product.findMany({
+      where: { id: { in: ids } },
       include: productForStock,
     });
-    if (!product || !product.isActive) {
-      throw new BadRequestException("یکی از کالاها دیگر در فروشگاه نیست");
+    const products = new Map(rows.map((row) => [row.id, row as unknown as ProductRecord]));
+    for (const id of ids) {
+      const product = products.get(id);
+      if (!product || !product.isActive) {
+        throw new BadRequestException("یکی از کالاها دیگر در فروشگاه نیست");
+      }
     }
-    return product as unknown as ProductRecord;
+    return products;
+  }
+
+  async loadCollections(tx: Tx, collectionIds: string[]) {
+    const ids = [...new Set(collectionIds)];
+    if (!ids.length) return new Map<string, { id: string; discountPercent: number | null }>();
+    const rows = await tx.collection.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, discountPercent: true },
+    });
+    return new Map(rows.map((row) => [row.id, row]));
   }
 
   async expandLines(tx: Tx, items: CreateOrderItemInput[]) {
-    const expanded: { line: CreateOrderItemInput; collectionId?: string }[] = [];
+    const expanded: ExpandedCartLine[] = [];
     for (const item of items) {
-      if (item.kind !== "COLLECTION") {
-        expanded.push({ line: item });
+      if (item.kind === "UNIQUE") {
+        expanded.push({ line: { kind: "UNIQUE", productId: item.productId }, collectionId: item.collectionId });
+        continue;
+      }
+      if (item.kind === "VARIANT") {
+        expanded.push({
+          line: { kind: "VARIANT", productId: item.productId, pieceId: item.pieceId },
+          collectionId: item.collectionId,
+        });
+        continue;
+      }
+      if (item.kind === "STANDARD") {
+        expanded.push({
+          line: { kind: "STANDARD", productId: item.productId, skuId: item.skuId, quantity: item.quantity },
+          collectionId: item.collectionId,
+        });
         continue;
       }
       const collection = await tx.collection.findUnique({
@@ -64,6 +103,33 @@ export class InventoryService {
       }
     }
     return expanded;
+  }
+
+  inputFromStored(item: StoredOrderItem): CreateOrderItemInput {
+    const collectionId = item.collectionId ?? undefined;
+    if (item.pieceId && item.productId) {
+      return { kind: "VARIANT", productId: item.productId, pieceId: item.pieceId, collectionId };
+    }
+    if (item.skuId && item.productId) {
+      return { kind: "STANDARD", productId: item.productId, skuId: item.skuId, quantity: item.quantity, collectionId };
+    }
+    if (item.productId) {
+      return { kind: "UNIQUE", productId: item.productId, collectionId };
+    }
+    throw new BadRequestException("یکی از کالاهای این سفارش دیگر در فروشگاه نیست");
+  }
+
+  lineFromStored(item: StoredOrderItem): ExpandedOrderLine {
+    if (item.pieceId && item.productId) {
+      return { kind: "VARIANT", productId: item.productId, pieceId: item.pieceId };
+    }
+    if (item.skuId && item.productId) {
+      return { kind: "STANDARD", productId: item.productId, skuId: item.skuId, quantity: item.quantity };
+    }
+    if (item.productId) {
+      return { kind: "UNIQUE", productId: item.productId };
+    }
+    throw new BadRequestException("یکی از کالاهای این سفارش دیگر در فروشگاه نیست");
   }
 
   async reserve(tx: Tx, item: CreateOrderItemInput) {

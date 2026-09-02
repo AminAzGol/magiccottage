@@ -125,6 +125,55 @@ function stockLabel(product: AdminProduct) {
   return String(product.skus.reduce((sum, sku) => sum + sku.stock, 0));
 }
 
+function uniqueCopySlug(base: string, taken: string[]) {
+  const used = new Set(taken);
+  let n = 1;
+  while (true) {
+    const suffix = n === 1 ? "-copy" : `-copy-${n}`;
+    const slug = `${base.slice(0, 80 - suffix.length)}${suffix}`;
+    if (!used.has(slug)) return slug;
+    n += 1;
+  }
+}
+
+function formFromProduct(product: AdminProduct): FormState {
+  return {
+    slug: product.slug,
+    name: product.name,
+    subtitle: product.subtitle,
+    description: product.description,
+    origin: product.origin,
+    property: product.property,
+    weightGram: product.weightGram,
+    priceToman: product.priceToman,
+    discountPercent: product.discountPercent ?? "",
+    kind: product.kind,
+    uniqueAvailable: product.uniqueAvailable,
+    isFeatured: product.isFeatured,
+    isActive: product.isActive,
+    shelfId: product.shelfId,
+    collectionId: product.collectionId ?? "",
+    tagIds: product.tags.map((tag) => tag.id),
+    stock: product.skus[0]?.stock ?? 0,
+    optionsText: product.options.map((option) => ({
+      name: option.name,
+      values: option.values.map((value) => value.label).join("، "),
+    })),
+    skuStocks: product.skus.map((sku, index) => ({
+      values: sku.optionValues.map((value) => value.label),
+      stock: sku.stock,
+      isDefault: sku.isDefault || index === 0,
+      media: asMediaList(sku.media, sku.imageUrl),
+    })),
+    pieces: product.pieces.map((piece) => ({
+      name: piece.name,
+      media: asMediaList(piece.media, piece.imageUrl),
+      isAvailable: piece.isAvailable,
+    })),
+    media: product.media ?? product.images ?? [],
+  };
+}
+
 export function AdminProductsPage() {
   const client = useQueryClient();
   const [form, setForm] = useState<FormState>(empty);
@@ -229,41 +278,15 @@ export function AdminProductsPage() {
   function loadProduct(product: AdminProduct) {
     setEditing(product.id);
     setSheetOpen(true);
-    const optionsText = product.options.map((option) => ({
-      name: option.name,
-      values: option.values.map((value) => value.label).join("، "),
-    }));
+    setForm(formFromProduct(product));
+  }
+
+  function duplicateProduct(product: AdminProduct) {
+    setEditing(null);
+    setSheetOpen(true);
     setForm({
-      slug: product.slug,
-      name: product.name,
-      subtitle: product.subtitle,
-      description: product.description,
-      origin: product.origin,
-      property: product.property,
-      weightGram: product.weightGram,
-      priceToman: product.priceToman,
-      discountPercent: product.discountPercent ?? "",
-      kind: product.kind,
-      uniqueAvailable: product.uniqueAvailable,
-      isFeatured: product.isFeatured,
-      isActive: product.isActive,
-      shelfId: product.shelfId,
-      collectionId: product.collectionId ?? "",
-      tagIds: product.tags.map((tag) => tag.id),
-      stock: product.skus[0]?.stock ?? 0,
-      optionsText,
-      skuStocks: product.skus.map((sku, index) => ({
-        values: sku.optionValues.map((value) => value.label),
-        stock: sku.stock,
-        isDefault: sku.isDefault || index === 0,
-        media: asMediaList(sku.media, sku.imageUrl),
-      })),
-      pieces: product.pieces.map((piece) => ({
-        name: piece.name,
-        media: asMediaList(piece.media, piece.imageUrl),
-        isAvailable: piece.isAvailable,
-      })),
-      media: product.media ?? product.images ?? [],
+      ...formFromProduct(product),
+      slug: uniqueCopySlug(product.slug, (products.data ?? []).map((item) => item.slug)),
     });
   }
 
@@ -322,6 +345,7 @@ export function AdminProductsPage() {
               </div>
               <div className="admin-card-actions">
                 <button type="button" onClick={() => loadProduct(product)}>ویرایش</button>
+                <button type="button" onClick={() => duplicateProduct(product)}>تکثیر</button>
                 <button
                   type="button"
                   className="is-danger"

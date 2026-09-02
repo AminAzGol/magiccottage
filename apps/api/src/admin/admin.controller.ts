@@ -12,6 +12,7 @@ import {
 } from "@nestjs/common";
 import {
   replaceOrderItemsSchema,
+  updateOrderSchema,
   updateOrderStatusSchema,
   upsertArticleSchema,
   upsertCategorySchema,
@@ -351,8 +352,18 @@ export class AdminController {
     return this.prisma.order.findMany({
       where: status ? { status: status as never } : undefined,
       orderBy: { createdAt: "desc" },
-      include: { items: true },
+      include: {
+        items: { include: { collection: { select: { id: true, name: true } } } },
+      },
     });
+  }
+
+  @Patch("orders/:id")
+  updateOrder(
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(updateOrderSchema)) dto: ReturnType<typeof updateOrderSchema.parse>,
+  ) {
+    return this.orders.update(id, dto);
   }
 
   @Patch("orders/:id/status")

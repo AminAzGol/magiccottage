@@ -22,6 +22,34 @@ export class ApiError extends Error {
   }
 }
 
+function issueMessages(data: unknown): string[] {
+  if (!data || typeof data !== "object") return [];
+  const row = data as { issues?: unknown; message?: unknown };
+  const raw = Array.isArray(row.issues)
+    ? row.issues
+    : row.message && typeof row.message === "object" && Array.isArray((row.message as { issues?: unknown }).issues)
+      ? (row.message as { issues: unknown[] }).issues
+      : [];
+  return raw
+    .map((issue) => (issue && typeof issue === "object" && "message" in issue ? String((issue as { message: unknown }).message) : ""))
+    .filter(Boolean);
+}
+
+export function formatApiError(error: unknown, fallback = "خطای سرور") {
+  if (!(error instanceof ApiError)) return fallback;
+  return error.message || fallback;
+}
+
+function messageFromBody(data: unknown) {
+  const issues = issueMessages(data);
+  if (issues.length) return issues.join("، ");
+  const row = data as { message?: unknown; error?: unknown } | null;
+  if (typeof row?.message === "string" && row.message) return row.message;
+  if (Array.isArray(row?.message)) return row.message.filter((item) => typeof item === "string").join("، ");
+  if (typeof row?.error === "string" && row.error) return row.error;
+  return "خطای سرور";
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
@@ -34,10 +62,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
   if (!res.ok) {
-    const message =
-      (data && (data.message || data.error)) ||
-      (Array.isArray(data?.message) ? data.message.join("، ") : "خطای سرور");
-    throw new ApiError(typeof message === "string" ? message : "خطای سرور", res.status, data);
+    throw new ApiError(messageFromBody(data), res.status, data);
   }
   return data as T;
 }
@@ -49,11 +74,8 @@ function readXhrError(xhr: XMLHttpRequest) {
   } catch {
     data = null;
   }
-  const payload = data as { message?: string | string[]; error?: string } | null;
-  const message =
-    (payload && (payload.message || payload.error)) ||
-    (Array.isArray(payload?.message) ? payload.message.join("، ") : "خطای سرور");
-  return new ApiError(typeof message === "string" ? message : "خطای سرور", xhr.status, data);
+  const payload = data as { message?: unknown; error?: string } | null;
+  return new ApiError(messageFromBody(payload), xhr.status, data);
 }
 
 export function uploadFileWithProgress<T>(path: string, file: File, onProgress?: (percent: number) => void) {

@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { api } from "../lib/api";
-import { OrderDetails } from "../components/OrderDetails";
+import { OrderReceipt } from "../components/OrderDetails";
 import type { Order } from "../lib/types";
 
 export function OrderPage() {
@@ -44,26 +44,5 @@ export function OrderPage() {
     );
   }
 
-  return (
-    <div className="narrow-page">
-      <section className="form-panel panel order-confirm">
-        <div className="wax-seal-hero" aria-hidden="true">
-          <span>مهر کلبه</span>
-        </div>
-        <h1>سفارش ثبت شد</h1>
-        <p className="panel-intro">
-          پرداختی انجام نشده است. به‌زودی برای هماهنگی پرداخت و ارسال با شما تماس می‌گیریم.
-        </p>
-        <OrderDetails order={order} />
-        <div className="form-actions">
-          <Link href="/track" className="wax-seal wax-seal--ghost">
-            سفارش من
-          </Link>
-          <Link href="/shop" className="wax-seal">
-            ادامهٔ خرید
-          </Link>
-        </div>
-      </section>
-    </div>
-  );
+  return <OrderReceipt order={order} />;
 }
