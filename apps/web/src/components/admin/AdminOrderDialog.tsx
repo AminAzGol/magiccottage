@@ -165,17 +165,18 @@ export function AdminOrderDialog({
 
   if (!order) return null;
 
-  const grouped = groupItems(order.items);
-  const status = order.status as OrderStatus;
+  const currentOrder = order;
+  const grouped = groupItems(currentOrder.items);
+  const status = currentOrder.status as OrderStatus;
 
   function startEdit() {
-    setForm(formFromOrder(order));
+    setForm(formFromOrder(currentOrder));
     setSaveError(null);
     onPanel("edit");
   }
 
   function startStatus() {
-    setNextStatus(order.status as OrderStatus);
+    setNextStatus(currentOrder.status as OrderStatus);
     setSaveError(null);
     onPanel("status");
   }
@@ -191,7 +192,7 @@ export function AdminOrderDialog({
     setSaving(true);
     setSaveError(null);
     try {
-      await api(`/admin/orders/${order.id}`, {
+      await api(`/admin/orders/${currentOrder.id}`, {
         method: "PATCH",
         body: JSON.stringify({
           fullName: form.fullName,
@@ -221,7 +222,7 @@ export function AdminOrderDialog({
     setSaving(true);
     setSaveError(null);
     try {
-      await api(`/admin/orders/${order.id}/status`, {
+      await api(`/admin/orders/${currentOrder.id}/status`, {
         method: "PATCH",
         body: JSON.stringify({ status: nextStatus }),
       });
