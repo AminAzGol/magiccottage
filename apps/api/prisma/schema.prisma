@@ -355,6 +355,32 @@ model Order {
   @@index([status])
 }
 
+model Customer {
+  id          String        @id @default(uuid())
+  phone       String        @unique
+  fullName    String        @default("")
+  province    String        @default("")
+  city        String        @default("")
+  addressLine String        @default("")
+  postalCode  String        @default("")
+  otps        CustomerOtp[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model CustomerOtp {
+  id         String    @id @default(uuid())
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  codeHash   String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  attempts   Int       @default(0)
+  createdAt  DateTime  @default(now())
+
+  @@index([customerId, createdAt])
+}
+
 model OrderItem {
   id              String         @id @default(uuid())
   orderId         String
@@ -381,4 +407,29 @@ model AdminUser {
   username     String   @unique
   passwordHash String
   createdAt    DateTime @default(now())
+}
+
+enum SmsAuditStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model SmsAudit {
+  id                String         @id @default(uuid())
+  idempotencyKey    String         @unique
+  receptor          String
+  message           String
+  sender            String?
+  status            SmsAuditStatus @default(PENDING)
+  retryCount        Int            @default(0)
+  provider          String         @default("kavenegar")
+  providerMessageId String?
+  providerStatus    Int?
+  error             String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  @@index([receptor])
+  @@index([status, retryCount])
 }

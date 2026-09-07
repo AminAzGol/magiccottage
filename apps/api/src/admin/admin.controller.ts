@@ -22,6 +22,7 @@ import {
   upsertShippingSchema,
   upsertSiteSettingSchema,
   upsertTagSchema,
+  smsAuditQuerySchema,
   type UpsertArticleInput,
   type UpsertProductInput,
 } from "@magic-cottage/shared";
@@ -345,6 +346,39 @@ export class AdminController {
   @Delete("shipping/:id")
   deleteShipping(@Param("id") id: string) {
     return this.prisma.shippingMethod.delete({ where: { id } });
+  }
+
+  @Get("sms-audits")
+  async smsAudits(@Query(new ZodValidationPipe(smsAuditQuerySchema)) query: ReturnType<typeof smsAuditQuerySchema.parse>) {
+    const needle = query.q?.trim();
+    const where = {
+      ...(query.status ? { status: query.status } : {}),
+      ...(needle
+        ? {
+            OR: [
+              { receptor: { contains: needle } },
+              { error: { contains: needle } },
+              { idempotencyKey: { contains: needle } },
+            ],
+          }
+        : {}),
+    };
+    const [items, total] = await Promise.all([
+      this.prisma.smsAudit.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+      }),
+      this.prisma.smsAudit.count({ where }),
+    ]);
+    return {
+      items,
+      total,
+      page: query.page,
+      pageSize: query.pageSize,
+      pageCount: Math.max(1, Math.ceil(total / query.pageSize)),
+    };
   }
 
   @Get("orders")

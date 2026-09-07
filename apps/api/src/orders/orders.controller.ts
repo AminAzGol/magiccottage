@@ -1,20 +1,39 @@
-import { Controller, Get, Post, Body, Query, Param } from "@nestjs/common";
+import { Controller, Get, Post, Body, Query, Param, UseGuards } from "@nestjs/common";
 import { createOrderSchema, orderLookupSchema } from "@magic-cottage/shared";
+import { CurrentCustomer, type CustomerToken } from "../common/current-user";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
+import { CustomerAuthGuard, OptionalCustomerAuthGuard } from "../customers/customer-auth.guard";
+import { CustomersService } from "../customers/customers.service";
 import { OrdersService } from "./orders.service";
 
 @Controller("orders")
 export class OrdersController {
-  constructor(private readonly orders: OrdersService) {}
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly customers: CustomersService,
+  ) {}
 
   @Post()
-  create(@Body(new ZodValidationPipe(createOrderSchema)) dto: ReturnType<typeof createOrderSchema.parse>) {
-    return this.orders.create(dto);
+  @UseGuards(OptionalCustomerAuthGuard)
+  async create(
+    @Body(new ZodValidationPipe(createOrderSchema)) dto: ReturnType<typeof createOrderSchema.parse>,
+    @CurrentCustomer() customer?: CustomerToken,
+  ) {
+    const payload = customer ? { ...dto, phone: customer.phone } : dto;
+    const order = await this.orders.create(payload);
+    if (customer) await this.customers.saveContact(customer.sub, payload);
+    return order;
   }
 
   @Get("lookup")
   lookup(@Query(new ZodValidationPipe(orderLookupSchema)) query: ReturnType<typeof orderLookupSchema.parse>) {
     return this.orders.lookup(query.code, query.phone);
+  }
+
+  @Get("mine")
+  @UseGuards(CustomerAuthGuard)
+  mine(@CurrentCustomer() customer: CustomerToken) {
+    return this.orders.listByPhone(customer.phone);
   }
 
   @Get(":code")

@@ -1,4 +1,5 @@
 const TOKEN_KEY = "cottage-admin-token";
+const CUSTOMER_TOKEN_KEY = "cottage-customer-token";
 
 export function getAdminToken() {
   return sessionStorage.getItem(TOKEN_KEY);
@@ -10,6 +11,18 @@ export function setAdminToken(token: string) {
 
 export function clearAdminToken() {
   sessionStorage.removeItem(TOKEN_KEY);
+}
+
+export function getCustomerToken() {
+  return localStorage.getItem(CUSTOMER_TOKEN_KEY);
+}
+
+export function setCustomerToken(token: string) {
+  localStorage.setItem(CUSTOMER_TOKEN_KEY, token);
+}
+
+export function clearCustomerToken() {
+  localStorage.removeItem(CUSTOMER_TOKEN_KEY);
 }
 
 export class ApiError extends Error {
@@ -55,7 +68,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  const token = getAdminToken();
+  const token = path.startsWith("/admin") ? getAdminToken() : getCustomerToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
   const res = await fetch(`/api${path}`, { ...init, headers });
@@ -82,7 +95,7 @@ export function uploadFileWithProgress<T>(path: string, file: File, onProgress?:
   const xhr = new XMLHttpRequest();
   const promise = new Promise<T>((resolve, reject) => {
     xhr.open("POST", `/api${path}`);
-    const token = getAdminToken();
+    const token = path.startsWith("/admin") ? getAdminToken() : getCustomerToken();
     if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
     xhr.upload.onprogress = (event) => {
       if (!event.lengthComputable) return;

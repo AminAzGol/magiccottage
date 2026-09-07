@@ -18,6 +18,7 @@ const links = [
   { href: "/admin/tags", label: "برچسب‌ها" },
   { href: "/admin/shipping", label: "ارسال" },
   { href: "/admin/orders", label: "سفارش‌ها" },
+  { href: "/admin/sms", label: "پیامک‌ها" },
   { href: "/", label: "فروشگاه", end: true },
 ];
 

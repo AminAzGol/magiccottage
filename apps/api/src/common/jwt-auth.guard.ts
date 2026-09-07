@@ -13,10 +13,14 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException("ورود لازم است");
     }
     try {
-      const payload = await this.jwt.verifyAsync(token);
+      const payload = await this.jwt.verifyAsync<{ typ?: string }>(token);
+      if (payload.typ !== "admin") {
+        throw new UnauthorizedException("ورود لازم است");
+      }
       (request as { user?: unknown }).user = payload;
       return true;
-    } catch {
+    } catch (error) {
+      if (error instanceof UnauthorizedException) throw error;
       throw new UnauthorizedException("نشست منقضی شده است");
     }
   }

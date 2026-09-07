@@ -254,6 +254,35 @@ h3 {
   background: rgb(216 179 102 / 12%);
 }
 
+.footer-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 4px;
+  margin: 4px 0 14px;
+}
+
+.footer-badges a {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 12px;
+  border-radius: 8px;
+}
+
+.footer-badges a:hover {
+  background: rgb(216 179 102 / 12%);
+}
+
+.footer-badges img {
+  display: block;
+  height: 72px;
+  width: auto;
+  cursor: pointer;
+}
+
 .site-footer .footer-note {
   max-width: 44ch;
   margin-inline: auto;
@@ -621,6 +650,19 @@ h3 {
   color: var(--danger);
   font-size: 0.83rem;
   font-weight: 600;
+}
+
+.field-hint {
+  margin: 4px 0 0;
+  color: var(--muted-ink);
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+.form-row > input[readonly] {
+  background: rgb(122 88 44 / 8%);
+  cursor: default;
 }
 
 .form-actions {
@@ -2335,6 +2377,75 @@ h3 {
 .order-code {
   font-family: var(--font-display);
   font-weight: 400;
+}
+
+.session-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 14px;
+  color: var(--muted-ink);
+  font-size: 0.9rem;
+}
+
+.session-bar p {
+  margin: 0;
+}
+
+.text-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--wine);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.order-list {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order-list > li {
+  display: grid;
+  gap: 12px;
+}
+
+.order-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid rgb(122 88 44 / 35%);
+  border-radius: 12px;
+  background: rgb(122 88 44 / 8%);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.order-card.is-open {
+  border-color: rgb(122 88 44 / 55%);
+  background: rgb(122 88 44 / 14%);
+}
+
+.order-card span {
+  display: grid;
+  gap: 2px;
+}
+
+.order-card-meta {
+  justify-items: end;
 }
 
 .timeline {

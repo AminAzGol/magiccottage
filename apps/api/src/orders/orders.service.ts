@@ -8,6 +8,9 @@ import { CreateOrderInput, CreateOrderItemInput, UpdateOrderInput, computeSellPr
 import { Prisma } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.service";
 import { InventoryService, type ExpandedCartLine } from "../inventory/inventory.service";
+import { orderPlacedTokens } from "../sms/lookup-tokens";
+import { SMS_TEMPLATES } from "../sms/sms.constants";
+import { SmsService } from "../sms/sms.service";
 import {
   defaultSku,
   inheritedPromos,
@@ -30,12 +33,15 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly inventory: InventoryService,
+    private readonly sms: SmsService,
   ) {}
 
   async create(dto: CreateOrderInput) {
     for (let attempt = 0; attempt < 8; attempt++) {
       try {
-        return await this.placeOrder(dto);
+        const order = await this.placeOrder(dto);
+        await this.notifyPlaced(order);
+        return order;
       } catch (error) {
         const code = (error as { code?: string }).code;
         if (code === "P2002" && attempt < 7) continue;
@@ -81,6 +87,19 @@ export class OrdersService {
         include: orderDetail,
       });
     });
+  }
+
+  private async notifyPlaced(order: { id: string; code: string; phone: string; totalToman: number }) {
+    try {
+      await this.sms.sendTemplate({
+        idempotencyKey: `order-placed:${order.id}`,
+        receptor: order.phone,
+        template: SMS_TEMPLATES.orderPlaced,
+        tokens: orderPlacedTokens(order),
+      });
+    } catch {
+      // Order is already stored; failed SMS is retried from the audit log.
+    }
   }
 
   private async uniqueOrderCode(tx: Prisma.TransactionClient) {
@@ -186,6 +205,14 @@ export class OrdersService {
     });
     if (!order) throw new NotFoundException("سفارشی با این مشخصات پیدا نشد");
     return order;
+  }
+
+  async listByPhone(phone: string) {
+    return this.prisma.order.findMany({
+      where: { phone },
+      include: orderDetail,
+      orderBy: { createdAt: "desc" },
+    });
   }
 
   async byCode(code: string) {

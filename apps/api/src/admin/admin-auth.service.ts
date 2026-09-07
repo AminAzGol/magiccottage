@@ -19,6 +19,7 @@ export class AdminAuthService {
       throw new UnauthorizedException("نام کاربری یا گذرواژه نادرست است");
     }
     const token = await this.jwt.signAsync({
+      typ: "admin",
       sub: user.id,
       username: user.username,
     });

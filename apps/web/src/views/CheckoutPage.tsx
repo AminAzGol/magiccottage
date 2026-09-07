@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,6 +22,7 @@ import { ShopImage } from "../components/ShopImage";
 import { coverMedia, type MediaItem } from "../lib/media";
 import { StoryPlayer, VideoPoster } from "../components/MediaGallery";
 import { useCart, useCartReady, cartLineKey, cartProductIds, cartCollectionIds } from "../lib/cart";
+import { useCustomerSession } from "../lib/customer";
 import type { CollectionDetail, Order, Paginated, ProductCard, ShippingMethod } from "../lib/types";
 
 type FormValues = Omit<CreateOrderInput, "items" | "shippingMethodId"> & { shippingMethodId: string };
@@ -44,6 +45,7 @@ export function CheckoutPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const ready = useCartReady();
+  const session = useCustomerSession();
   const items = useCart((s) => s.items);
   const clear = useCart((s) => s.clear);
   const [step, setStep] = useState(0);
@@ -51,6 +53,7 @@ export function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [placed, setPlaced] = useState<Order | null>(null);
   const [story, setStory] = useState<MediaItem | null>(null);
+  const filledFromProfile = useRef(false);
 
   const form = useForm<FormValues>({
     mode: "onTouched",
@@ -99,6 +102,21 @@ export function CheckoutPage() {
       form.setValue("shippingMethodId", shipping.data[0].id);
     }
   }, [shipping.data, selectedShipping, form]);
+
+  useEffect(() => {
+    const profile = session.profile;
+    if (!profile || filledFromProfile.current) return;
+    form.setValue("phone", profile.phone);
+    if (profile.fullName) form.setValue("fullName", profile.fullName);
+    if (profile.province) {
+      form.setValue("province", profile.province);
+      const nextCities = citiesOf(profile.province);
+      form.setValue("city", nextCities.includes(profile.city) ? profile.city : (nextCities[0] ?? ""));
+    }
+    if (profile.addressLine) form.setValue("addressLine", profile.addressLine);
+    if (profile.postalCode) form.setValue("postalCode", profile.postalCode);
+    filledFromProfile.current = true;
+  }, [session.profile, form]);
 
   const byId = new Map((products.data?.items ?? []).map((p) => [p.id, p]));
   const byCollection = new Map((collections.data ?? []).map((c) => [c.id, c]));
@@ -246,6 +264,7 @@ export function CheckoutPage() {
                   inputMode="numeric"
                   autoComplete="tel"
                   placeholder="09121234567"
+                  readOnly={Boolean(session.profile)}
                   aria-invalid={Boolean(errors.phone)}
                   {...numeric(
                     form.register("phone", {
@@ -258,6 +277,11 @@ export function CheckoutPage() {
                     11,
                   )}
                 />
+                {session.profile ? (
+                  <small className="field-hint">با این شماره وارد شده‌اید؛ نشانی برای سفارش‌های بعد ذخیره می‌شود.</small>
+                ) : (
+                  <small className="field-hint">بدون ورود هم می‌توانید سفارش بدهید و بعداً با همین شماره در «سفارش من» ببینید.</small>
+                )}
                 {errors.phone ? (
                   <span className="field-error" role="alert">
                     {errors.phone.message}

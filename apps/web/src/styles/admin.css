@@ -352,6 +352,40 @@ button.admin-card-photo {
   padding: 0;
 }
 
+.admin-sms {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.admin-sms-phone {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 400;
+}
+
+.admin-sms-date,
+.admin-sms-tries {
+  color: var(--muted-ink);
+  font-size: 0.88rem;
+}
+
+.admin-sms-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.admin-sms-message {
+  margin: 0;
+  color: var(--muted-ink);
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
 .admin-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -975,6 +1009,24 @@ button.admin-card-photo {
     grid-template-columns: repeat(2, 1fr);
   }
 
+  .admin-cards--sms {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-sms {
+    grid-template-columns: 9.5rem 6.5rem 8.5rem 4.8rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: 14px;
+    row-gap: 0;
+  }
+
+  .admin-sms-error,
+  .admin-sms-message {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .admin-filters {
     grid-template-columns: repeat(3, 1fr);
   }
@@ -1339,6 +1391,10 @@ button.admin-card-photo {
   }
 
   .admin-cards--rows {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-cards--sms {
     grid-template-columns: 1fr;
   }
 

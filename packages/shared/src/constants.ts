@@ -71,3 +71,12 @@ export const ARTICLE_MEDIA_SIDE_LABELS: Record<ArticleMediaSide, string> = {
 
 export const ARTICLE_MEDIA_SHARES = [20, 30, 40, 50, 60] as const;
 export type ArticleMediaShare = (typeof ARTICLE_MEDIA_SHARES)[number];
+
+export const SMS_AUDIT_STATUSES = ["PENDING", "SENT", "FAILED"] as const;
+export type SmsAuditStatus = (typeof SMS_AUDIT_STATUSES)[number];
+
+export const SMS_AUDIT_STATUS_LABELS: Record<SmsAuditStatus, string> = {
+  PENDING: "در انتظار",
+  SENT: "ارسال‌شده",
+  FAILED: "ناموفق",
+};

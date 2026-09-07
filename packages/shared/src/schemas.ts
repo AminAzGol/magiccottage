@@ -5,6 +5,7 @@ import {
   ORDER_STATUSES,
   PRODUCT_KINDS,
   PRODUCT_SORTS,
+  SMS_AUDIT_STATUSES,
 } from "./constants";
 
 export const iranianPhone = z
@@ -69,6 +70,19 @@ export const orderLookupSchema = z.object({
 
 export type OrderLookupInput = z.infer<typeof orderLookupSchema>;
 
+export const requestOtpSchema = z.object({
+  phone: iranianPhone,
+});
+
+export type RequestOtpInput = z.infer<typeof requestOtpSchema>;
+
+export const verifyOtpSchema = z.object({
+  phone: iranianPhone,
+  code: z.string().regex(/^\d{5}$/, "کد ۵ رقمی را وارد کنید"),
+});
+
+export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
+
 const optionalString = z.preprocess(
   (v) => (v === "" || v === undefined || v === null ? undefined : v),
   z.string().optional(),
@@ -100,6 +114,17 @@ export const productQuerySchema = z.object({
 });
 
 export type ProductQuery = z.infer<typeof productQuerySchema>;
+
+export const smsAuditQuerySchema = z.object({
+  status: z.enum(SMS_AUDIT_STATUSES).optional(),
+  q: optionalString,
+  page: z.preprocess((v) => (v === undefined ? 1 : Number(v)), z.number().int().min(1)).default(1),
+  pageSize: z
+    .preprocess((v) => (v === undefined ? 20 : Number(v)), z.number().int().min(1).max(50))
+    .default(20),
+});
+
+export type SmsAuditQuery = z.infer<typeof smsAuditQuerySchema>;
 
 export const adminLoginSchema = z.object({
   username: z.string().trim().min(1),

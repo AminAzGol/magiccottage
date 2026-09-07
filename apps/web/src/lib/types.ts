@@ -147,10 +147,36 @@ export type Order = {
   }[];
 };
 
+export type CustomerProfile = {
+  id: string;
+  phone: string;
+  fullName: string;
+  province: string;
+  city: string;
+  addressLine: string;
+  postalCode: string;
+};
+
 export type Paginated<T> = {
   items: T[];
   total: number;
   page: number;
   pageSize: number;
   pageCount: number;
+};
+
+export type SmsAudit = {
+  id: string;
+  idempotencyKey: string;
+  receptor: string;
+  message: string;
+  sender: string | null;
+  status: "PENDING" | "SENT" | "FAILED";
+  retryCount: number;
+  provider: string;
+  providerMessageId: string | null;
+  providerStatus: number | null;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
 };
