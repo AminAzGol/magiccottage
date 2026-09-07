@@ -63,7 +63,7 @@ const nextConfig: NextConfig = {
       { pathname: "/hero-kitchen.jpg" },
       { pathname: "/hero-burrow.jpg" },
       { pathname: "/hero-library.jpg" },
-      { pathname: "/stump.png" },
+      { pathname: "/stump.webp" },
     ],
     ...(remoteUploads ? { remotePatterns: [remoteUploads] } : {}),
   },
@@ -78,7 +78,7 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
       },
       {
-        source: "/stump.png",
+        source: "/stump.webp",
         headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
       },
     ];

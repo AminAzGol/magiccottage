@@ -1,3 +1,4 @@
+import { PostHogRecorder } from "@/components/PostHogRecorder";
 import { OrnamentDefs } from "@/components/OrnamentDefs";
 import { ShopFooter } from "@/components/ShopFooter";
 import { ShopHeader } from "@/components/ShopHeader";
@@ -5,6 +6,7 @@ import { ShopHeader } from "@/components/ShopHeader";
 export default function ShopLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
+      <PostHogRecorder />
       <OrnamentDefs />
       <a className="skip-link" href="#main">
         پرش به محتوای اصلی

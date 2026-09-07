@@ -24,7 +24,7 @@ export function OrderReceipt({ order }: { order: Order }) {
     <div className="narrow-page">
       <section className="form-panel panel order-confirm">
         <Image
-          src="/stump.png"
+          src="/stump.webp"
           alt="مهر کلبه"
           width={176}
           height={176}
