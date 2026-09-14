@@ -32,22 +32,39 @@ function envValue(name: string) {
 const api = (envValue("API_ORIGIN") || "http://localhost:3000").replace(/\/$/, "");
 const uploads = (envValue("UPLOADS_ORIGIN") || api).replace(/\/$/, "");
 
-function uploadsRemotePattern() {
+function s3PublicOrigin() {
+  const publicUrl = (envValue("S3_PUBLIC_URL") || "").replace(/\/$/, "");
+  if (publicUrl) return publicUrl;
+  const endpoint = (envValue("S3_ENDPOINT") || "").replace(/\/$/, "");
+  const bucket = envValue("S3_BUCKET") || "";
+  if (!endpoint || !bucket) return "";
   try {
-    const url = new URL(uploads);
+    const url = new URL(endpoint);
+    return `${url.protocol}//${bucket}.${url.host}`;
+  } catch {
+    return "";
+  }
+}
+
+function originRemotePattern(origin: string, pathname: string) {
+  try {
+    const url = new URL(origin);
     if (url.hostname === "localhost" || url.hostname === "127.0.0.1") return null;
     return {
       protocol: (url.protocol === "https:" ? "https" : "http") as "http" | "https",
       hostname: url.hostname,
       ...(url.port ? { port: url.port } : {}),
-      pathname: "/uploads/**",
+      pathname,
     };
   } catch {
     return null;
   }
 }
 
-const remoteUploads = uploadsRemotePattern();
+const remotePatterns = [
+  originRemotePattern(uploads, "/uploads/**"),
+  originRemotePattern(s3PublicOrigin(), "/**"),
+].filter((pattern): pattern is NonNullable<typeof pattern> => Boolean(pattern));
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -65,7 +82,7 @@ const nextConfig: NextConfig = {
       { pathname: "/hero-library.jpg" },
       { pathname: "/stump.webp" },
     ],
-    ...(remoteUploads ? { remotePatterns: [remoteUploads] } : {}),
+    ...(remotePatterns.length ? { remotePatterns } : {}),
   },
   async headers() {
     return [

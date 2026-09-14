@@ -21,6 +21,7 @@ import { JwtAuthGuard } from "../common/jwt-auth.guard";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { PrismaService } from "../prisma/prisma.service";
 import { removeUpload, saveOptimizedImage, saveVideoFile } from "../common/optimize-image";
+import { isS3Url, s3Enabled } from "../common/object-storage";
 import { remoteRemove, remoteUpload } from "../common/remote-uploads";
 import { listingFromMedia, mediaListingInclude } from "../catalog/media";
 
@@ -84,7 +85,7 @@ export class AdminMediaController {
       include: mediaListingInclude,
     });
     if (!existing) throw new NotFoundException("پرونده پیدا نشد");
-    if (await remoteRemove(id, req.headers.authorization)) {
+    if (!s3Enabled() && !isS3Url(existing.url) && (await remoteRemove(id, req.headers.authorization))) {
       return { ok: true, listings: listingFromMedia(existing) };
     }
     await this.prisma.media.delete({ where: { id } });
@@ -112,8 +113,10 @@ export class AdminMediaController {
     if (!isVideo && file.size > IMAGE_MAX) {
       throw new BadRequestException("حجم تصویر نباید بیشتر از ۸ مگابایت باشد");
     }
-    const remote = await remoteUpload(file, req.headers.authorization);
-    if (remote) return remote;
+    if (!s3Enabled()) {
+      const remote = await remoteUpload(file, req.headers.authorization);
+      if (remote) return remote;
+    }
     const url = isVideo
       ? await saveVideoFile(file.buffer, file.mimetype)
       : await saveOptimizedImage(file.buffer);
