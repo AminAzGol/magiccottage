@@ -12,6 +12,7 @@ import {
   type OrderStatus,
 } from "@magic-cottage/shared";
 import { api, ApiError } from "../lib/api";
+import { usePosthogIdentifyPhone } from "../lib/use-posthog-identify";
 import { Price } from "./Price";
 import { CheckIcon } from "./Icons";
 import type { Order } from "../lib/types";
@@ -81,6 +82,7 @@ export function OrderReceipt({
   notice?: string;
   variant?: "paid" | "awaiting" | "failed";
 }) {
+  usePosthogIdentifyPhone(order.phone, { name: order.fullName });
   const unpaid = orderAwaitingPayment(order);
   const paid = Boolean(order.paidAt);
   const mode = variant ?? (paid ? "paid" : unpaid ? "awaiting" : "paid");

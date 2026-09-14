@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, clearCustomerToken, getCustomerToken, setCustomerToken } from "./api";
+import { identifyPosthogByPhone, resetPosthogIdentity } from "./posthog";
 import type { CustomerProfile } from "./types";
 
 export function useCustomerSession() {
@@ -34,7 +35,10 @@ export function useCustomerSession() {
   function login(nextToken: string, nextProfile?: CustomerProfile) {
     setCustomerToken(nextToken);
     setToken(nextToken);
-    if (nextProfile) queryClient.setQueryData(["customer", "me", nextToken], nextProfile);
+    if (nextProfile) {
+      queryClient.setQueryData(["customer", "me", nextToken], nextProfile);
+      identifyPosthogByPhone(nextProfile.phone, { id: nextProfile.id, name: nextProfile.fullName });
+    }
     void queryClient.invalidateQueries({ queryKey: ["customer"] });
   }
 
@@ -43,6 +47,7 @@ export function useCustomerSession() {
     setToken(null);
     queryClient.removeQueries({ queryKey: ["customer"] });
     queryClient.removeQueries({ queryKey: ["orders", "mine"] });
+    resetPosthogIdentity();
   }
 
   return {

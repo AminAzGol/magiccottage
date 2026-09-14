@@ -1,10 +1,22 @@
 "use client";
 
 import { useEffect } from "react";
-import { posthogApiHost, posthogProjectToken, posthogUiHost } from "@/lib/posthog";
+import { useCustomerSession } from "@/lib/customer";
+import {
+  onPosthogLoaded,
+  posthogApiHost,
+  posthogProjectToken,
+  posthogUiHost,
+} from "@/lib/posthog";
+import { usePosthogIdentifyPhone } from "@/lib/use-posthog-identify";
 
 export function PostHogRecorder() {
   const token = posthogProjectToken();
+  const session = useCustomerSession();
+  usePosthogIdentifyPhone(session.profile?.phone, {
+    id: session.profile?.id,
+    name: session.profile?.fullName,
+  });
 
   useEffect(() => {
     if (!token) return;
@@ -20,6 +32,9 @@ export function PostHogRecorder() {
         person_profiles: "identified_only",
         persistence: "localStorage",
         session_recording: { maskAllInputs: true },
+        loaded: () => {
+          onPosthogLoaded();
+        },
       });
       posthog.startSessionRecording();
     });

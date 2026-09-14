@@ -25,6 +25,8 @@ import { coverMedia, type MediaItem } from "../lib/media";
 import { StoryPlayer, VideoPoster } from "../components/MediaGallery";
 import { useCart, useCartReady, cartLineKey, cartProductIds, cartCollectionIds } from "../lib/cart";
 import { useCustomerSession } from "../lib/customer";
+import { identifyPosthogByPhone } from "../lib/posthog";
+import { usePosthogIdentifyPhone } from "../lib/use-posthog-identify";
 import type { CollectionDetail, Order, Paginated, ProductCard, ShippingMethod } from "../lib/types";
 
 type FormValues = Omit<CreateOrderInput, "items" | "shippingMethodId"> & { shippingMethodId: string };
@@ -79,8 +81,14 @@ export function CheckoutPage() {
   });
   const { errors } = form.formState;
   const province = form.watch("province");
+  const checkoutPhone = form.watch("phone");
+  const checkoutName = form.watch("fullName");
   const cities = useMemo(() => citiesOf(province), [province]);
   const selectedShipping = form.watch("shippingMethodId");
+  usePosthogIdentifyPhone(checkoutPhone, {
+    id: session.profile?.id,
+    name: checkoutName || session.profile?.fullName,
+  });
 
   const shipping = useQuery({
     queryKey: ["shipping"],
@@ -171,6 +179,10 @@ export function CheckoutPage() {
       setError(parsed.error.issues[0]?.message ?? "فرم را کامل کنید");
       return;
     }
+    identifyPosthogByPhone(parsed.data.phone, {
+      id: session.profile?.id,
+      name: parsed.data.fullName,
+    });
     setSubmitting(true);
     try {
       const created = await api<Order>("/orders", { method: "POST", body: JSON.stringify(parsed.data) });

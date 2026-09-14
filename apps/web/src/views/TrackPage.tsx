@@ -17,6 +17,8 @@ import {
 } from "@magic-cottage/shared";
 import { api, ApiError } from "../lib/api";
 import { useCustomerSession } from "../lib/customer";
+import { identifyPosthogByPhone } from "../lib/posthog";
+import { usePosthogIdentifyPhone } from "../lib/use-posthog-identify";
 import { OrderDetails, OrderPayButton, orderAwaitingPayment, orderNeedsPayment } from "../components/OrderDetails";
 import { ChevronIcon } from "../components/Icons";
 import { Price } from "../components/Price";
@@ -91,6 +93,8 @@ function PhoneLogin({ onLogin }: { onLogin: (token: string, profile: CustomerPro
   const [loading, setLoading] = useState(false);
   const [resendIn, setResendIn] = useState(0);
   const codeRef = useRef<HTMLInputElement | null>(null);
+  const typedPhone = form.watch("phone");
+  usePosthogIdentifyPhone(phone || typedPhone);
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -116,6 +120,7 @@ function PhoneLogin({ onLogin }: { onLogin: (token: string, profile: CustomerPro
         body: JSON.stringify({ phone: normalized }),
       });
       setPhone(normalized);
+      identifyPosthogByPhone(normalized);
       setStep("code");
       setResendIn(result.resendAfterSeconds ?? 90);
       form.setValue("code", "");
