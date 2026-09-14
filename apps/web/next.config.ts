@@ -71,6 +71,18 @@ function originRemotePattern(origin: string, pathname: string) {
 const remotePatterns = [
   originRemotePattern(uploads, "/uploads/**"),
   originRemotePattern(s3PublicOrigin(), "/**"),
+  // Product media lives on Arvan even when the web service has no S3_* env at build time.
+  // Without this, next/image returns 400 "url parameter is not allowed".
+  {
+    protocol: "https" as const,
+    hostname: "**.arvanstorage.ir",
+    pathname: "/**",
+  },
+  {
+    protocol: "https" as const,
+    hostname: "s3.ir-thr-at1.arvanstorage.ir",
+    pathname: "/**",
+  },
 ].filter((pattern): pattern is NonNullable<typeof pattern> => Boolean(pattern));
 
 const nextConfig: NextConfig = {
