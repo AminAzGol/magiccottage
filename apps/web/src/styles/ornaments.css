@@ -29,12 +29,18 @@
   box-sizing: border-box;
 }
 
+html {
+  /* Safari paints overscroll and the URL-bar gap from this color, not images. */
+  background-color: #2a1c16;
+}
+
 body {
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0;
   color: var(--ink);
-  background:
+  background-color: #2a1c16;
+  background-image:
     radial-gradient(circle at 50% 10%, rgb(72 57 47 / 45%), transparent 38%),
     repeating-linear-gradient(90deg, transparent 0 8px, rgb(0 0 0 / 8%) 9px 10px),
     linear-gradient(110deg, #251a17, #49352b 48%, #1e1614);
@@ -43,6 +49,13 @@ body {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   -webkit-tap-highlight-color: rgb(216 179 102 / 25%);
+}
+
+/* iOS Safari does not paint attachment:fixed into rubber-band / URL-bar resize gaps. */
+@supports (-webkit-touch-callout: none) {
+  body {
+    background-attachment: scroll;
+  }
 }
 
 .frame-defs {

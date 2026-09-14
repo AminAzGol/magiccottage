@@ -3,18 +3,27 @@ import {
   ARTICLE_MEDIA_SIDES,
   ARTICLE_SECTION_LAYOUTS,
   ORDER_STATUSES,
+  ADMIN_NOTIFICATION_KINDS,
+  ADMIN_NOTIFICATION_MAX_PHONES,
+  PAYMENT_AUDIT_STATUSES,
   PRODUCT_KINDS,
   PRODUCT_SORTS,
   SMS_AUDIT_STATUSES,
 } from "./constants";
+import { normalizeIranianMobile, toLatinDigits } from "./format";
+
+export const IRANIAN_PHONE_MESSAGE = "شماره موبایل را با ۰۹ یا +۹۸ وارد کنید";
 
 export const iranianPhone = z
   .string()
-  .regex(/^09\d{9}$/, "شماره موبایل باید با ۰۹ شروع شود و ۱۱ رقم باشد");
+  .trim()
+  .transform((value) => normalizeIranianMobile(value) ?? "")
+  .pipe(z.string().regex(/^09\d{9}$/, IRANIAN_PHONE_MESSAGE));
 
-export const iranianPostalCode = z
-  .string()
-  .regex(/^\d{10}$/, "کد پستی باید ۱۰ رقم باشد");
+export const iranianPostalCode = z.preprocess(
+  (value) => (value == null ? "" : String(value).trim()),
+  z.string().refine((value) => value === "" || /^\d{10}$/.test(value), "کد پستی باید ۱۰ رقم باشد"),
+);
 
 export const createOrderItemSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -68,6 +77,18 @@ export const orderLookupSchema = z.object({
   phone: iranianPhone,
 });
 
+export const verifyPaymentSchema = z.object({
+  trackId: z.string().trim().min(1, "شناسه پیگیری پرداخت نامعتبر است"),
+  success: z.preprocess((value) => {
+    if (value === undefined || value === null || value === "") return true;
+    if (value === true || value === "true" || value === "1" || value === 1) return true;
+    if (value === false || value === "false" || value === "0" || value === 0) return false;
+    return value;
+  }, z.boolean()),
+});
+
+export type VerifyPaymentInput = z.infer<typeof verifyPaymentSchema>;
+
 export type OrderLookupInput = z.infer<typeof orderLookupSchema>;
 
 export const requestOtpSchema = z.object({
@@ -78,7 +99,10 @@ export type RequestOtpInput = z.infer<typeof requestOtpSchema>;
 
 export const verifyOtpSchema = z.object({
   phone: iranianPhone,
-  code: z.string().regex(/^\d{5}$/, "کد ۵ رقمی را وارد کنید"),
+  code: z.preprocess(
+    (value) => (typeof value === "string" ? toLatinDigits(value).replace(/\D/g, "").slice(0, 5) : value),
+    z.string().regex(/^\d{5}$/, "کد ۵ رقمی را وارد کنید"),
+  ),
 });
 
 export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
@@ -125,6 +149,17 @@ export const smsAuditQuerySchema = z.object({
 });
 
 export type SmsAuditQuery = z.infer<typeof smsAuditQuerySchema>;
+
+export const paymentAuditQuerySchema = z.object({
+  status: z.enum(PAYMENT_AUDIT_STATUSES).optional(),
+  q: optionalString,
+  page: z.preprocess((v) => (v === undefined ? 1 : Number(v)), z.number().int().min(1)).default(1),
+  pageSize: z
+    .preprocess((v) => (v === undefined ? 20 : Number(v)), z.number().int().min(1).max(50))
+    .default(20),
+});
+
+export type PaymentAuditQuery = z.infer<typeof paymentAuditQuerySchema>;
 
 export const adminLoginSchema = z.object({
   username: z.string().trim().min(1),
@@ -296,3 +331,16 @@ export const updateOrderSchema = z.object({
 });
 
 export type UpdateOrderInput = z.infer<typeof updateOrderSchema>;
+
+export const upsertAdminNotificationSchema = z.object({
+  intervalHours: z.number().int().min(1, "بازه باید دست‌کم ۱ ساعت باشد").max(720, "بازه نمی‌تواند بیشتر از ۷۲۰ ساعت باشد"),
+  isActive: z.boolean(),
+  phones: z
+    .array(iranianPhone)
+    .max(ADMIN_NOTIFICATION_MAX_PHONES, `حداکثر ${ADMIN_NOTIFICATION_MAX_PHONES} شماره`)
+    .transform((phones) => [...new Set(phones)]),
+});
+
+export type UpsertAdminNotificationInput = z.infer<typeof upsertAdminNotificationSchema>;
+
+export const adminNotificationKindSchema = z.enum(ADMIN_NOTIFICATION_KINDS);

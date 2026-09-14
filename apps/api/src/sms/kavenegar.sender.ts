@@ -19,6 +19,8 @@ export class KavenegarSmsSender implements SmsSender {
   private readonly api: ReturnType<typeof KavenegarApi> | null;
   private readonly apikey?: string;
   private readonly defaultSender?: string;
+  private readonly sourceUrl?: string;
+  private readonly sourceName: string;
 
   constructor(config: ConfigService) {
     const apikey = config.get<string>("KAVENEGAR_API_KEY")?.trim();
@@ -26,6 +28,9 @@ export class KavenegarSmsSender implements SmsSender {
     this.apikey = apikey || undefined;
     this.api = apikey ? KavenegarApi({ apikey }) : null;
     this.defaultSender = sender || undefined;
+    const sourceUrl = config.get<string>("KAVENEGAR_SOURCE_URL")?.trim() || config.get<string>("SHOP_ORIGIN")?.trim();
+    this.sourceUrl = sourceUrl?.startsWith("https://") ? sourceUrl.replace(/\/$/, "") : undefined;
+    this.sourceName = config.get<string>("KAVENEGAR_SOURCE_NAME")?.trim() || "کلبه همه‌چی فروشی";
   }
 
   async send(message: SmsMessage): Promise<SmsSendResult> {
@@ -107,9 +112,12 @@ export class KavenegarSmsSender implements SmsSender {
       name: template.name,
       sourceType: "0",
       sendMethod: "1",
-      fallBackMethod: "3",
-      sourceName: "کلبه همه‌چی فروشی",
+      fallBackMethod: "2",
+      switchTTL: "2",
+      sourceName: this.sourceName,
+      ...(this.sourceUrl ? { sourceUrl: this.sourceUrl } : {}),
       textMessage: template.text,
+      voiceMessage: template.text,
     };
   }
 

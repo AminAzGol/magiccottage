@@ -4,10 +4,9 @@ import path from "node:path";
 
 const shared = path.resolve(process.cwd(), "../../packages/shared/src/index.ts");
 
-function envValue(name: string) {
-  if (process.env[name]) return process.env[name];
+function parseEnvFile(filePath: string, name: string) {
   try {
-    const text = readFileSync(path.resolve(process.cwd(), "../api/.env"), "utf8");
+    const text = readFileSync(filePath, "utf8");
     for (const line of text.split(/\r?\n/)) {
       const trimmed = line.trim();
       if (!trimmed || trimmed.startsWith("#")) continue;
@@ -27,6 +26,14 @@ function envValue(name: string) {
     return undefined;
   }
   return undefined;
+}
+
+function envValue(name: string) {
+  return (
+    parseEnvFile(path.resolve(process.cwd(), ".env"), name) ??
+    parseEnvFile(path.resolve(process.cwd(), "../api/.env"), name) ??
+    process.env[name]
+  );
 }
 
 const api = (envValue("API_ORIGIN") || "http://localhost:3000").replace(/\/$/, "");
@@ -101,9 +108,11 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
+    const apiOrigin = (envValue("API_ORIGIN") || "http://localhost:3000").replace(/\/$/, "");
+    const uploadsOrigin = (envValue("UPLOADS_ORIGIN") || apiOrigin).replace(/\/$/, "");
     return [
-      { source: "/api/:path*", destination: `${api}/api/:path*` },
-      { source: "/uploads/:path*", destination: `${uploads}/uploads/:path*` },
+      { source: "/api/:path*", destination: `${apiOrigin}/api/:path*` },
+      { source: "/uploads/:path*", destination: `${uploadsOrigin}/uploads/:path*` },
     ];
   },
   turbopack: {

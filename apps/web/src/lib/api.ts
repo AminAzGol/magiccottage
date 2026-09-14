@@ -73,7 +73,14 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   const res = await fetch(`/api${path}`, { ...init, headers });
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new ApiError(res.ok ? "پاسخ نامعتبر" : messageFromBody(null), res.status);
+    }
+  }
   if (!res.ok) {
     throw new ApiError(messageFromBody(data), res.status, data);
   }

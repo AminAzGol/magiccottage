@@ -129,6 +129,10 @@ export type Order = {
   shippingToman: number;
   totalToman: number;
   status: string;
+  paidAt?: string | null;
+  paymentRefNumber?: string | null;
+  paymentUrl?: string;
+  canPay?: boolean;
   createdAt: string;
   items: {
     id: string;
@@ -179,4 +183,33 @@ export type SmsAudit = {
   error: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+export type PaymentAudit = {
+  id: string;
+  orderId: string;
+  orderCode: string;
+  phone: string;
+  amountToman: number;
+  status: "PENDING" | "REQUESTED" | "PAID" | "FAILED" | "CANCELLED";
+  provider: string;
+  trackId: string | null;
+  refNumber: string | null;
+  providerResult: number | null;
+  providerStatus: number | null;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AdminNotificationPhone = { id: string; phone: string };
+
+export type AdminNotification = {
+  id: string;
+  kind: "ORDER_DIGEST";
+  intervalHours: number;
+  isActive: boolean;
+  lastRunAt: string | null;
+  updatedAt: string;
+  phones: AdminNotificationPhone[];
 };

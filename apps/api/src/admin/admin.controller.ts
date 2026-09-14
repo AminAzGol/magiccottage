@@ -23,6 +23,7 @@ import {
   upsertSiteSettingSchema,
   upsertTagSchema,
   smsAuditQuerySchema,
+  paymentAuditQuerySchema,
   type UpsertArticleInput,
   type UpsertProductInput,
 } from "@magic-cottage/shared";
@@ -371,6 +372,43 @@ export class AdminController {
         take: query.pageSize,
       }),
       this.prisma.smsAudit.count({ where }),
+    ]);
+    return {
+      items,
+      total,
+      page: query.page,
+      pageSize: query.pageSize,
+      pageCount: Math.max(1, Math.ceil(total / query.pageSize)),
+    };
+  }
+
+  @Get("payment-audits")
+  async paymentAudits(
+    @Query(new ZodValidationPipe(paymentAuditQuerySchema)) query: ReturnType<typeof paymentAuditQuerySchema.parse>,
+  ) {
+    const needle = query.q?.trim();
+    const where = {
+      ...(query.status ? { status: query.status } : {}),
+      ...(needle
+        ? {
+            OR: [
+              { orderCode: { contains: needle } },
+              { phone: { contains: needle } },
+              { trackId: { contains: needle } },
+              { refNumber: { contains: needle } },
+              { error: { contains: needle } },
+            ],
+          }
+        : {}),
+    };
+    const [items, total] = await Promise.all([
+      this.prisma.paymentAudit.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+      }),
+      this.prisma.paymentAudit.count({ where }),
     ]);
     return {
       items,

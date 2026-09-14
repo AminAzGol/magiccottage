@@ -1,4 +1,4 @@
-import { toPersianDigits } from "@magic-cottage/shared";
+import { toLatinDigits, toPersianDigits } from "@magic-cottage/shared";
 
 const TOKEN_MAX = 100;
 
@@ -38,12 +38,24 @@ export function renderTemplate(text: string, tokens: SmsLookupTokens) {
 }
 
 export function loginOtpTokens(code: string): SmsLookupTokens {
-  return { token: lookupToken(toPersianDigits(code)) };
+  return { token: lookupToken(toLatinDigits(code)) };
 }
 
 export function orderPlacedTokens(order: { code: string; totalToman: number }): SmsLookupTokens {
   return {
     token: lookupToken(toPersianDigits(order.code)),
     token2: lookupToken(`${toPersianDigits(order.totalToman)}تومان`),
+  };
+}
+
+export function adminOrderDigestTokens(input: {
+  intervalHours: number;
+  placedCount: number;
+  cancelledCount: number;
+}): SmsLookupTokens {
+  return {
+    token: lookupToken(toPersianDigits(input.intervalHours)),
+    token2: lookupToken(toPersianDigits(input.placedCount)),
+    token3: lookupToken(toPersianDigits(input.cancelledCount)),
   };
 }

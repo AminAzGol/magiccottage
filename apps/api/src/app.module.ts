@@ -11,15 +11,19 @@ import { CollectionsModule } from "./collections/collections.module";
 import { ArticlesModule } from "./articles/articles.module";
 import { SettingsModule } from "./settings/settings.module";
 import { InventoryModule } from "./inventory/inventory.module";
+import { PaymentsModule } from "./payments/payments.module";
 import { SmsModule } from "./sms/sms.module";
 import { CustomersModule } from "./customers/customers.module";
+import { NotificationsModule } from "./notifications/notifications.module";
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
     InventoryModule,
+    PaymentsModule,
     SmsModule,
+    NotificationsModule,
     CustomersModule,
     CategoriesModule,
     CollectionsModule,

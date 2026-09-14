@@ -1,7 +1,7 @@
 export const ORDER_STATUSES = [
+  "AWAITING_PAYMENT",
   "PENDING_REVIEW",
   "CONFIRMED",
-  "AWAITING_PAYMENT",
   "PACKING",
   "SHIPPED",
   "DELIVERED",
@@ -80,3 +80,25 @@ export const SMS_AUDIT_STATUS_LABELS: Record<SmsAuditStatus, string> = {
   SENT: "ارسال‌شده",
   FAILED: "ناموفق",
 };
+
+export const PAYMENT_AUDIT_STATUSES = ["PENDING", "REQUESTED", "PAID", "FAILED", "CANCELLED"] as const;
+export type PaymentAuditStatus = (typeof PAYMENT_AUDIT_STATUSES)[number];
+
+export const PAYMENT_AUDIT_STATUS_LABELS: Record<PaymentAuditStatus, string> = {
+  PENDING: "در انتظار پاسخ درگاه",
+  REQUESTED: "منتقل‌شده به درگاه",
+  PAID: "پرداخت‌شده",
+  FAILED: "ناموفق",
+  CANCELLED: "لغو یا ناتمام",
+};
+
+export const SHOPPER_PAYMENT_RETRY = "پرداخت الان ممکن نشد. لطفاً چند دقیقه دیگر دوباره تلاش کنید.";
+
+export const ADMIN_NOTIFICATION_KINDS = ["ORDER_DIGEST"] as const;
+export type AdminNotificationKind = (typeof ADMIN_NOTIFICATION_KINDS)[number];
+
+export const ADMIN_NOTIFICATION_KIND_LABELS: Record<AdminNotificationKind, string> = {
+  ORDER_DIGEST: "خلاصه سفارش‌ها",
+};
+
+export const ADMIN_NOTIFICATION_MAX_PHONES = 4;

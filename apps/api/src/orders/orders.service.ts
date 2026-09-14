@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import {
   BadRequestException,
+  HttpException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -8,6 +9,9 @@ import { CreateOrderInput, CreateOrderItemInput, UpdateOrderInput, computeSellPr
 import { Prisma } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.service";
 import { InventoryService, type ExpandedCartLine } from "../inventory/inventory.service";
+import { ZibalService } from "../payments/zibal.service";
+import { PaymentAuditService } from "../payments/payment-audit.service";
+import { throwShopperPaymentRetry, ZibalProviderError } from "../payments/payment-errors";
 import { orderPlacedTokens } from "../sms/lookup-tokens";
 import { SMS_TEMPLATES } from "../sms/sms.constants";
 import { SmsService } from "../sms/sms.service";
@@ -23,6 +27,8 @@ const orderDetail = {
   items: { include: { collection: { select: { id: true, name: true } } } },
 } satisfies Prisma.OrderInclude;
 
+type OrderRecord = Prisma.OrderGetPayload<{ include: typeof orderDetail }>;
+
 function mintOrderCode() {
   const yearDigit = persianYear().slice(-1);
   return `${yearDigit}${String(randomInt(0, 100_000)).padStart(5, "0")}`;
@@ -34,14 +40,15 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     private readonly inventory: InventoryService,
     private readonly sms: SmsService,
+    private readonly zibal: ZibalService,
+    private readonly paymentAudits: PaymentAuditService,
   ) {}
 
   async create(dto: CreateOrderInput) {
     for (let attempt = 0; attempt < 8; attempt++) {
       try {
-        const order = await this.placeOrder(dto);
-        await this.notifyPlaced(order);
-        return order;
+        const placed = await this.placeOrder(dto);
+        return this.present(await this.beginPayment(placed));
       } catch (error) {
         const code = (error as { code?: string }).code;
         if (code === "P2002" && attempt < 7) continue;
@@ -75,13 +82,14 @@ export class OrdersService {
           province: dto.province,
           city: dto.city,
           addressLine: dto.addressLine,
-          postalCode: dto.postalCode,
+          postalCode: dto.postalCode ?? "",
           notes: dto.notes,
           shippingMethodId: shipping.id,
           shippingName: shipping.name,
           subtotalToman: subtotal,
           shippingToman: shipping.priceToman,
           totalToman: subtotal + shipping.priceToman,
+          status: "AWAITING_PAYMENT",
           items: { create: orderItems },
         },
         include: orderDetail,
@@ -198,30 +206,183 @@ export class OrdersService {
     };
   }
 
+  async startPayment(code: string) {
+    const order = await this.requireByCode(code);
+    if (order.paidAt || order.status !== "AWAITING_PAYMENT") {
+      throwShopperPaymentRetry();
+    }
+    const payable = await this.present(order);
+    if (!payable.canPay) {
+      throw new BadRequestException("یکی از کالاهای این سفارش دیگر در انبار موجود نیست");
+    }
+    return this.present(await this.beginPayment(order));
+  }
+
+  async settlePayment(code: string, trackId: string, success = true) {
+    const order = await this.requireByCode(code);
+    const audit =
+      (await this.paymentAudits.findByTrackId(trackId)) ?? (await this.paymentAudits.findOpenForOrder(order.id));
+
+    if (!success) {
+      if (audit && audit.status !== "PAID") {
+        await this.paymentAudits.markCancelled(audit.id, { trackId });
+      }
+      return this.present(order);
+    }
+
+    if (order.paidAt) {
+      if (audit && audit.status !== "PAID") {
+        await this.paymentAudits.markPaid(audit.id, { trackId, refNumber: order.paymentRefNumber });
+      }
+      return this.present(order);
+    }
+    if (order.status !== "AWAITING_PAYMENT") {
+      if (audit) await this.paymentAudits.markFailed(audit.id, { error: "سفارش در وضعیت قابل تایید نیست", trackId });
+      throwShopperPaymentRetry();
+    }
+    if (!order.paymentTrackId || order.paymentTrackId !== trackId) {
+      if (audit) {
+        await this.paymentAudits.markFailed(audit.id, {
+          error: "شناسه پیگیری پرداخت با این سفارش هم‌خوانی ندارد",
+          trackId,
+        });
+      }
+      throwShopperPaymentRetry();
+    }
+
+    try {
+      const result = await this.zibal.verify(trackId);
+      if (!result.ok) {
+        if (audit) {
+          await this.paymentAudits.markFailed(audit.id, {
+            error: result.message,
+            trackId,
+            providerResult: result.result,
+            providerStatus: result.providerStatus,
+          });
+        }
+        throwShopperPaymentRetry();
+      }
+      if (audit) {
+        await this.paymentAudits.markPaid(audit.id, {
+          trackId,
+          refNumber: result.refNumber,
+          providerResult: result.result,
+          providerStatus: result.providerStatus,
+        });
+      }
+      const marked = await this.prisma.order.updateMany({
+        where: { id: order.id, paidAt: null },
+        data: {
+          status: "PENDING_REVIEW",
+          paidAt: new Date(),
+          paymentRefNumber: result.refNumber,
+        },
+      });
+      const paid = await this.requireByCode(code);
+      if (marked.count > 0) await this.notifyPlaced(paid);
+      return this.present(paid);
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      const detail = this.paymentFailure(error);
+      if (audit) {
+        await this.paymentAudits.markFailed(audit.id, {
+          error: detail.message,
+          trackId,
+          providerResult: detail.result,
+          providerStatus: detail.providerStatus,
+        });
+      }
+      throwShopperPaymentRetry();
+    }
+  }
+
+  private async beginPayment(order: { id: string; code: string; phone: string; totalToman: number }) {
+    const audit = await this.paymentAudits.start(order);
+    try {
+      const requested = await this.zibal.requestPayment({
+        amountRial: order.totalToman * 10,
+        callbackUrl: this.zibal.callbackUrl(order.code),
+        orderId: order.code,
+        mobile: order.phone,
+        description: `سفارش ${order.code}`,
+      });
+      await this.paymentAudits.markRequested(audit.id, requested.trackId, requested.result);
+      const updated = await this.prisma.order.update({
+        where: { id: order.id },
+        data: { paymentTrackId: requested.trackId },
+        include: orderDetail,
+      });
+      return { ...updated, paymentUrl: this.zibal.startUrl(requested.trackId) };
+    } catch (error) {
+      const detail = this.paymentFailure(error);
+      await this.paymentAudits.markFailed(audit.id, {
+        error: detail.message,
+        providerResult: detail.result,
+        providerStatus: detail.providerStatus,
+      });
+      throwShopperPaymentRetry();
+    }
+  }
+
+  private paymentFailure(error: unknown) {
+    if (error instanceof ZibalProviderError) {
+      return { message: error.message, result: error.result, providerStatus: error.providerStatus };
+    }
+    if (error instanceof Error) {
+      return { message: error.message || "درخواست پرداخت ناموفق بود" };
+    }
+    return { message: "درخواست پرداخت ناموفق بود" };
+  }
+
   async lookup(code: string, phone: string) {
     const order = await this.prisma.order.findFirst({
       where: { code: code.trim(), phone },
       include: orderDetail,
     });
     if (!order) throw new NotFoundException("سفارشی با این مشخصات پیدا نشد");
-    return order;
+    return this.present(order);
   }
 
   async listByPhone(phone: string) {
-    return this.prisma.order.findMany({
+    const orders = await this.prisma.order.findMany({
       where: { phone },
       include: orderDetail,
       orderBy: { createdAt: "desc" },
     });
+    return this.presentMany(orders);
   }
 
   async byCode(code: string) {
+    return this.present(await this.requireByCode(code));
+  }
+
+  private async requireByCode(code: string) {
     const order = await this.prisma.order.findUnique({
       where: { code },
       include: orderDetail,
     });
     if (!order) throw new NotFoundException("سفارش پیدا نشد");
     return order;
+  }
+
+  private async present<T extends OrderRecord & { paymentUrl?: string }>(order: T) {
+    const [row] = await this.presentMany([order]);
+    return order.paymentUrl ? { ...row, paymentUrl: order.paymentUrl } : row;
+  }
+
+  private async presentMany<T extends OrderRecord>(orders: T[]) {
+    const snapshot = await this.inventory.stockSnapshot(
+      this.prisma,
+      orders.flatMap((order) => order.items),
+    );
+    return orders.map((order) => ({
+      ...order,
+      canPay:
+        order.status === "AWAITING_PAYMENT" &&
+        !order.paidAt &&
+        this.inventory.canFulfillFromSnapshot(snapshot, order),
+    }));
   }
 
   async updateStatus(id: string, status: Prisma.OrderUpdateInput["status"]) {
@@ -236,7 +397,7 @@ export class OrdersService {
         }
         return tx.order.update({
           where: { id },
-          data: { status: "CANCELLED", inventoryReleased: true },
+          data: { status: "CANCELLED", inventoryReleased: true, cancelledAt: new Date() },
           include: orderDetail,
         });
       }
@@ -248,7 +409,7 @@ export class OrdersService {
         }
         return tx.order.update({
           where: { id },
-          data: { status: status as never, inventoryReleased: false },
+          data: { status: status as never, inventoryReleased: false, cancelledAt: null },
           include: orderDetail,
         });
       }
@@ -369,7 +530,7 @@ export class OrdersService {
       province: dto.province,
       city: dto.city,
       addressLine: dto.addressLine,
-      postalCode: dto.postalCode,
+      postalCode: dto.postalCode ?? "",
       notes: dto.notes || null,
       shippingMethodId: shipping.id,
       shippingName: shipping.name,

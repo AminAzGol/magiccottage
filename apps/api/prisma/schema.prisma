@@ -346,13 +346,21 @@ model Order {
   shippingToman      Int
   totalToman         Int
   status             OrderStatus     @default(PENDING_REVIEW)
+  paymentTrackId     String?         @unique
+  paymentRefNumber   String?
+  paidAt             DateTime?
   inventoryReleased  Boolean         @default(false)
   items              OrderItem[]
+  paymentAudits      PaymentAudit[]
+  notifications      OrderNotification[]
+  cancelledAt        DateTime?
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
 
   @@index([phone])
   @@index([status])
+  @@index([createdAt])
+  @@index([cancelledAt])
 }
 
 model Customer {
@@ -415,12 +423,23 @@ enum SmsAuditStatus {
   FAILED
 }
 
+enum PaymentAuditStatus {
+  PENDING
+  REQUESTED
+  PAID
+  FAILED
+  CANCELLED
+}
+
 model SmsAudit {
   id                String         @id @default(uuid())
   idempotencyKey    String         @unique
   receptor          String
   message           String
   sender            String?
+  lookupTemplate    String?
+  lookupTokens      Json?
+  requireLookup     Boolean        @default(false)
   status            SmsAuditStatus @default(PENDING)
   retryCount        Int            @default(0)
   provider          String         @default("kavenegar")
@@ -432,4 +451,70 @@ model SmsAudit {
 
   @@index([receptor])
   @@index([status, retryCount])
+}
+
+enum AdminNotificationKind {
+  ORDER_DIGEST
+}
+
+enum OrderNotificationEvent {
+  PLACED
+  CANCELLED
+}
+
+model AdminNotification {
+  id            String                      @id @default(uuid())
+  kind          AdminNotificationKind       @unique
+  intervalHours Int                         @default(12)
+  isActive      Boolean                     @default(true)
+  lastRunAt     DateTime?
+  recipients    AdminNotificationRecipient[]
+  createdAt     DateTime                    @default(now())
+  updatedAt     DateTime                    @updatedAt
+}
+
+model AdminNotificationRecipient {
+  id             String             @id @default(uuid())
+  notificationId String
+  notification   AdminNotification  @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  phone          String
+  createdAt      DateTime           @default(now())
+
+  @@unique([notificationId, phone])
+  @@index([notificationId])
+}
+
+model OrderNotification {
+  id        String                  @id @default(uuid())
+  orderId   String
+  order     Order                   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  kind      AdminNotificationKind
+  event     OrderNotificationEvent
+  createdAt DateTime                @default(now())
+
+  @@unique([orderId, kind, event])
+  @@index([kind, event, createdAt])
+}
+
+model PaymentAudit {
+  id             String              @id @default(uuid())
+  orderId        String
+  order          Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderCode      String
+  phone          String
+  amountToman    Int
+  status         PaymentAuditStatus  @default(PENDING)
+  provider       String              @default("zibal")
+  trackId        String?
+  refNumber      String?
+  providerResult Int?
+  providerStatus Int?
+  error          String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([status, createdAt])
+  @@index([orderCode])
+  @@index([phone])
+  @@index([trackId])
 }

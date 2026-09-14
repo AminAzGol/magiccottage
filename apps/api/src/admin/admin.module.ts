@@ -7,10 +7,13 @@ import { AdminController } from "./admin.controller";
 import { AdminMediaController } from "./admin-media.controller";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
 import { OrdersModule } from "../orders/orders.module";
+import { NotificationsModule } from "../notifications/notifications.module";
+import { NotificationsController } from "../notifications/notifications.controller";
 
 @Module({
   imports: [
     OrdersModule,
+    NotificationsModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -19,7 +22,7 @@ import { OrdersModule } from "../orders/orders.module";
       }),
     }),
   ],
-  controllers: [AdminAuthController, AdminController, AdminMediaController],
+  controllers: [AdminAuthController, AdminController, AdminMediaController, NotificationsController],
   providers: [AdminAuthService, JwtAuthGuard],
 })
 export class AdminModule {}

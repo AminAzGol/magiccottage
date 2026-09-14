@@ -7,12 +7,25 @@ import { ShopWordmark } from "./ShopWordmark";
 const SAMANDEHI_VERIFY =
   "https://logo.samandehi.ir/Verify.aspx?id=344348&p=xlaoaodsaodsxlaoaodsmcsi";
 
+function zibalTrustUrl() {
+  return `https://gateway.zibal.ir/trustMe/${window.location.hostname}`;
+}
+
 function openSamandehi(event: MouseEvent<HTMLAnchorElement>) {
   event.preventDefault();
   window.open(
     SAMANDEHI_VERIFY,
     "Popup",
     "toolbar=no, scrollbars=no, location=no, statusbar=no, menubar=no, resizable=0, width=450, height=630, top=30",
+  );
+}
+
+function openZibalTrust(event: MouseEvent<HTMLAnchorElement>) {
+  event.preventDefault();
+  window.open(
+    zibalTrustUrl(),
+    "ZibalTrust",
+    "width=450, height=600, scrollbars=no, resizable=no",
   );
 }
 
@@ -31,7 +44,7 @@ export function ShopFooter() {
       <p className="footer-name">
         <ShopWordmark />
       </p>
-      <p>چای، شمع، ماگ و مرباهایی از قفسه‌های یک کلبهٔ جنگلی.</p>
+      <p>اکسوری و سرامیک، هری‌ پاتر، هالویین و کریسمس از قفسه‌های یک کلبهٔ جنگلی.</p>
       <nav className="footer-nav" aria-label="ناوبری پاورقی">
         <Link href="/shop">فروشگاه</Link>
         <Link href="/about">درباره ما</Link>
@@ -54,6 +67,18 @@ export function ShopFooter() {
           />
         </a>
         <a
+          href="https://gateway.zibal.ir/trustMe/"
+          title="پرداخت آنلاین زیبال"
+          target="_blank"
+          rel="noopener"
+          onClick={openZibalTrust}
+        >
+          <img
+            src="https://zibal.ir/trust/assets/2.png"
+            alt="نشان اعتماد زیبال"
+          />
+        </a>
+        <a
           referrerPolicy="origin"
           href={SAMANDEHI_VERIFY}
           target="Popup"
@@ -69,7 +94,7 @@ export function ShopFooter() {
         </a>
       </div>
       <p className="footer-note">
-        پرداخت آنلاین نداریم؛ سفارش ثبت می‌شود و برای هماهنگی پرداخت با شما تماس می‌گیریم.
+        پرداخت از طریق درگاه آنلاین انجام می‌شود؛ پس از پرداخت، وضعیت سفارش را از «سفارش من» ببینید.
       </p>
     </footer>
   );

@@ -1,12 +1,24 @@
 "use client";
 
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useForm, type UseFormRegisterReturn } from "react-hook-form";
-import { digitsOnly, formatJalali, ORDER_STATUS_LABELS, type OrderStatus } from "@magic-cottage/shared";
+import {
+  digitsOnly,
+  formatIranianMobile,
+  formatJalali,
+  formatNumberFa,
+  IRANIAN_PHONE_MESSAGE,
+  normalizeIranianMobile,
+  ORDER_STATUS_LABELS,
+  sanitizePhoneInput,
+  type OrderStatus,
+} from "@magic-cottage/shared";
 import { api, ApiError } from "../lib/api";
 import { useCustomerSession } from "../lib/customer";
-import { OrderDetails } from "../components/OrderDetails";
+import { OrderDetails, OrderPayButton, orderAwaitingPayment, orderNeedsPayment } from "../components/OrderDetails";
+import { ChevronIcon } from "../components/Icons";
 import { Price } from "../components/Price";
 import type { CustomerProfile, Order } from "../lib/types";
 
@@ -20,6 +32,37 @@ function digitField(register: UseFormRegisterReturn, maxLength: number) {
   };
 }
 
+function phoneField(register: UseFormRegisterReturn) {
+  return {
+    ...register,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      event.target.value = sanitizePhoneInput(event.target.value);
+      return register.onChange(event);
+    },
+  };
+}
+
+function statusTone(status: OrderStatus, unpaid: boolean) {
+  if (status === "CANCELLED") return "order-status--cancel";
+  if (status === "DELIVERED") return "order-status--done";
+  if (unpaid) return "order-status--pay";
+  if (status === "SHIPPED") return "order-status--ship";
+  return "order-status--progress";
+}
+
+function orderPreview(order: Order) {
+  const first = order.items[0];
+  if (!first) return "بدون کالا";
+  if (order.items.length === 1) {
+    return first.pieceName ? `${first.productName} — ${first.pieceName}` : first.productName;
+  }
+  return `${first.productName} و ${formatNumberFa(order.items.length - 1)} کالای دیگر`;
+}
+
+function itemCount(order: Order) {
+  return order.items.reduce((sum, line) => sum + line.quantity, 0);
+}
+
 export function TrackPage() {
   const session = useCustomerSession();
   if (!session.ready || session.loading) {
@@ -28,6 +71,7 @@ export function TrackPage() {
         <section className="form-panel panel">
           <span className="skeleton-line" style={{ width: "40%", height: 24 }} />
           <span className="skeleton-line" style={{ width: "80%" }} />
+          <span className="skeleton-line" style={{ width: "64%" }} />
         </section>
       </div>
     );
@@ -45,19 +89,35 @@ function PhoneLogin({ onLogin }: { onLogin: (token: string, profile: CustomerPro
   const [phone, setPhone] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
+  const codeRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = window.setTimeout(() => setResendIn((value) => value - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendIn]);
+
+  useEffect(() => {
+    if (step === "code") codeRef.current?.focus();
+  }, [step]);
 
   async function requestCode(values: { phone: string }) {
     setError("");
-    const normalized = digitsOnly(values.phone, 11);
-    if (!/^09\d{9}$/.test(normalized)) {
-      setError("شماره موبایل باید با ۰۹ شروع شود و ۱۱ رقم باشد");
+    const normalized = normalizeIranianMobile(values.phone);
+    if (!normalized) {
+      setError(IRANIAN_PHONE_MESSAGE);
       return;
     }
     setLoading(true);
     try {
-      await api("/auth/otp/request", { method: "POST", body: JSON.stringify({ phone: normalized }) });
+      const result = await api<{ resendAfterSeconds?: number }>("/auth/otp/request", {
+        method: "POST",
+        body: JSON.stringify({ phone: normalized }),
+      });
       setPhone(normalized);
       setStep("code");
+      setResendIn(result.resendAfterSeconds ?? 90);
       form.setValue("code", "");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "ارسال کد ممکن نشد");
@@ -87,12 +147,19 @@ function PhoneLogin({ onLogin }: { onLogin: (token: string, profile: CustomerPro
     }
   }
 
+  const codeField = digitField(
+    form.register("code", { required: "کد ورود را وارد کنید" }),
+    5,
+  );
+
   return (
     <div className="narrow-page">
       <section className="form-panel panel">
         <h1>سفارش من</h1>
         <p className="panel-intro">
-          با شماره موبایل وارد شوید تا همهٔ سفارش‌های همان شماره را ببینید. ثبت سفارش بدون ورود هم ممکن است.
+          {step === "phone"
+            ? "با همان شماره‌ای که سفارش داده‌اید وارد شوید تا وضعیت و پرداخت سفارش‌ها را ببینید."
+            : `کد ۵ رقمی به ${formatIranianMobile(phone)} پیامک شد.`}
         </p>
         {step === "phone" ? (
           <form onSubmit={form.handleSubmit(requestCode)} noValidate>
@@ -100,23 +167,24 @@ function PhoneLogin({ onLogin }: { onLogin: (token: string, profile: CustomerPro
               موبایل
               <input
                 dir="ltr"
-                inputMode="numeric"
+                inputMode="tel"
                 autoComplete="tel"
                 placeholder="09121234567"
                 aria-invalid={Boolean(errors.phone)}
-                {...digitField(
+                {...phoneField(
                   form.register("phone", {
                     required: "شماره موبایل را وارد کنید",
-                    pattern: { value: /^09\d{9}$/, message: "شماره موبایل باید با ۰۹ شروع شود و ۱۱ رقم باشد" },
+                    validate: (value) => Boolean(normalizeIranianMobile(value)) || IRANIAN_PHONE_MESSAGE,
                   }),
-                  11,
                 )}
               />
               {errors.phone ? (
                 <span className="field-error" role="alert">
                   {errors.phone.message}
                 </span>
-              ) : null}
+              ) : (
+                <span className="field-hint">ثبت سفارش بدون ورود هم ممکن است؛ بعداً با همین شماره پیگیری کنید.</span>
+              )}
             </label>
             {error ? (
               <p className="field-error" role="alert">
@@ -131,24 +199,29 @@ function PhoneLogin({ onLogin }: { onLogin: (token: string, profile: CustomerPro
           </form>
         ) : (
           <form onSubmit={form.handleSubmit(verify)} noValidate>
-            <p className="notice">
-              کد ۵ رقمی به <span dir="ltr">{phone}</span> پیامک شد.
-            </p>
             <label className="form-row">
               کد ورود
               <input
+                className="otp-input"
                 dir="ltr"
                 inputMode="numeric"
                 autoComplete="one-time-code"
+                maxLength={5}
                 placeholder="۱۲۳۴۵"
                 aria-invalid={Boolean(errors.code)}
-                {...digitField(form.register("code", { required: "کد ورود را وارد کنید" }), 5)}
+                {...codeField}
+                ref={(node) => {
+                  codeField.ref(node);
+                  codeRef.current = node;
+                }}
               />
               {errors.code ? (
                 <span className="field-error" role="alert">
                   {errors.code.message}
                 </span>
-              ) : null}
+              ) : (
+                <span className="field-hint">کد تا پنج دقیقه معتبر است.</span>
+              )}
             </label>
             {error ? (
               <p className="field-error" role="alert">
@@ -156,16 +229,29 @@ function PhoneLogin({ onLogin }: { onLogin: (token: string, profile: CustomerPro
               </p>
             ) : null}
             <div className="form-actions">
-              <button type="button" className="wax-seal wax-seal--ghost" onClick={() => { setStep("phone"); setError(""); }}>
-                تغییر شماره
-              </button>
               <button type="submit" className="wax-seal" disabled={loading}>
                 {loading ? "در حال ورود…" : "ورود"}
               </button>
+              <button
+                type="button"
+                className="wax-seal wax-seal--ghost"
+                onClick={() => {
+                  setStep("phone");
+                  setError("");
+                  setResendIn(0);
+                }}
+              >
+                تغییر شماره
+              </button>
             </div>
             <p className="field-hint">
-              <button type="button" className="text-button" disabled={loading} onClick={() => requestCode({ phone })}>
-                ارسال دوبارهٔ کد
+              <button
+                type="button"
+                className="text-button"
+                disabled={loading || resendIn > 0}
+                onClick={() => void requestCode({ phone })}
+              >
+                {resendIn > 0 ? `ارسال دوباره تا ${formatNumberFa(resendIn)} ثانیه دیگر` : "ارسال دوبارهٔ کد"}
               </button>
             </p>
           </form>
@@ -177,17 +263,29 @@ function PhoneLogin({ onLogin }: { onLogin: (token: string, profile: CustomerPro
 
 function OrdersForCustomer({ profile, onLogout }: { profile: CustomerProfile; onLogout: () => void }) {
   const [openId, setOpenId] = useState<string | null>(null);
+  const openedOnce = useRef(false);
   const orders = useQuery({
     queryKey: ["orders", "mine"],
     queryFn: () => api<Order[]>("/orders/mine"),
   });
+  const list = orders.data ?? [];
+
+  useEffect(() => {
+    if (openedOnce.current || !orders.data) return;
+    openedOnce.current = true;
+    const unpaid = orders.data.find(orderNeedsPayment);
+    if (unpaid) setOpenId(unpaid.id);
+  }, [orders.data]);
 
   return (
     <div className="narrow-page">
       <section className="form-panel panel">
         <div className="session-bar">
           <p>
-            وارد شده‌اید با <span dir="ltr">{profile.phone}</span>
+            {profile.fullName ? <strong>{profile.fullName}</strong> : "وارد شده‌اید"}
+            <span dir="ltr" className="session-phone">
+              {formatIranianMobile(profile.phone)}
+            </span>
           </p>
           <button type="button" className="text-button" onClick={onLogout}>
             خروج
@@ -195,40 +293,87 @@ function OrdersForCustomer({ profile, onLogout }: { profile: CustomerProfile; on
         </div>
         <h1>سفارش من</h1>
         {orders.isLoading ? (
-          <p className="notice">در حال خواندن سفارش‌ها…</p>
+          <div className="order-list" aria-busy="true">
+            <span className="skeleton-line" style={{ height: 72 }} />
+            <span className="skeleton-line" style={{ height: 72 }} />
+            <span className="skeleton-line" style={{ height: 72 }} />
+          </div>
         ) : orders.isError ? (
-          <p className="notice notice--warn">سفارش‌ها خوانده نشد؛ کمی بعد دوباره تلاش کنید.</p>
-        ) : (orders.data ?? []).length === 0 ? (
-          <p className="notice">هنوز سفارشی با این شماره ثبت نشده است.</p>
+          <div className="notice notice--warn">
+            <p>سفارش‌ها خوانده نشد؛ کمی بعد دوباره تلاش کنید.</p>
+            <button type="button" className="text-button" onClick={() => void orders.refetch()}>
+              تلاش دوباره
+            </button>
+          </div>
+        ) : list.length === 0 ? (
+          <div className="orders-empty">
+            <p className="panel-intro">هنوز سفارشی با این شماره ثبت نشده است.</p>
+            <Link href="/shop" className="wax-seal">
+              رفتن به فروشگاه
+            </Link>
+          </div>
         ) : (
-          <ul className="order-list">
-            {(orders.data ?? []).map((order) => {
-              const expanded = openId === order.id;
-              const status = order.status as OrderStatus;
-              return (
-                <li key={order.id}>
-                  <button
-                    type="button"
-                    className={`order-card${expanded ? " is-open" : ""}`}
-                    onClick={() => setOpenId(expanded ? null : order.id)}
-                    aria-expanded={expanded}
-                  >
-                    <span>
-                      <strong dir="ltr" className="order-code">
-                        {order.code}
-                      </strong>
-                      <small>{formatJalali(order.createdAt)}</small>
-                    </span>
-                    <span className="order-card-meta">
-                      <small>{ORDER_STATUS_LABELS[status] ?? order.status}</small>
-                      <Price toman={order.totalToman} size="sm" />
-                    </span>
-                  </button>
-                  {expanded ? <OrderDetails order={order} /> : null}
-                </li>
-              );
-            })}
-          </ul>
+          <>
+            <p className="panel-intro">
+              {formatNumberFa(list.length)} سفارش با این شماره. برای دیدن جزئیات، هر سفارش را باز کنید.
+            </p>
+            <ul className="order-list">
+              {list.map((order) => {
+                const expanded = openId === order.id;
+                const status = order.status as OrderStatus;
+                const awaiting = orderAwaitingPayment(order);
+                const unpaid = orderNeedsPayment(order);
+                const panelId = `order-panel-${order.id}`;
+                return (
+                  <li key={order.id} className={`order-item${expanded ? " is-open" : ""}`}>
+                    <div className="order-card">
+                      <button
+                        type="button"
+                        className="order-card-toggle"
+                        onClick={() => setOpenId(expanded ? null : order.id)}
+                        aria-expanded={expanded}
+                        aria-controls={panelId}
+                        aria-label={`جزئیات سفارش ${order.code}`}
+                      >
+                        <span className="order-card-main">
+                          <strong className="order-code">
+                            <bdi>{order.code}</bdi>
+                          </strong>
+                          <small className="order-card-preview">{orderPreview(order)}</small>
+                          <small>
+                            {formatJalali(order.createdAt)} · {formatNumberFa(itemCount(order))} قلم
+                          </small>
+                        </span>
+                        <span className="order-card-meta">
+                          <span className={`order-status ${statusTone(status, awaiting)}`}>
+                            {ORDER_STATUS_LABELS[status] ?? order.status}
+                          </span>
+                          <Price toman={order.totalToman} size="sm" />
+                        </span>
+                        <ChevronIcon className={`order-card-chevron${expanded ? " is-open" : ""}`} />
+                      </button>
+                      {unpaid && !expanded ? (
+                        <div className="order-card-pay">
+                          <OrderPayButton order={order} className="wax-seal wax-seal--sm" />
+                        </div>
+                      ) : null}
+                    </div>
+                    {expanded ? (
+                      <div className="order-card-body" id={panelId}>
+                        <OrderDetails order={order} />
+                        <div className="form-actions">
+                          <OrderPayButton order={order} />
+                          <Link href={`/order/${order.code}`} className="wax-seal wax-seal--ghost">
+                            طومار سفارش
+                          </Link>
+                        </div>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
       </section>
     </div>

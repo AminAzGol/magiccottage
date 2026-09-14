@@ -45,6 +45,9 @@ export function HomePage({
             </p>
           ) : null}
           <h1>به کلبه همه‌چی فروشی خوش اومدین</h1>
+          <p className="hero-lede">
+            اکسوری و سرامیک؛ هری‌ پاتر، هالویین و کریسمس
+          </p>
           <Link href="/shop" className="wax-seal">
             به فروشگاه وارد شوید
           </Link>

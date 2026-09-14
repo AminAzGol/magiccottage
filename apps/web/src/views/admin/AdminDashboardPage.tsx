@@ -31,7 +31,9 @@ export function AdminDashboardPage() {
   const active = catalog.filter((item) => item.isActive).length;
   const inactive = catalog.length - active;
   const soldOut = catalog.filter(isSoldOut);
-  const pending = ledger.filter((order) => order.status === "PENDING_REVIEW").length;
+  const pending = ledger.filter(
+    (order) => order.status === "PENDING_REVIEW" || order.status === "AWAITING_PAYMENT",
+  ).length;
   const packing = ledger.filter((order) => order.status === "PACKING" || order.status === "CONFIRMED").length;
   const recent = ledger.slice(0, 6);
 

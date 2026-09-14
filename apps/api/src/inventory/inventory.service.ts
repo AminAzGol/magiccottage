@@ -15,6 +15,14 @@ export type StoredOrderItem = {
   collectionId?: string | null;
 };
 
+type StockProduct = {
+  isActive: boolean;
+  kind: "UNIQUE" | "STANDARD" | "VARIANT";
+  uniqueAvailable: boolean;
+  skus: { id: string; isActive: boolean; stock: number }[];
+  pieces: { id: string; isAvailable: boolean }[];
+};
+
 const productForStock = {
   skus: { where: { isActive: true }, include: { optionValues: true } },
   pieces: { orderBy: { sortOrder: "asc" as const } },
@@ -156,6 +164,49 @@ export class InventoryService {
       });
       if (updated.count !== 1) throw new BadRequestException("موجودی این کالا کافی نیست");
     }
+  }
+
+  async stockSnapshot(tx: Tx, items: StoredOrderItem[]) {
+    const ids = [...new Set(items.map((item) => item.productId).filter((id): id is string => Boolean(id)))];
+    if (!ids.length) return new Map<string, StockProduct>();
+    const rows = await tx.product.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true,
+        isActive: true,
+        kind: true,
+        uniqueAvailable: true,
+        skus: { select: { id: true, isActive: true, stock: true } },
+        pieces: { select: { id: true, isAvailable: true } },
+      },
+    });
+    return new Map(rows.map((row) => [row.id, row]));
+  }
+
+  canFulfillFromSnapshot(
+    snapshot: Map<string, StockProduct>,
+    order: { inventoryReleased: boolean; items: StoredOrderItem[] },
+  ) {
+    if (!order.items.length) return false;
+    return order.items.every((item) => this.itemInStock(snapshot, item, order.inventoryReleased));
+  }
+
+  private itemInStock(snapshot: Map<string, StockProduct>, item: StoredOrderItem, released: boolean) {
+    if (!item.productId) return false;
+    const product = snapshot.get(item.productId);
+    if (!product || !product.isActive) return false;
+    if (item.pieceId) {
+      const piece = product.pieces.find((row) => row.id === item.pieceId);
+      if (!piece) return false;
+      return released ? piece.isAvailable : true;
+    }
+    if (item.skuId) {
+      const sku = product.skus.find((row) => row.id === item.skuId);
+      if (!sku || !sku.isActive) return false;
+      return released ? sku.stock >= item.quantity : true;
+    }
+    if (product.kind !== "UNIQUE") return false;
+    return released ? product.uniqueAvailable : true;
   }
 
   async releaseStored(

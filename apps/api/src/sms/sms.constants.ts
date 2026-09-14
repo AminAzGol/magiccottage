@@ -5,6 +5,7 @@ export const SMS_RETRY_INTERVAL_MS = 20_000;
 export const SMS_TEMPLATES = {
   loginOtp: "login-otp",
   orderPlaced: "order-placed",
+  adminOrderDigest: "admin-order-digest",
 } as const;
 
 export type SmsTemplateKey = (typeof SMS_TEMPLATES)[keyof typeof SMS_TEMPLATES];

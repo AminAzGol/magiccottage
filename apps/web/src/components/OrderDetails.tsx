@@ -1,48 +1,143 @@
+"use client";
+
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
   ORDER_STATUS_LABELS,
+  formatIranianMobile,
   formatJalali,
   formatNumberFa,
+  SHOPPER_PAYMENT_RETRY,
   type OrderStatus,
 } from "@magic-cottage/shared";
+import { api, ApiError } from "../lib/api";
 import { Price } from "./Price";
 import { CheckIcon } from "./Icons";
 import type { Order } from "../lib/types";
 
 const FLOW: OrderStatus[] = [
+  "AWAITING_PAYMENT",
   "PENDING_REVIEW",
   "CONFIRMED",
-  "AWAITING_PAYMENT",
   "PACKING",
   "SHIPPED",
   "DELIVERED",
 ];
 
-export function OrderReceipt({ order }: { order: Order }) {
+export function orderNeedsPayment(order: Order) {
+  return order.status === "AWAITING_PAYMENT" && !order.paidAt && order.canPay !== false;
+}
+
+export function orderAwaitingPayment(order: Order) {
+  return order.status === "AWAITING_PAYMENT" && !order.paidAt;
+}
+
+export function OrderPayButton({
+  order,
+  className = "wax-seal",
+}: {
+  order: Order;
+  className?: string;
+}) {
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState("");
+
+  if (!orderNeedsPayment(order)) return null;
+
+  async function payNow() {
+    setPayError("");
+    setPaying(true);
+    try {
+      const started = await api<Order>(`/orders/${order.code}/pay`, { method: "POST" });
+      if (!started.paymentUrl) throw new Error("missing-url");
+      window.location.assign(started.paymentUrl);
+    } catch (error) {
+      setPaying(false);
+      setPayError(error instanceof ApiError ? error.message : SHOPPER_PAYMENT_RETRY);
+    }
+  }
+
+  return (
+    <span className="order-pay">
+      {payError ? (
+        <p className="field-error" role="alert">
+          {payError}
+        </p>
+      ) : null}
+      <button type="button" className={className} onClick={() => void payNow()} disabled={paying}>
+        {paying ? "در حال انتقال…" : "پرداخت آنلاین"}
+      </button>
+    </span>
+  );
+}
+
+export function OrderReceipt({
+  order,
+  notice,
+  variant,
+}: {
+  order: Order;
+  notice?: string;
+  variant?: "paid" | "awaiting" | "failed";
+}) {
+  const unpaid = orderAwaitingPayment(order);
+  const paid = Boolean(order.paidAt);
+  const mode = variant ?? (paid ? "paid" : unpaid ? "awaiting" : "paid");
+  const failed = mode === "failed";
+  const copy =
+    mode === "paid"
+      ? {
+          title: "پرداخت ثبت شد",
+          intro: "پرداخت با موفقیت انجام شد. سفارش را بررسی می‌کنیم و برای ارسال آماده می‌کنیم.",
+        }
+      : mode === "failed"
+        ? {
+            title: "پرداخت انجام نشد",
+            intro: notice ?? "پرداخت کامل نشد. سبد خرید باقی است و می‌توانید دوباره تلاش کنید.",
+          }
+        : {
+            title: "در انتظار پرداخت",
+            intro: "سفارش ثبت شده؛ برای تکمیل خرید، پرداخت آنلاین را انجام دهید.",
+          };
+
   return (
     <div className="narrow-page">
-      <section className="form-panel panel order-confirm">
-        <Image
-          src="/stump.webp"
-          alt="مهر کلبه"
-          width={176}
-          height={176}
-          className="wax-seal-hero"
-          sizes="176px"
-          priority
-        />
-        <h1>سفارش ثبت شد</h1>
-        <p className="panel-intro">
-          پرداختی انجام نشده است. به‌زودی برای هماهنگی پرداخت و ارسال با شما تماس می‌گیریم.
+      <section className={`form-panel panel order-confirm${failed ? " order-confirm--failed" : ""}`}>
+        {mode === "paid" ? (
+          <Image
+            src="/stump.webp"
+            alt="مهر کلبه"
+            width={176}
+            height={176}
+            className="wax-seal-hero"
+            sizes="176px"
+            priority
+          />
+        ) : null}
+        <h1>{copy.title}</h1>
+        <p className={`panel-intro${failed ? " order-fail-intro" : ""}`} role={failed ? "alert" : undefined}>
+          {copy.intro}
         </p>
+        {notice && mode !== "failed" ? (
+          <p className="notice notice--warn" role="alert">
+            {notice}
+          </p>
+        ) : null}
         <OrderDetails order={order} />
         <div className="form-actions">
+          <OrderPayButton order={order} />
+          {failed ? (
+            <Link href="/cart" className="wax-seal wax-seal--ghost">
+              سبد خرید
+            </Link>
+          ) : (
+            <Link href="/shop" className={paid ? "wax-seal" : "wax-seal wax-seal--ghost"}>
+              ادامهٔ خرید
+            </Link>
+          )}
           <Link href="/track" className="wax-seal wax-seal--ghost">
             سفارش من
-          </Link>
-          <Link href="/shop" className="wax-seal">
-            ادامهٔ خرید
           </Link>
         </div>
       </section>
@@ -60,8 +155,8 @@ export function OrderDetails({ order }: { order: Order }) {
       <dl className="order-facts">
         <div>
           <dt>کد سفارش</dt>
-          <dd dir="ltr" className="order-code">
-            {order.code}
+          <dd className="order-code">
+            <bdi>{order.code}</bdi>
           </dd>
         </div>
         <div>
@@ -72,12 +167,28 @@ export function OrderDetails({ order }: { order: Order }) {
           <dt>وضعیت</dt>
           <dd>{ORDER_STATUS_LABELS[status] ?? order.status}</dd>
         </div>
+        <div>
+          <dt>پرداخت</dt>
+          <dd>
+            {order.paidAt
+              ? "آنلاین، انجام‌شده"
+              : orderNeedsPayment(order)
+                ? "در انتظار پرداخت آنلاین"
+                : status === "AWAITING_PAYMENT"
+                  ? "کالا دیگر موجود نیست"
+                  : "ثبت نشده"}
+          </dd>
+        </div>
       </dl>
 
       {cancelled ? (
         <p className="notice notice--warn">این سفارش لغو شده است.</p>
       ) : (
-        <ol className="timeline">
+        <>
+          {orderAwaitingPayment(order) && !orderNeedsPayment(order) ? (
+            <p className="notice notice--warn">یکی از کالاهای این سفارش دیگر در انبار موجود نیست؛ پرداخت ممکن نیست.</p>
+          ) : null}
+          <ol className="timeline">
           {FLOW.map((stage, index) => {
             const state = index < reached ? "done" : index === reached ? "current" : "";
             return (
@@ -93,6 +204,7 @@ export function OrderDetails({ order }: { order: Order }) {
             );
           })}
         </ol>
+        </>
       )}
 
       <section className="order-block">
@@ -133,11 +245,15 @@ export function OrderDetails({ order }: { order: Order }) {
       <section className="order-block">
         <h2>گیرنده</h2>
         <p className="review-address">
-          {order.fullName} — <span dir="ltr">{order.phone}</span>
+          {order.fullName} — <span dir="ltr">{formatIranianMobile(order.phone)}</span>
           <br />
           {order.province}، {order.city}، {order.addressLine}
-          <br />
-          کد پستی: <span dir="ltr">{order.postalCode}</span>
+          {order.postalCode ? (
+            <>
+              <br />
+              کد پستی: <span dir="ltr">{order.postalCode}</span>
+            </>
+          ) : null}
         </p>
       </section>
     </div>

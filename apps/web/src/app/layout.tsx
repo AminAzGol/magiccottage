@@ -25,12 +25,26 @@ const verification = googleSiteVerification();
 
 export const metadata: Metadata = {
   ...(origin ? { metadataBase: new URL(origin) } : {}),
-  title: "کلبه همه‌چی فروشی — چای، شمع، ماگ و مربا",
+  title: "کلبه همه‌چی فروشی — هری‌ پاتر، هالویین، کریسمس، اکسوری و سرامیک",
   description:
-    "کلبه همه‌چی فروشی؛ چای و دمنوش، شمع و بخور، ظرف و ماگ و مرباهای دست‌ساز. ارسال به سراسر ایران.",
+    "کلبه همه‌چی فروشی؛ اکسوری و سرامیک دست‌ساز، کالاهای هری‌ پاتر، هالویین و کریسمس. ارسال به سراسر ایران.",
+  keywords: ["هری‌ پاتر", "هالویین", "اکسوری", "سرامیک", "کریسمس", "کلبه همه‌چی فروشی"],
+  openGraph: {
+    title: "کلبه همه‌چی فروشی — هری‌ پاتر، هالویین، کریسمس، اکسوری و سرامیک",
+    description:
+      "اکسوری و سرامیک دست‌ساز، کالاهای هری‌ پاتر، هالویین و کریسمس. ارسال به سراسر ایران.",
+    locale: "fa_IR",
+    type: "website",
+  },
   icons: {
-    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
-    apple: "/favicon.svg",
+    icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon-16.png", type: "image/png", sizes: "16x16" },
+      { url: "/favicon-32.png", type: "image/png", sizes: "32x32" },
+      { url: "/favicon-256.png", type: "image/png", sizes: "256x256" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
   },
   ...(verification ? { verification: { google: verification } } : {}),
 };
@@ -39,6 +53,7 @@ export const viewport: Viewport = {
   themeColor: "#2a1c16",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

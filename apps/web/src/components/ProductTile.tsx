@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { formatNumberFa } from "@magic-cottage/shared";
 import { CheckIcon, TileCorners } from "./Icons";
 import { Price, discountPercent } from "./Price";
+import { QtyStepper } from "./QtyStepper";
 import { ShopImage } from "./ShopImage";
 import { PromoBadge } from "./PromoBadge";
 import { VideoPoster } from "./MediaGallery";
-import { useCart } from "../lib/cart";
+import { cartLineKey, useCart, useCartReady } from "../lib/cart";
 import { coverMedia } from "../lib/media";
 import type { ProductCard } from "../lib/types";
 
@@ -25,23 +25,37 @@ function defaultAdd(product: ProductCard) {
 
 export function ProductTile({ product, eager = false }: { product: ProductCard; eager?: boolean }) {
   const add = useCart((s) => s.add);
-  const [added, setAdded] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const setQty = useCart((s) => s.setQty);
+  const remove = useCart((s) => s.remove);
+  const items = useCart((s) => s.items);
+  const cartReady = useCartReady();
 
   const cover = coverMedia(product);
   const soldOut = product.soldOut;
   const lowStock = !soldOut && product.stock > 0 && product.stock <= 3 && product.kind === "STANDARD";
   const off = discountPercent(product.priceToman, product.compareAtToman);
   const quickAdd = defaultAdd(product);
+  const uniqueInCart =
+    cartReady &&
+    product.kind === "UNIQUE" &&
+    items.some((line) => line.kind === "UNIQUE" && line.productId === product.id);
+  const standardLine =
+    cartReady && quickAdd?.kind === "STANDARD"
+      ? items.find((line) => line.kind === "STANDARD" && line.skuId === quickAdd.skuId)
+      : undefined;
+  const cartQty = standardLine?.kind === "STANDARD" ? standardLine.quantity : 0;
+  const skuStock =
+    quickAdd?.kind === "STANDARD"
+      ? (product.skus.find((sku) => sku.id === quickAdd.skuId)?.stock ?? product.stock)
+      : product.stock;
 
   function handleAdd() {
     if (!quickAdd) return;
+    if (uniqueInCart) {
+      remove(cartLineKey(quickAdd));
+      return;
+    }
     add(quickAdd);
-    setAdded(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setAdded(false), 1600);
   }
 
   const eyebrow = product.collection?.name ?? product.shelf?.name ?? "";
@@ -87,16 +101,28 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
         {lowStock ? (
           <p className="tile-stock">تنها {formatNumberFa(product.stock)} عدد مانده</p>
         ) : null}
-        {quickAdd ? (
+        {soldOut ? (
+          <button type="button" className="wax-seal wax-seal--sm tile-add is-sold-out" disabled>
+            ناموجود
+          </button>
+        ) : quickAdd?.kind === "STANDARD" && cartQty > 0 ? (
+          <QtyStepper
+            value={cartQty}
+            onChange={(next) => setQty(cartLineKey(quickAdd), next)}
+            min={0}
+            max={Math.max(1, skuStock)}
+            label={`تعداد ${product.name}`}
+            size="sm"
+            tone="seal"
+          />
+        ) : quickAdd ? (
           <button
             type="button"
-            className={`wax-seal wax-seal--sm tile-add${added ? " is-added" : ""}`}
-            disabled={soldOut}
+            className={`wax-seal wax-seal--sm tile-add${uniqueInCart ? " is-added" : ""}`}
+            aria-pressed={uniqueInCart}
             onClick={handleAdd}
           >
-            {soldOut ? (
-              "ناموجود"
-            ) : added ? (
+            {uniqueInCart ? (
               <>
                 <CheckIcon />
                 افزوده شد
@@ -107,7 +133,7 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
           </button>
         ) : (
           <Link href={`/product/${product.slug}`} className="wax-seal wax-seal--sm tile-add">
-            {soldOut ? "ناموجود" : product.kind === "VARIANT" ? "انتخاب گونه" : "انتخاب گزینه"}
+            {product.kind === "VARIANT" ? "انتخاب گونه" : "انتخاب گزینه"}
           </Link>
         )}
       </div>

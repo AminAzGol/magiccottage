@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Body, Query, Param, UseGuards } from "@nestjs/common";
-import { createOrderSchema, orderLookupSchema } from "@magic-cottage/shared";
+import { createOrderSchema, orderLookupSchema, verifyPaymentSchema } from "@magic-cottage/shared";
 import { CurrentCustomer, type CustomerToken } from "../common/current-user";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { CustomerAuthGuard, OptionalCustomerAuthGuard } from "../customers/customer-auth.guard";
@@ -23,6 +23,19 @@ export class OrdersController {
     const order = await this.orders.create(payload);
     if (customer) await this.customers.saveContact(customer.sub, payload);
     return order;
+  }
+
+  @Post(":code/pay")
+  startPayment(@Param("code") code: string) {
+    return this.orders.startPayment(code);
+  }
+
+  @Post(":code/verify-payment")
+  settlePayment(
+    @Param("code") code: string,
+    @Body(new ZodValidationPipe(verifyPaymentSchema)) dto: ReturnType<typeof verifyPaymentSchema.parse>,
+  ) {
+    return this.orders.settlePayment(code, dto.trackId, dto.success);
   }
 
   @Get("lookup")

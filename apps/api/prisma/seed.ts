@@ -76,8 +76,8 @@ async function main() {
     prisma.shelf.create({
       data: {
         slug: "tea",
-        name: "چای و دمنوش",
-        description: "برگ‌ها و گل‌هایی که شب‌های کلبه را گرم می‌کنند",
+        name: "هری‌ پاتر",
+        description: "اکسوری و یادگاری‌های دنیای جادو",
         sortOrder: 1,
         gallery: { create: [{ mediaId: libraryMedia, sortOrder: 0 }] },
       },
@@ -94,8 +94,8 @@ async function main() {
     prisma.shelf.create({
       data: {
         slug: "vessels",
-        name: "ظروف و ماگ",
-        description: "فنجان‌ها و کاسه‌هایی با نقش‌های کهن",
+        name: "سرامیک",
+        description: "ظروف و ماگ‌های سرامیکی با نقش‌های کهن",
         sortOrder: 3,
         gallery: { create: [{ mediaId: rabbitMedia, sortOrder: 0 }] },
       },
@@ -103,8 +103,8 @@ async function main() {
     prisma.shelf.create({
       data: {
         slug: "candles",
-        name: "شمع و بخور",
-        description: "نور زرد شمع و بوی چوب و صمغ",
+        name: "هالویین",
+        description: "شمع و اکسوری شب‌های هالویین",
         sortOrder: 4,
         gallery: { create: [{ mediaId: tavernMedia, sortOrder: 0 }] },
       },
@@ -112,8 +112,8 @@ async function main() {
     prisma.shelf.create({
       data: {
         slug: "preserves",
-        name: "مربا و عسل",
-        description: "شیشه‌های کوچک از باغ و کندو",
+        name: "کریسمس",
+        description: "اکسوری و یادگاری‌های کریسمس",
         sortOrder: 5,
         gallery: { create: [{ mediaId: potionsMedia, sortOrder: 0 }] },
       },
@@ -121,8 +121,8 @@ async function main() {
     prisma.shelf.create({
       data: {
         slug: "herbs",
-        name: "گیاهان خشک",
-        description: "دسته‌های آویخته از سقف آشپزخانه",
+        name: "اکسوری",
+        description: "اکسوری‌های کوچک قفسه‌های کلبه",
         sortOrder: 6,
         gallery: { create: [{ mediaId: kitchenMedia, sortOrder: 0 }] },
       },
@@ -321,7 +321,7 @@ async function main() {
     },
     {
       slug: "forest-chamomile",
-      name: "دمنوش بابونهٔ جنگلی",
+      name: "گل بابونهٔ جنگلی",
       subtitle: "گل خشک · معمولی",
       description: "گل‌های ریز بابونه با اندکی بهارنارنج. مناسب شب‌های بلند زمستان.",
       origin: "چمنزار شمالی",
@@ -336,7 +336,7 @@ async function main() {
     },
     {
       slug: "library-incense",
-      name: "بخور کتابخانه",
+      name: "عطر کتابخانه",
       subtitle: "صمغ و چوب · کمیاب",
       description: "چوب‌های نازک با بوی کاغذ کهنه، سرو و وانیل. برای شب مطالعه.",
       origin: "کتابخانهٔ درختی",
@@ -366,8 +366,8 @@ async function main() {
     },
     {
       slug: "rose-jam",
-      name: "مربای گل محمدی",
-      subtitle: "مربا · معمولی",
+      name: "گل محمدی کریسمس",
+      subtitle: "اکسوری · معمولی",
       description: "گلبرگ‌های معطر در شهد کم‌شیرین. برای نان صبح و پنیر کهنه.",
       origin: "باغ رز",
       property: "عطر گل",
@@ -381,9 +381,9 @@ async function main() {
     },
     {
       slug: "moon-tea",
-      name: "چای ماه",
-      subtitle: "چای سیاه و گل · کمیاب",
-      description: "چای سیاه برگ‌درشت با گل‌گاوزبان و پوست لیمو. رنگ فنجان را کبود می‌کند.",
+      name: "یادگاری ماه",
+      subtitle: "اکسوری هری‌ پاتر · کمیاب",
+      description: "برگ‌درشت با گل‌گاوزبان و پوست لیمو. رنگ فنجان را کبود می‌کند.",
       origin: "قفسهٔ مهتاب",
       property: "شب‌بیدار",
       weightGram: 100,

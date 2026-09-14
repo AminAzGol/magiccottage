@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { Prisma } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.service";
 import { type SmsLookupTokens } from "./lookup-tokens";
 import { SMS_MAX_RETRIES, SMS_RETRY_BATCH_SIZE, type SmsTemplateKey } from "./sms.constants";
@@ -18,11 +19,18 @@ export type SendSmsTemplateInput = {
   template: SmsTemplateKey;
   tokens: SmsLookupTokens;
   sender?: string;
+  requireLookup?: boolean;
+};
+
+type LookupSend = {
+  template: string;
+  tokens: SmsLookupTokens;
+  requireLookup: boolean;
 };
 
 @Injectable()
 export class SmsService {
-  private readonly lookups = new Map<string, { template: string; tokens: SmsLookupTokens }>();
+  private readonly lookups = new Map<string, LookupSend>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -38,14 +46,18 @@ export class SmsService {
 
   async sendTemplate(input: SendSmsTemplateInput) {
     const spec = this.templates.require(input.template);
+    const requireLookup = input.requireLookup ?? false;
     const claimed = await this.claim({
       idempotencyKey: input.idempotencyKey,
       receptor: input.receptor,
       message: this.templates.render(input.template, input.tokens),
       sender: input.sender,
+      lookupTemplate: spec.name,
+      lookupTokens: input.tokens,
+      requireLookup,
     });
     if (!claimed.send) return claimed.audit;
-    this.lookups.set(claimed.audit.id, { template: spec.name, tokens: input.tokens });
+    this.lookups.set(claimed.audit.id, { template: spec.name, tokens: input.tokens, requireLookup });
     return this.dispatch(claimed.audit, { retry: false });
   }
 
@@ -68,7 +80,18 @@ export class SmsService {
     return Promise.all(claimed.map((row) => this.dispatch(row, { retry: true })));
   }
 
-  private async dispatch(audit: { id: string; receptor: string; message: string; sender: string | null }, options: { retry: boolean }) {
+  private async dispatch(
+    audit: {
+      id: string;
+      receptor: string;
+      message: string;
+      sender: string | null;
+      lookupTemplate?: string | null;
+      lookupTokens?: Prisma.JsonValue | null;
+      requireLookup?: boolean;
+    },
+    options: { retry: boolean },
+  ) {
     const result = await this.deliver(audit);
     return this.prisma.smsAudit.update({
       where: { id: audit.id },
@@ -90,8 +113,16 @@ export class SmsService {
     });
   }
 
-  private async deliver(audit: { id: string; receptor: string; message: string; sender: string | null }): Promise<SmsSendResult> {
-    const lookup = this.lookups.get(audit.id);
+  private async deliver(audit: {
+    id: string;
+    receptor: string;
+    message: string;
+    sender: string | null;
+    lookupTemplate?: string | null;
+    lookupTokens?: Prisma.JsonValue | null;
+    requireLookup?: boolean;
+  }): Promise<SmsSendResult> {
+    const lookup = this.lookups.get(audit.id) ?? lookupFromAudit(audit);
     this.lookups.delete(audit.id);
     try {
       if (lookup) {
@@ -104,7 +135,7 @@ export class SmsService {
           token10: lookup.tokens.token10,
           token20: lookup.tokens.token20,
         });
-        if (result.ok) return result;
+        if (result.ok || lookup.requireLookup) return result;
       }
       return await this.sender.send({
         receptor: audit.receptor,
@@ -120,7 +151,13 @@ export class SmsService {
     }
   }
 
-  private async claim(input: SendSmsInput) {
+  private async claim(
+    input: SendSmsInput & {
+      lookupTemplate?: string;
+      lookupTokens?: SmsLookupTokens;
+      requireLookup?: boolean;
+    },
+  ) {
     try {
       const audit = await this.prisma.smsAudit.create({
         data: {
@@ -128,6 +165,9 @@ export class SmsService {
           receptor: input.receptor,
           message: input.message,
           sender: input.sender ?? null,
+          lookupTemplate: input.lookupTemplate ?? null,
+          lookupTokens: input.lookupTokens ?? undefined,
+          requireLookup: input.requireLookup ?? false,
           status: "PENDING",
         },
       });
@@ -141,4 +181,27 @@ export class SmsService {
     });
     return { audit: existing, send: false };
   }
+}
+
+function lookupFromAudit(audit: {
+  lookupTemplate?: string | null;
+  lookupTokens?: Prisma.JsonValue | null;
+  requireLookup?: boolean;
+}): LookupSend | null {
+  if (!audit.lookupTemplate) return null;
+  const tokens = parseLookupTokens(audit.lookupTokens);
+  if (!tokens) return null;
+  return { template: audit.lookupTemplate, tokens, requireLookup: audit.requireLookup ?? false };
+}
+
+function parseLookupTokens(value: Prisma.JsonValue | null | undefined): SmsLookupTokens | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const row = value as Record<string, unknown>;
+  if (typeof row.token !== "string" || !row.token) return null;
+  const tokens: SmsLookupTokens = { token: row.token };
+  for (const key of ["token2", "token3", "token10", "token20"] as const) {
+    const part = row[key];
+    if (typeof part === "string" && part) tokens[key] = part;
+  }
+  return tokens;
 }

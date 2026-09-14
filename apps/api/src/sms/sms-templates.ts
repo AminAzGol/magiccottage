@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Inject, Injectable, OnModuleInit } from "@nestjs/common";
+import { Inject, Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { renderTemplate, type SmsLookupTokens } from "./lookup-tokens";
 import { SMS_TEMPLATES, type SmsTemplateKey } from "./sms.constants";
 import { SMS_SENDER, type SmsSender } from "./sms-sender";
@@ -14,6 +14,7 @@ export type LoadedSmsTemplate = {
 @Injectable()
 export class SmsTemplatesService implements OnModuleInit {
   private readonly templates = new Map<string, LoadedSmsTemplate>();
+  private readonly logger = new Logger(SmsTemplatesService.name);
 
   constructor(@Inject(SMS_SENDER) private readonly sender: SmsSender) {}
 
@@ -22,8 +23,12 @@ export class SmsTemplatesService implements OnModuleInit {
     for (const key of Object.values(SMS_TEMPLATES)) this.require(key);
     try {
       await this.sender.ensureTemplates([...this.templates.values()].map(({ name, text }) => ({ name, text })));
-    } catch {
-      // Local templates still send; Kavenegar lookup can wait until the next boot.
+      this.logger.log(`Kavenegar verify templates synced: ${[...this.templates.values()].map((row) => row.name).join(", ")}`);
+    } catch (error) {
+      this.logger.error(
+        error instanceof Error ? error.message : "Kavenegar template sync failed",
+        error instanceof Error ? error.stack : undefined,
+      );
     }
   }
 
@@ -48,9 +53,13 @@ export class SmsTemplatesService implements OnModuleInit {
 
   private resolveDir() {
     const candidates = [join(__dirname, "templates"), join(process.cwd(), "src/sms/templates")];
-    const dir = candidates.find((path) => existsSync(path));
+    const dir = candidates.find((path) => existsSync(path) && this.hasRequiredTemplates(path));
     if (!dir) throw new Error("SMS templates folder was not found");
     return dir;
+  }
+
+  private hasRequiredTemplates(dir: string) {
+    return Object.values(SMS_TEMPLATES).every((key) => existsSync(join(dir, `${key}.txt`)));
   }
 }
 

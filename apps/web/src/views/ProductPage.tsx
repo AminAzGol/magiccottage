@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { formatNumberFa } from "@magic-cottage/shared";
 import { ProductPoster } from "../components/ProductPoster";
@@ -12,12 +12,61 @@ import { ShopImage } from "../components/ShopImage";
 import { PromoBadge } from "../components/PromoBadge";
 import { VideoPoster } from "../components/MediaGallery";
 import { listingMedia } from "../lib/media";
-import { useCart } from "../lib/cart";
+import { cartLineKey, useCart, useCartReady } from "../lib/cart";
 import type { ProductCard } from "../lib/types";
+
+function ProductPurchaseActions({
+  size = "md",
+  soldOut,
+  showAdded,
+  uniqueInCart,
+  buyDisabled,
+  addLabel,
+  stepper,
+  onAdd,
+}: {
+  size?: "sm" | "md";
+  soldOut: boolean;
+  showAdded: boolean;
+  uniqueInCart: boolean;
+  buyDisabled: boolean;
+  addLabel: ReactNode;
+  stepper: { value: number; max: number; label: string; onChange: (next: number) => void } | null;
+  onAdd: () => void;
+}) {
+  if (stepper) {
+    return (
+      <QtyStepper
+        value={stepper.value}
+        onChange={stepper.onChange}
+        min={0}
+        max={stepper.max}
+        label={stepper.label}
+        size={size}
+        tone="seal"
+      />
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      className={`wax-seal${soldOut ? " is-sold-out" : ""}${showAdded ? " is-added" : ""}`}
+      disabled={buyDisabled && !uniqueInCart}
+      aria-pressed={uniqueInCart}
+      onClick={onAdd}
+    >
+      {addLabel}
+    </button>
+  );
+}
 
 export function ProductPage({ product, related }: { product: ProductCard; related: ProductCard[] }) {
   const add = useCart((s) => s.add);
-  const [qty, setQty] = useState(1);
+  const setCartQty = useCart((s) => s.setQty);
+  const remove = useCart((s) => s.remove);
+  const items = useCart((s) => s.items);
+  const cartReady = useCartReady();
   const [activeImage, setActiveImage] = useState(0);
   const [added, setAdded] = useState(false);
   const [pickedValues, setPickedValues] = useState<Record<string, string>>({});
@@ -25,7 +74,6 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
-    setQty(1);
     setActiveImage(0);
     setAdded(false);
     setPickedPieces([]);
@@ -69,16 +117,28 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
     timer.current = setTimeout(() => setAdded(false), 1800);
   }
 
+  const uniqueInCart =
+    cartReady &&
+    product.kind === "UNIQUE" &&
+    items.some((line) => line.kind === "UNIQUE" && line.productId === product.id);
+  const standardCartLine =
+    cartReady && product.kind === "STANDARD" && matchedSku
+      ? items.find((line) => line.kind === "STANDARD" && line.skuId === matchedSku.id)
+      : undefined;
+  const standardCartQty = standardCartLine?.kind === "STANDARD" ? standardCartLine.quantity : 0;
+
   function handleAdd() {
     if (product.kind === "UNIQUE") {
+      if (uniqueInCart) {
+        remove(cartLineKey({ kind: "UNIQUE", productId: product.id }));
+        return;
+      }
       add({ kind: "UNIQUE", productId: product.id });
-      flashAdded();
       return;
     }
     if (product.kind === "STANDARD") {
       if (!matchedSku || matchedSku.stock < 1) return;
-      add({ kind: "STANDARD", productId: product.id, skuId: matchedSku.id, quantity: qty });
-      flashAdded();
+      add({ kind: "STANDARD", productId: product.id, skuId: matchedSku.id, quantity: 1 });
       return;
     }
     const chosen = product.pieces.filter((piece) => pickedPieces.includes(piece.id) && piece.isAvailable);
@@ -113,9 +173,11 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
   const canAdd =
     product.kind === "VARIANT" ? pickedPieces.length > 0 : !soldOut && (product.kind !== "STANDARD" || Boolean(matchedSku && matchedSku.stock >= 1));
 
-  const addLabel = soldOut && product.kind !== "VARIANT" ? (
+  const buyDisabled = !canAdd || soldOut;
+  const showAdded = uniqueInCart || (product.kind === "VARIANT" && added);
+  const addLabel = soldOut ? (
     "ناموجود"
-  ) : added ? (
+  ) : showAdded ? (
     <>
       <CheckIcon />
       افزوده شد
@@ -125,6 +187,19 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
   ) : (
     "افزودن به سبد"
   );
+  const purchaseStepper =
+    product.kind === "STANDARD" && !soldOut && standardCartQty > 0 && matchedSku
+      ? {
+          value: standardCartQty,
+          max: Math.max(1, availableStock),
+          label: `تعداد ${product.name}`,
+          onChange: (next: number) =>
+            setCartQty(
+              cartLineKey({ kind: "STANDARD", productId: product.id, skuId: matchedSku.id, quantity: 1 }),
+              next,
+            ),
+        }
+      : null;
 
   return (
     <>
@@ -246,17 +321,15 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
           ) : null}
 
           <div className="buy-row">
-            {product.kind === "STANDARD" ? (
-              <QtyStepper value={qty} onChange={setQty} max={Math.max(1, availableStock)} />
-            ) : null}
-            <button
-              type="button"
-              className={`wax-seal${added ? " is-added" : ""}`}
-              disabled={!canAdd || (soldOut && product.kind !== "VARIANT")}
-              onClick={handleAdd}
-            >
-              {addLabel}
-            </button>
+            <ProductPurchaseActions
+              soldOut={soldOut}
+              showAdded={showAdded}
+              uniqueInCart={uniqueInCart}
+              buyDisabled={buyDisabled}
+              addLabel={addLabel}
+              stepper={purchaseStepper}
+              onAdd={handleAdd}
+            />
           </div>
 
           <section className="lore">
@@ -298,17 +371,16 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
 
       <div className="buy-bar">
         <Price toman={shownPrice} compareAt={shownCompareAt} size="sm" />
-        {product.kind === "STANDARD" ? (
-          <QtyStepper value={qty} onChange={setQty} max={Math.max(1, availableStock)} size="sm" />
-        ) : null}
-        <button
-          type="button"
-          className={`wax-seal${added ? " is-added" : ""}`}
-          disabled={!canAdd || (soldOut && product.kind !== "VARIANT")}
-          onClick={handleAdd}
-        >
-          {addLabel}
-        </button>
+        <ProductPurchaseActions
+          size="sm"
+          soldOut={soldOut}
+          showAdded={showAdded}
+          uniqueInCart={uniqueInCart}
+          buyDisabled={buyDisabled}
+          addLabel={addLabel}
+          stepper={purchaseStepper}
+          onAdd={handleAdd}
+        />
       </div>
     </>
   );

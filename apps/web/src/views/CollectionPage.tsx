@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { formatNumberFa } from "@magic-cottage/shared";
 import { ProductTile } from "../components/ProductTile";
@@ -9,21 +8,24 @@ import { PromoBadge } from "../components/PromoBadge";
 import { MediaCarousel } from "../components/MediaGallery";
 import { CheckIcon } from "../components/Icons";
 import { listingMedia } from "../lib/media";
-import { useCart } from "../lib/cart";
+import { cartLineKey, useCart, useCartReady } from "../lib/cart";
 import type { CollectionDetail } from "../lib/types";
 
 export function CollectionPage({ collection }: { collection: CollectionDetail }) {
   const add = useCart((s) => s.add);
-  const [added, setAdded] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const remove = useCart((s) => s.remove);
+  const items = useCart((s) => s.items);
+  const cartReady = useCartReady();
+  const added =
+    cartReady && items.some((line) => line.kind === "COLLECTION" && line.collectionId === collection.id);
 
   function handleAdd() {
-    add({ kind: "COLLECTION", collectionId: collection.id });
-    setAdded(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setAdded(false), 1800);
+    const line = { kind: "COLLECTION" as const, collectionId: collection.id };
+    if (added) {
+      remove(cartLineKey(line));
+      return;
+    }
+    add(line);
   }
 
   const addLabel = added ? (
@@ -51,7 +53,7 @@ export function CollectionPage({ collection }: { collection: CollectionDetail })
             <MediaCarousel
               items={listingMedia(collection)}
               alt={collection.name}
-              sizes="(min-width: 760px) 280px, 40vw"
+              sizes="(min-width: 700px) 36vw, 100vw"
             />
           </span>
         ) : null}
@@ -72,7 +74,12 @@ export function CollectionPage({ collection }: { collection: CollectionDetail })
           </div>
           {collection.bundleAvailable ? (
             <div className="buy-row">
-              <button type="button" className={`wax-seal${added ? " is-added" : ""}`} onClick={handleAdd}>
+              <button
+                type="button"
+                className={`wax-seal${added ? " is-added" : ""}`}
+                aria-pressed={added}
+                onClick={handleAdd}
+              >
                 {addLabel}
               </button>
             </div>

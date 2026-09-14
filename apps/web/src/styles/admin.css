@@ -13,7 +13,8 @@
   align-items: center;
   gap: 8px;
   padding: max(8px, env(safe-area-inset-top)) 12px 8px;
-  background: linear-gradient(#3d2a1f, #2a1c16);
+  background-color: #2a1c16;
+  background-image: linear-gradient(#3d2a1f, #2a1c16);
   border-bottom: 3px solid var(--edge);
   box-shadow: 0 10px 30px rgb(0 0 0 / 45%);
 }
@@ -386,6 +387,64 @@ button.admin-card-photo {
   line-height: 1.6;
 }
 
+.admin-page--payments .admin-filters {
+  max-width: 22rem;
+}
+
+.admin-pay {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.admin-pay-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.admin-pay-code {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 400;
+}
+
+.admin-pay-head .admin-badge {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.admin-pay-date,
+.admin-pay-amount {
+  color: var(--muted-ink);
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.admin-pay-amount {
+  margin-inline-start: auto;
+}
+
+.admin-pay-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  color: var(--muted-ink);
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
+.admin-pay-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
 .admin-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -675,6 +734,28 @@ button.admin-card-photo {
   margin: 0;
   color: var(--danger);
   font-weight: 700;
+}
+
+.admin-notify-phones {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-notify-phone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgb(91 60 38 / 35%);
+  border-radius: 12px;
+  background: rgb(247 236 211 / 55%);
+}
+
+.admin-notify-add {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
 }
 
 .admin-order,
@@ -1009,7 +1090,8 @@ button.admin-card-photo {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .admin-cards--sms {
+  .admin-cards--sms,
+  .admin-cards--rows {
     grid-template-columns: 1fr;
   }
 
@@ -1025,6 +1107,31 @@ button.admin-card-photo {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .admin-pay {
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    column-gap: 18px;
+    row-gap: 6px;
+  }
+
+  .admin-pay-head {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 10px 14px;
+  }
+
+  .admin-pay-amount {
+    margin-inline-start: 0;
+  }
+
+  .admin-pay-meta {
+    min-width: 0;
+  }
+
+  .admin-pay-error {
+    grid-column: 1 / -1;
   }
 
   .admin-filters {

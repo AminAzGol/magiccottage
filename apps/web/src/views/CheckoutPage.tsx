@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Controller, useForm, type UseFormRegisterReturn } from "react-hook-form";
 import {
   IRAN_PROVINCES,
@@ -11,13 +10,16 @@ import {
   createOrderSchema,
   digitsOnly,
   formatNumberFa,
+  IRANIAN_PHONE_MESSAGE,
+  normalizeIranianMobile,
+  sanitizePhoneInput,
+  SHOPPER_PAYMENT_RETRY,
   type CreateOrderInput,
 } from "@magic-cottage/shared";
-import { api, ApiError } from "../lib/api";
+import { api } from "../lib/api";
 import { Price } from "../components/Price";
 import { CheckIcon } from "../components/Icons";
 import { SearchSelect } from "../components/SearchSelect";
-import { OrderReceipt } from "../components/OrderDetails";
 import { ShopImage } from "../components/ShopImage";
 import { coverMedia, type MediaItem } from "../lib/media";
 import { StoryPlayer, VideoPoster } from "../components/MediaGallery";
@@ -28,7 +30,7 @@ import type { CollectionDetail, Order, Paginated, ProductCard, ShippingMethod } 
 type FormValues = Omit<CreateOrderInput, "items" | "shippingMethodId"> & { shippingMethodId: string };
 
 const STEPS = ["آدرس", "روش ارسال", "بازبینی"];
-const ADDRESS_FIELDS = ["fullName", "phone", "province", "city", "addressLine", "postalCode"] as const;
+const ADDRESS_FIELDS = ["fullName", "phone", "province", "city", "addressLine"] as const;
 
 /** Lets people type Persian digits into fields the API expects in ASCII. */
 function numeric(field: UseFormRegisterReturn, maxLength: number) {
@@ -41,17 +43,24 @@ function numeric(field: UseFormRegisterReturn, maxLength: number) {
   };
 }
 
+function phoneInput(field: UseFormRegisterReturn) {
+  return {
+    ...field,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      event.target.value = sanitizePhoneInput(event.target.value);
+      return field.onChange(event);
+    },
+  };
+}
+
 export function CheckoutPage() {
-  const router = useRouter();
   const queryClient = useQueryClient();
   const ready = useCartReady();
   const session = useCustomerSession();
   const items = useCart((s) => s.items);
-  const clear = useCart((s) => s.clear);
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [placed, setPlaced] = useState<Order | null>(null);
   const [story, setStory] = useState<MediaItem | null>(null);
   const filledFromProfile = useRef(false);
 
@@ -153,6 +162,7 @@ export function CheckoutPage() {
     setError("");
     const payload = {
       ...values,
+      postalCode: values.postalCode?.trim() || "",
       notes: values.notes || undefined,
       items,
     };
@@ -163,26 +173,18 @@ export function CheckoutPage() {
     }
     setSubmitting(true);
     try {
-      const order = await api<Order>("/orders", { method: "POST", body: JSON.stringify(parsed.data) });
-      queryClient.setQueryData(["order", order.code], order);
-      setPlaced(order);
-      clear();
-      router.replace(`/order/${order.code}`);
-    } catch (err) {
-      const clientError = err instanceof ApiError && err.status >= 400 && err.status < 500;
-      if (clientError) {
-        setError(err.message);
-      } else if (err instanceof Error && err.message) {
-        setError("مشکلی نامشخص پیش‌ آمده لطفا چند دقیقه دیگر مجدد تلاش کنید");
-      } else {
-        setError("ثبت سفارش ممکن نشد");
+      const created = await api<Order>("/orders", { method: "POST", body: JSON.stringify(parsed.data) });
+      if (!created.paymentUrl) {
+        setError(SHOPPER_PAYMENT_RETRY);
+        setSubmitting(false);
+        return;
       }
+      queryClient.setQueryData(["order", created.code], created);
+      window.location.assign(created.paymentUrl);
+    } catch {
+      setError(SHOPPER_PAYMENT_RETRY);
       setSubmitting(false);
     }
-  }
-
-  if (placed) {
-    return <OrderReceipt order={placed} />;
   }
 
   if (!ready) {
@@ -237,7 +239,14 @@ export function CheckoutPage() {
           })}
         </ol>
 
-        <form onSubmit={form.handleSubmit(submit)} noValidate>
+        <form
+          onSubmit={form.handleSubmit(submit, (formErrors) => {
+            const first = Object.values(formErrors)[0];
+            const message = first && "message" in first ? first.message : undefined;
+            setError(typeof message === "string" && message ? message : "فرم را کامل کنید");
+          })}
+          noValidate
+        >
           {step === 0 ? (
             <div className="form-grid">
               <label className="form-row">
@@ -261,20 +270,16 @@ export function CheckoutPage() {
                 موبایل
                 <input
                   dir="ltr"
-                  inputMode="numeric"
+                  inputMode="tel"
                   autoComplete="tel"
                   placeholder="09121234567"
                   readOnly={Boolean(session.profile)}
                   aria-invalid={Boolean(errors.phone)}
-                  {...numeric(
+                  {...phoneInput(
                     form.register("phone", {
                       required: "شماره موبایل را وارد کنید",
-                      pattern: {
-                        value: /^09\d{9}$/,
-                        message: "شماره موبایل باید با ۰۹ شروع شود و ۱۱ رقم باشد",
-                      },
+                      validate: (value) => Boolean(normalizeIranianMobile(value)) || IRANIAN_PHONE_MESSAGE,
                     }),
-                    11,
                   )}
                 />
                 {session.profile ? (
@@ -363,7 +368,7 @@ export function CheckoutPage() {
               </label>
 
               <label className="form-row">
-                کد پستی
+                کد پستی (اختیاری)
                 <input
                   dir="ltr"
                   inputMode="numeric"
@@ -372,8 +377,9 @@ export function CheckoutPage() {
                   aria-invalid={Boolean(errors.postalCode)}
                   {...numeric(
                     form.register("postalCode", {
-                      required: "کد پستی را وارد کنید",
-                      pattern: { value: /^\d{10}$/, message: "کد پستی باید ۱۰ رقم باشد" },
+                      required: false,
+                      validate: (value) =>
+                        !value || /^\d{10}$/.test(value) || "کد پستی باید ۱۰ رقم باشد",
                     }),
                     10,
                   )}
@@ -465,9 +471,30 @@ export function CheckoutPage() {
                   {form.watch("fullName")} — <span dir="ltr">{form.watch("phone")}</span>
                   <br />
                   {form.watch("province")}، {form.watch("city")}، {form.watch("addressLine")}
-                  <br />
-                  کد پستی: <span dir="ltr">{form.watch("postalCode")}</span>
                 </p>
+                <label className="form-row">
+                  کد پستی (اختیاری)
+                  <input
+                    dir="ltr"
+                    inputMode="numeric"
+                    autoComplete="postal-code"
+                    placeholder="1234567890"
+                    aria-invalid={Boolean(errors.postalCode)}
+                    {...numeric(
+                      form.register("postalCode", {
+                        required: false,
+                        validate: (value) =>
+                          !value || /^\d{10}$/.test(value) || "کد پستی باید ۱۰ رقم باشد",
+                      }),
+                      10,
+                    )}
+                  />
+                  {errors.postalCode ? (
+                    <span className="field-error" role="alert">
+                      {errors.postalCode.message}
+                    </span>
+                  ) : null}
+                </label>
               </section>
 
               <dl className="summary-rows">
@@ -486,9 +513,7 @@ export function CheckoutPage() {
                 <span>مبلغ کل</span>
                 <Price toman={total} size="lg" />
               </p>
-              <p className="pay-note">
-                پرداخت آنلاین نداریم؛ پس از ثبت سفارش برای هماهنگی پرداخت و ارسال تماس می‌گیریم.
-              </p>
+              <p className="pay-note">پس از ثبت، برای پرداخت به درگاه آنلاین منتقل می‌شوید.</p>
               {error ? (
                 <p className="field-error" role="alert">
                   {error}
@@ -499,7 +524,7 @@ export function CheckoutPage() {
                   بازگشت
                 </button>
                 <button type="submit" className="wax-seal" disabled={submitting}>
-                  {submitting ? "در حال ثبت…" : "ثبت سفارش"}
+                  {submitting ? "در حال انتقال به درگاه…" : "پرداخت آنلاین"}
                 </button>
               </div>
             </>

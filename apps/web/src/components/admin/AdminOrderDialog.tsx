@@ -11,6 +11,8 @@ import {
   formatJalali,
   formatNumberFa,
   formatToman,
+  normalizeIranianMobile,
+  sanitizePhoneInput,
   type CreateOrderItemInput,
   type OrderStatus,
 } from "@magic-cottage/shared";
@@ -196,7 +198,7 @@ export function AdminOrderDialog({
         method: "PATCH",
         body: JSON.stringify({
           fullName: form.fullName,
-          phone: form.phone,
+          phone: normalizeIranianMobile(form.phone) ?? form.phone,
           province: form.province,
           city: form.city,
           addressLine: form.addressLine,
@@ -308,9 +310,9 @@ export function AdminOrderDialog({
             تلفن
             <input
               dir="ltr"
-              inputMode="numeric"
+              inputMode="tel"
               value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: digitsOnly(e.target.value, 11) })}
+              onChange={(e) => setForm({ ...form, phone: sanitizePhoneInput(e.target.value) })}
             />
           </label>
           <label className="form-row">
@@ -345,7 +347,7 @@ export function AdminOrderDialog({
             <textarea rows={3} value={form.addressLine} onChange={(e) => setForm({ ...form, addressLine: e.target.value })} />
           </label>
           <label className="form-row">
-            کد پستی
+            کد پستی (اختیاری)
             <input
               dir="ltr"
               inputMode="numeric"
@@ -515,6 +517,7 @@ export function AdminOrderDialog({
               {ORDER_STATUS_LABELS[status] ?? order.status}
             </span>
             <span className="admin-order-meta">{formatJalali(order.createdAt)}</span>
+            <span className="admin-order-meta">{order.paidAt ? "پرداخت آنلاین شده" : "پرداخت نشده"}</span>
           </div>
           <section className="admin-order-block">
             <h3>نشانی</h3>
@@ -524,8 +527,12 @@ export function AdminOrderDialog({
               {order.province}، {order.city}
               <br />
               {order.addressLine}
-              <br />
-              کد پستی: <span dir="ltr">{order.postalCode}</span>
+              {order.postalCode ? (
+                <>
+                  <br />
+                  کد پستی: <span dir="ltr">{order.postalCode}</span>
+                </>
+              ) : null}
             </p>
             {order.notes ? <p className="admin-order-notes">یادداشت: {order.notes}</p> : null}
             <p className="admin-order-shipping">ارسال: {order.shippingName} — {formatToman(order.shippingToman)}</p>
