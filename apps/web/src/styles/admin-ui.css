@@ -1,0 +1,153 @@
+/*
+  Admin UI kit (shadcn + Tailwind). Import this file only from /admin/ui
+  (and later from other admin routes). Do not import it from the shop layout.
+  Preflight is omitted so existing admin pages are not reset if this CSS is
+  later loaded more widely.
+*/
+
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@source "../components/admin-ui/**/*.{ts,tsx}";
+@source "../app/admin/ui/**/*.{ts,tsx}";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-vazirmatn), Tahoma, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+}
+
+/* Tokens from Figma magic-cottage-frontend (--mc-*). */
+:root {
+  --radius: 0.5rem;
+  --background: #f8fafc;
+  --foreground: #1e293b;
+  --card: #ffffff;
+  --card-foreground: #1e293b;
+  --popover: #ffffff;
+  --popover-foreground: #1e293b;
+  --primary: #155dfc;
+  --primary-foreground: #ffffff;
+  --secondary: #eff6ff;
+  --secondary-foreground: #155dfc;
+  --muted: #f8fafc;
+  --muted-foreground: #62748e;
+  --accent: #eff6ff;
+  --accent-foreground: #155dfc;
+  --destructive: #fb2c36;
+  --destructive-foreground: #ffffff;
+  --border: #e2eaf5;
+  --input: #e2eaf5;
+  --ring: #155dfc;
+  --chart-1: #155dfc;
+  --chart-2: #51a2ff;
+  --chart-3: #009966;
+  --chart-4: #ff6900;
+  --chart-5: #90a1b9;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #314158;
+  --sidebar-primary: #155dfc;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eff6ff;
+  --sidebar-accent-foreground: #155dfc;
+  --sidebar-border: #e2eaf5;
+  --sidebar-ring: #155dfc;
+  --success: #009966;
+  --success-foreground: #ecfdf5;
+  --warning: #ff6900;
+  --warning-foreground: #fff7ed;
+}
+
+.admin-ui {
+  min-height: 100dvh;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-vazirmatn), Tahoma, sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+/* Unlayered so this wins over shop `h1,h2,h3 { line-height: 1.3 }`. */
+.admin-ui h1,
+.admin-ui h2,
+.admin-ui h3 {
+  line-height: 1.25em;
+}
+
+/* Base layer so Tailwind utilities (border-b, list-none) can override. */
+@layer base {
+  .admin-ui *,
+  .admin-ui *::before,
+  .admin-ui *::after {
+    border-width: 0;
+    border-style: solid;
+    border-color: var(--border);
+  }
+
+  .admin-ui ul,
+  .admin-ui ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .admin-ui li::marker {
+    content: none;
+  }
+}
+
+body:has(.admin-ui) {
+  background-color: var(--background);
+  background-image: none;
+}
+
+body:has(.admin-ui) :focus-visible {
+  outline: none;
+}
