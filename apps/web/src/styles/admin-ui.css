@@ -13,6 +13,9 @@
 @import "shadcn/tailwind.css";
 
 @source "../components/admin-ui/**/*.{ts,tsx}";
+@source "../components/admin-products/**/*.{ts,tsx}";
+@source "../views/admin/products/**/*.{ts,tsx}";
+@source "../app/admin/(desk)/products/**/*.{ts,tsx}";
 @source "../app/admin/ui/**/*.{ts,tsx}";
 
 @custom-variant dark (&:is(.dark *));

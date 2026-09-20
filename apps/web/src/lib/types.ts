@@ -1,10 +1,22 @@
-import type { ProductKind } from "@magic-cottage/shared";
+import type { ProductStatus } from "@magic-cottage/shared";
 import type { MediaItem } from "./media";
 
 export type PromoBadge = {
   title: string;
   percent?: number | null;
   amountToman?: number | null;
+};
+
+export type ProductVariant = {
+  id: string;
+  label: string;
+  colorHex: string | null;
+  skuCode: string | null;
+  stock: number;
+  priceToman: number | null;
+  isActive: boolean;
+  sortOrder: number;
+  imageUrl?: string | null;
 };
 
 export type ProductCard = {
@@ -16,11 +28,15 @@ export type ProductCard = {
   origin: string;
   property: string;
   weightGram: number;
-  kind: ProductKind;
-  discountPercent: number | null;
-  uniqueAvailable: boolean;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
+  status?: ProductStatus;
+  skuCode?: string | null;
+  salePriceToman?: number | null;
+  lowStockThreshold?: number;
+  hasVariants: boolean;
   isFeatured: boolean;
-  isActive?: boolean;
   priceToman: number;
   compareAtToman: number | null;
   promotion: PromoBadge | null;
@@ -32,16 +48,43 @@ export type ProductCard = {
   images: MediaItem[];
   imageUrl?: string | null;
   tags: { id: string; slug: string; name: string }[];
-  options: { id: string; name: string; values: { id: string; label: string }[] }[];
-  skus: { id: string; stock: number; isDefault: boolean; label: string | null; optionValueIds: string[]; imageUrl?: string | null }[];
-  pieces: {
-    id: string;
-    name: string;
-    attributes: unknown;
-    imageUrl: string | null;
-    isAvailable: boolean;
-    sortOrder: number;
-  }[];
+  variants: ProductVariant[];
+  selectedVariantId?: string | null;
+};
+
+export type AdminProductRow = {
+  id: string;
+  slug: string;
+  name: string;
+  subtitle: string;
+  description: string;
+  origin: string;
+  property: string;
+  weightGram: number;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
+  priceToman: number;
+  salePriceToman?: number | null;
+  status: ProductStatus;
+  skuCode?: string | null;
+  stock: number;
+  listedStock: number;
+  salesCount: number;
+  lowStockThreshold: number;
+  hasVariants: boolean;
+  isFeatured: boolean;
+  shelfId?: string;
+  collectionId?: string | null;
+  shelf: { id: string; slug: string; name: string };
+  collection?: { id: string; slug: string; name: string } | null;
+  tags: { id: string; slug: string; name: string }[];
+  variants: ProductVariant[];
+  mediaIds?: string[];
+  media?: MediaItem[];
+  images?: MediaItem[];
+  imageUrl?: string | null;
+  variantSummary: { label: string | null; colorHex: string | null; count: number };
 };
 
 export type Category = {
@@ -137,11 +180,9 @@ export type Order = {
   items: {
     id: string;
     productName: string;
-    skuLabel?: string | null;
-    pieceName?: string | null;
+    variantLabel?: string | null;
     productId?: string | null;
-    skuId?: string | null;
-    pieceId?: string | null;
+    variantId?: string | null;
     collectionId?: string | null;
     collection?: { id: string; name: string } | null;
     unitPriceToman: number;

@@ -23,10 +23,7 @@ async function main() {
   await prisma.collectionMedia.deleteMany();
   await prisma.shelfMedia.deleteMany();
   await prisma.media.deleteMany();
-  await prisma.productPiece.deleteMany();
-  await prisma.productSku.deleteMany();
-  await prisma.productOptionValue.deleteMany();
-  await prisma.productOption.deleteMany();
+  await prisma.productVariant.deleteMany();
   await prisma.product.deleteMany();
   await prisma.origin.deleteMany();
   await prisma.promotion.deleteMany();
@@ -169,7 +166,9 @@ async function main() {
       property: "گرم‌نگه‌دار",
       weightGram: 380,
       priceToman: 890_000,
-      kind: "VARIANT",
+      status: "ACTIVE",
+      skuCode: "MUG-001",
+      hasVariants: true,
       isFeatured: true,
       shelfId: vessels.id,
       collectionId: enchanted.id,
@@ -180,10 +179,24 @@ async function main() {
           { mediaId: rabbitAltMedia, sortOrder: 1 },
         ],
       },
-      pieces: {
+      variants: {
         create: [
-          { name: "نسخهٔ سبز با قاب زرین", imageUrl: rabbit, mediaId: rabbitMedia, isAvailable: true, sortOrder: 0 },
-          { name: "نسخهٔ مهتابی با ترک طلا", imageUrl: rabbitAlt, mediaId: rabbitAltMedia, isAvailable: true, sortOrder: 1 },
+          {
+            label: "سبز",
+            colorHex: "#6B9080",
+            stock: 1,
+            sortOrder: 0,
+            mediaId: rabbitMedia,
+            skuCode: "MUG-001-G",
+          },
+          {
+            label: "مهتابی",
+            colorHex: "#A4C3D2",
+            stock: 1,
+            sortOrder: 1,
+            mediaId: rabbitAltMedia,
+            skuCode: "MUG-001-B",
+          },
         ],
       },
     },
@@ -199,8 +212,9 @@ async function main() {
       property: "گرماگیر",
       weightGram: 620,
       priceToman: 640_000,
-      kind: "UNIQUE",
-      uniqueAvailable: true,
+      status: "ACTIVE",
+      stock: 1,
+      skuCode: "BOWL-001",
       isFeatured: false,
       shelfId: vessels.id,
       collectionId: enchanted.id,
@@ -209,7 +223,7 @@ async function main() {
     },
   });
 
-  const hearth = await prisma.product.create({
+  await prisma.product.create({
     data: {
       slug: "hearth-candle",
       name: "شمع اجاق",
@@ -219,42 +233,20 @@ async function main() {
       property: "روشنایی گرم",
       weightGram: 320,
       priceToman: 340_000,
-      discountPercent: 10,
-      kind: "STANDARD",
+      salePriceToman: 306_000,
+      status: "ACTIVE",
+      skuCode: "CND-001",
+      hasVariants: true,
       isFeatured: true,
       shelfId: candles.id,
       tags: { connect: [{ id: cozy.id }, { id: night.id }] },
       gallery: { create: [{ mediaId: tavernMedia, sortOrder: 0 }] },
-    },
-  });
-
-  const size = await prisma.productOption.create({
-    data: {
-      productId: hearth.id,
-      name: "اندازه",
-      sortOrder: 0,
-      values: { create: [{ label: "کوچک", sortOrder: 0 }, { label: "بزرگ", sortOrder: 1 }] },
-    },
-    include: { values: true },
-  });
-  const small = size.values.find((v) => v.label === "کوچک")!;
-  const large = size.values.find((v) => v.label === "بزرگ")!;
-  await prisma.productSku.create({
-    data: {
-      productId: hearth.id,
-      stock: 10,
-      isDefault: true,
-      mediaId: tavernMedia,
-      optionValues: { connect: [{ id: small.id }] },
-    },
-  });
-  await prisma.productSku.create({
-    data: {
-      productId: hearth.id,
-      stock: 6,
-      isDefault: false,
-      mediaId: potionsMedia,
-      optionValues: { connect: [{ id: large.id }] },
+      variants: {
+        create: [
+          { label: "کوچک", stock: 10, sortOrder: 0, mediaId: tavernMedia },
+          { label: "بزرگ", stock: 6, sortOrder: 1, mediaId: potionsMedia },
+        ],
+      },
     },
   });
 
@@ -267,8 +259,9 @@ async function main() {
     property: string;
     weightGram: number;
     priceToman: number;
-    discountPercent?: number;
+    salePriceToman?: number;
     stock: number;
+    skuCode?: string;
     isFeatured: boolean;
     shelfId: string;
     tags: { id: string }[];
@@ -412,18 +405,20 @@ async function main() {
   ];
 
   for (const item of standards) {
-    const { tags, mediaIds, stock, shelfId, origin, ...data } = item;
+    const { tags, mediaIds, stock, shelfId, origin, salePriceToman, skuCode, ...data } = item;
     await prisma.product.create({
       data: {
         ...data,
-        kind: "STANDARD",
+        salePriceToman: salePriceToman ?? null,
+        skuCode: skuCode ?? null,
+        status: "ACTIVE",
+        stock,
         originId: await originId(origin),
         shelfId,
         tags: { connect: tags.map((tag) => ({ id: tag.id })) },
         gallery: {
           create: mediaIds.map((id, index) => ({ mediaId: id, sortOrder: index })),
         },
-        skus: { create: [{ stock, isDefault: true }] },
       },
     });
   }

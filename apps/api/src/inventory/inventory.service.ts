@@ -2,30 +2,30 @@ import { BadRequestException, Injectable } from "@nestjs/common";
 import type { CreateOrderItemInput } from "@magic-cottage/shared";
 import { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.service";
-import { defaultSku, memberInStock, type ProductRecord } from "../catalog/present";
+import { defaultVariant, effectiveStock, memberInStock, type ProductRecord } from "../catalog/present";
 
 type Tx = PrismaClient | Prisma.TransactionClient;
 export type ExpandedOrderLine = Exclude<CreateOrderItemInput, { kind: "COLLECTION" }>;
 export type ExpandedCartLine = { line: ExpandedOrderLine; collectionId?: string };
 export type StoredOrderItem = {
   productId: string | null;
-  skuId: string | null;
-  pieceId: string | null;
+  variantId: string | null;
   quantity: number;
   collectionId?: string | null;
 };
 
 type StockProduct = {
-  isActive: boolean;
-  kind: "UNIQUE" | "STANDARD" | "VARIANT";
-  uniqueAvailable: boolean;
-  skus: { id: string; isActive: boolean; stock: number }[];
-  pieces: { id: string; isAvailable: boolean }[];
+  status: "DRAFT" | "ACTIVE" | "INACTIVE";
+  hasVariants: boolean;
+  stock: number;
+  variants: { id: string; isActive: boolean; stock: number }[];
 };
 
 const productForStock = {
-  skus: { where: { isActive: true }, include: { optionValues: true } },
-  pieces: { orderBy: { sortOrder: "asc" as const } },
+  origin: { select: { name: true } },
+  shelf: { select: { id: true, slug: true, name: true } },
+  collection: { select: { id: true, slug: true, name: true } },
+  variants: { orderBy: { sortOrder: "asc" as const } },
 } satisfies Prisma.ProductInclude;
 
 @Injectable()
@@ -41,7 +41,7 @@ export class InventoryService {
     const products = new Map(rows.map((row) => [row.id, row as unknown as ProductRecord]));
     for (const id of ids) {
       const product = products.get(id);
-      if (!product || !product.isActive) {
+      if (!product || product.status !== "ACTIVE") {
         throw new BadRequestException("یکی از کالاها دیگر در فروشگاه نیست");
       }
     }
@@ -61,27 +61,21 @@ export class InventoryService {
   async expandLines(tx: Tx, items: CreateOrderItemInput[]) {
     const expanded: ExpandedCartLine[] = [];
     for (const item of items) {
-      if (item.kind === "UNIQUE") {
-        expanded.push({ line: { kind: "UNIQUE", productId: item.productId }, collectionId: item.collectionId });
-        continue;
-      }
-      if (item.kind === "VARIANT") {
+      if (item.kind === "PRODUCT") {
         expanded.push({
-          line: { kind: "VARIANT", productId: item.productId, pieceId: item.pieceId },
-          collectionId: item.collectionId,
-        });
-        continue;
-      }
-      if (item.kind === "STANDARD") {
-        expanded.push({
-          line: { kind: "STANDARD", productId: item.productId, skuId: item.skuId, quantity: item.quantity },
+          line: {
+            kind: "PRODUCT",
+            productId: item.productId,
+            variantId: item.variantId,
+            quantity: item.quantity ?? 1,
+          },
           collectionId: item.collectionId,
         });
         continue;
       }
       const collection = await tx.collection.findUnique({
         where: { id: item.collectionId },
-        include: { products: { where: { isActive: true }, include: productForStock } },
+        include: { products: { where: { status: "ACTIVE" }, include: productForStock } },
       });
       if (!collection || !collection.isActive) {
         throw new BadRequestException("این مجموعه در دسترس نیست");
@@ -91,23 +85,16 @@ export class InventoryService {
         throw new BadRequestException("خرید کل مجموعه فقط وقتی ممکن است که همهٔ قلم‌ها موجود باشند");
       }
       for (const member of members) {
-        if (member.kind === "UNIQUE") {
-          expanded.push({ line: { kind: "UNIQUE", productId: member.id }, collectionId: collection.id });
-        } else if (member.kind === "VARIANT") {
-          for (const piece of member.pieces) {
-            expanded.push({
-              line: { kind: "VARIANT", productId: member.id, pieceId: piece.id },
-              collectionId: collection.id,
-            });
-          }
-        } else {
-          const sku = defaultSku(member);
-          if (!sku) throw new BadRequestException(`موجودی «${member.name}» مشخص نیست`);
-          expanded.push({
-            line: { kind: "STANDARD", productId: member.id, skuId: sku.id, quantity: 1 },
-            collectionId: collection.id,
-          });
-        }
+        const variant = defaultVariant(member);
+        expanded.push({
+          line: {
+            kind: "PRODUCT",
+            productId: member.id,
+            variantId: member.hasVariants ? variant?.id : undefined,
+            quantity: 1,
+          },
+          collectionId: collection.id,
+        });
       }
     }
     return expanded;
@@ -115,55 +102,59 @@ export class InventoryService {
 
   inputFromStored(item: StoredOrderItem): CreateOrderItemInput {
     const collectionId = item.collectionId ?? undefined;
-    if (item.pieceId && item.productId) {
-      return { kind: "VARIANT", productId: item.productId, pieceId: item.pieceId, collectionId };
-    }
-    if (item.skuId && item.productId) {
-      return { kind: "STANDARD", productId: item.productId, skuId: item.skuId, quantity: item.quantity, collectionId };
-    }
     if (item.productId) {
-      return { kind: "UNIQUE", productId: item.productId, collectionId };
+      return {
+        kind: "PRODUCT",
+        productId: item.productId,
+        variantId: item.variantId ?? undefined,
+        quantity: item.quantity,
+        collectionId,
+      };
     }
     throw new BadRequestException("یکی از کالاهای این سفارش دیگر در فروشگاه نیست");
   }
 
   lineFromStored(item: StoredOrderItem): ExpandedOrderLine {
-    if (item.pieceId && item.productId) {
-      return { kind: "VARIANT", productId: item.productId, pieceId: item.pieceId };
+    if (!item.productId) {
+      throw new BadRequestException("یکی از کالاهای این سفارش دیگر در فروشگاه نیست");
     }
-    if (item.skuId && item.productId) {
-      return { kind: "STANDARD", productId: item.productId, skuId: item.skuId, quantity: item.quantity };
-    }
-    if (item.productId) {
-      return { kind: "UNIQUE", productId: item.productId };
-    }
-    throw new BadRequestException("یکی از کالاهای این سفارش دیگر در فروشگاه نیست");
+    return {
+      kind: "PRODUCT",
+      productId: item.productId,
+      variantId: item.variantId ?? undefined,
+      quantity: item.quantity,
+    };
   }
 
   async reserve(tx: Tx, item: CreateOrderItemInput) {
-    if (item.kind === "UNIQUE") {
-      const updated = await tx.product.updateMany({
-        where: { id: item.productId, kind: "UNIQUE", uniqueAvailable: true, isActive: true },
-        data: { uniqueAvailable: false },
+    if (item.kind !== "PRODUCT") return;
+    const product = await tx.product.findUnique({
+      where: { id: item.productId },
+      include: { variants: true },
+    });
+    if (!product || product.status !== "ACTIVE") {
+      throw new BadRequestException("این کالا دیگر در فروشگاه نیست");
+    }
+    if (product.hasVariants) {
+      if (!item.variantId) throw new BadRequestException("تنوع محصول را انتخاب کنید");
+      const updated = await tx.productVariant.updateMany({
+        where: {
+          id: item.variantId,
+          productId: item.productId,
+          isActive: true,
+          stock: { gte: item.quantity ?? 1 },
+        },
+        data: { stock: { decrement: item.quantity ?? 1 } },
       });
-      if (updated.count !== 1) throw new BadRequestException("این قلم تک‌موجودی دیگر در قفسه نیست");
+      if (updated.count !== 1) throw new BadRequestException("موجودی این تنوع کافی نیست");
       return;
     }
-    if (item.kind === "VARIANT") {
-      const updated = await tx.productPiece.updateMany({
-        where: { id: item.pieceId, productId: item.productId, isAvailable: true },
-        data: { isAvailable: false },
-      });
-      if (updated.count !== 1) throw new BadRequestException("این گونه دیگر موجود نیست");
-      return;
-    }
-    if (item.kind === "STANDARD") {
-      const updated = await tx.productSku.updateMany({
-        where: { id: item.skuId, productId: item.productId, isActive: true, stock: { gte: item.quantity } },
-        data: { stock: { decrement: item.quantity } },
-      });
-      if (updated.count !== 1) throw new BadRequestException("موجودی این کالا کافی نیست");
-    }
+    const qty = item.quantity ?? 1;
+    const updated = await tx.product.updateMany({
+      where: { id: item.productId, status: "ACTIVE", stock: { gte: qty } },
+      data: { stock: { decrement: qty } },
+    });
+    if (updated.count !== 1) throw new BadRequestException("موجودی این کالا کافی نیست");
   }
 
   async stockSnapshot(tx: Tx, items: StoredOrderItem[]) {
@@ -173,11 +164,10 @@ export class InventoryService {
       where: { id: { in: ids } },
       select: {
         id: true,
-        isActive: true,
-        kind: true,
-        uniqueAvailable: true,
-        skus: { select: { id: true, isActive: true, stock: true } },
-        pieces: { select: { id: true, isAvailable: true } },
+        status: true,
+        hasVariants: true,
+        stock: true,
+        variants: { select: { id: true, isActive: true, stock: true } },
       },
     });
     return new Map(rows.map((row) => [row.id, row]));
@@ -194,43 +184,31 @@ export class InventoryService {
   private itemInStock(snapshot: Map<string, StockProduct>, item: StoredOrderItem, released: boolean) {
     if (!item.productId) return false;
     const product = snapshot.get(item.productId);
-    if (!product || !product.isActive) return false;
-    if (item.pieceId) {
-      const piece = product.pieces.find((row) => row.id === item.pieceId);
-      if (!piece) return false;
-      return released ? piece.isAvailable : true;
+    if (!product || product.status !== "ACTIVE") return false;
+    if (product.hasVariants) {
+      if (!item.variantId) return false;
+      const variant = product.variants.find((row) => row.id === item.variantId);
+      if (!variant || !variant.isActive) return false;
+      return released ? variant.stock >= item.quantity : true;
     }
-    if (item.skuId) {
-      const sku = product.skus.find((row) => row.id === item.skuId);
-      if (!sku || !sku.isActive) return false;
-      return released ? sku.stock >= item.quantity : true;
-    }
-    if (product.kind !== "UNIQUE") return false;
-    return released ? product.uniqueAvailable : true;
+    return released ? product.stock >= item.quantity : effectiveStock(product as unknown as ProductRecord) >= item.quantity;
   }
 
   async releaseStored(
     tx: Tx,
-    item: { productId: string | null; skuId: string | null; pieceId: string | null; quantity: number },
+    item: { productId: string | null; variantId: string | null; quantity: number },
   ) {
-    if (item.pieceId) {
-      await tx.productPiece.updateMany({
-        where: { id: item.pieceId },
-        data: { isAvailable: true },
-      });
-      return;
-    }
-    if (item.skuId) {
-      await tx.productSku.updateMany({
-        where: { id: item.skuId },
+    if (item.variantId) {
+      await tx.productVariant.updateMany({
+        where: { id: item.variantId },
         data: { stock: { increment: item.quantity } },
       });
       return;
     }
     if (item.productId) {
       await tx.product.updateMany({
-        where: { id: item.productId, kind: "UNIQUE" },
-        data: { uniqueAvailable: true },
+        where: { id: item.productId },
+        data: { stock: { increment: item.quantity } },
       });
     }
   }

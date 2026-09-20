@@ -12,49 +12,44 @@ import { cartLineKey, useCart, useCartReady } from "../lib/cart";
 import { coverMedia } from "../lib/media";
 import type { ProductCard } from "../lib/types";
 
+function defaultVariant(product: ProductCard) {
+  return product.variants.find((v) => v.isActive && v.stock > 0) ?? product.variants.find((v) => v.isActive) ?? null;
+}
+
 function defaultAdd(product: ProductCard) {
   if (product.soldOut) return null;
-  if (product.kind === "UNIQUE") return { kind: "UNIQUE" as const, productId: product.id };
-  if (product.kind === "STANDARD" && product.options.length === 0) {
-    const sku = product.skus.find((row) => row.isDefault) ?? product.skus[0];
-    if (!sku || sku.stock < 1) return null;
-    return { kind: "STANDARD" as const, productId: product.id, skuId: sku.id, quantity: 1 };
+  if (product.hasVariants) {
+    const variant = defaultVariant(product);
+    if (!variant) return null;
+    return { kind: "PRODUCT" as const, productId: product.id, variantId: variant.id, quantity: 1 };
   }
-  return null;
+  if (product.stock < 1) return null;
+  return { kind: "PRODUCT" as const, productId: product.id, quantity: 1 };
 }
 
 export function ProductTile({ product, eager = false }: { product: ProductCard; eager?: boolean }) {
   const add = useCart((s) => s.add);
   const setQty = useCart((s) => s.setQty);
-  const remove = useCart((s) => s.remove);
   const items = useCart((s) => s.items);
   const cartReady = useCartReady();
 
   const cover = coverMedia(product);
   const soldOut = product.soldOut;
-  const lowStock = !soldOut && product.stock > 0 && product.stock <= 3 && product.kind === "STANDARD";
+  const threshold = product.lowStockThreshold ?? 5;
+  const lowStock = !soldOut && product.stock > 0 && product.stock <= threshold;
   const off = discountPercent(product.priceToman, product.compareAtToman);
   const quickAdd = defaultAdd(product);
-  const uniqueInCart =
-    cartReady &&
-    product.kind === "UNIQUE" &&
-    items.some((line) => line.kind === "UNIQUE" && line.productId === product.id);
-  const standardLine =
-    cartReady && quickAdd?.kind === "STANDARD"
-      ? items.find((line) => line.kind === "STANDARD" && line.skuId === quickAdd.skuId)
+  const cartLine =
+    cartReady && quickAdd
+      ? items.find((line) => line.kind === "PRODUCT" && cartLineKey(line) === cartLineKey(quickAdd))
       : undefined;
-  const cartQty = standardLine?.kind === "STANDARD" ? standardLine.quantity : 0;
-  const skuStock =
-    quickAdd?.kind === "STANDARD"
-      ? (product.skus.find((sku) => sku.id === quickAdd.skuId)?.stock ?? product.stock)
-      : product.stock;
+  const cartQty = cartLine?.kind === "PRODUCT" ? cartLine.quantity ?? 1 : 0;
+  const maxStock = quickAdd?.variantId
+    ? (product.variants.find((v) => v.id === quickAdd.variantId)?.stock ?? product.stock)
+    : product.stock;
 
   function handleAdd() {
     if (!quickAdd) return;
-    if (uniqueInCart) {
-      remove(cartLineKey(quickAdd));
-      return;
-    }
     add(quickAdd);
   }
 
@@ -105,35 +100,27 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
           <button type="button" className="wax-seal wax-seal--sm tile-add is-sold-out" disabled>
             ناموجود
           </button>
-        ) : quickAdd?.kind === "STANDARD" && cartQty > 0 ? (
+        ) : quickAdd && cartQty > 0 ? (
           <QtyStepper
             value={cartQty}
             onChange={(next) => setQty(cartLineKey(quickAdd), next)}
             min={0}
-            max={Math.max(1, skuStock)}
+            max={Math.max(1, maxStock)}
             label={`تعداد ${product.name}`}
             size="sm"
             tone="seal"
           />
+        ) : quickAdd && !product.hasVariants ? (
+          <button type="button" className="wax-seal wax-seal--sm tile-add" onClick={handleAdd}>
+            افزودن به سبد
+          </button>
         ) : quickAdd ? (
-          <button
-            type="button"
-            className={`wax-seal wax-seal--sm tile-add${uniqueInCart ? " is-added" : ""}`}
-            aria-pressed={uniqueInCart}
-            onClick={handleAdd}
-          >
-            {uniqueInCart ? (
-              <>
-                <CheckIcon />
-                افزوده شد
-              </>
-            ) : (
-              "افزودن به سبد"
-            )}
+          <button type="button" className="wax-seal wax-seal--sm tile-add" onClick={handleAdd}>
+            افزودن به سبد
           </button>
         ) : (
           <Link href={`/product/${product.slug}`} className="wax-seal wax-seal--sm tile-add">
-            {product.kind === "VARIANT" ? "انتخاب گونه" : "انتخاب گزینه"}
+            {product.hasVariants ? "انتخاب تنوع" : "مشاهده کالا"}
           </Link>
         )}
       </div>

@@ -17,6 +17,8 @@ import {
   upsertArticleSchema,
   upsertCategorySchema,
   upsertCollectionSchema,
+  adminProductQuerySchema,
+  bulkProductActionSchema,
   upsertProductSchema,
   upsertPromotionSchema,
   upsertShippingSchema,
@@ -30,9 +32,9 @@ import {
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { PrismaService } from "../prisma/prisma.service";
-import { writeProduct } from "../catalog/product-write";
+import { AdminProductsService } from "./admin-products.service";
 import { OrdersService } from "../orders/orders.service";
-import { flattenAdminProduct, flattenGallery, galleryInclude, syncGallery } from "../catalog/media";
+import { flattenGallery, galleryInclude, syncGallery } from "../catalog/media";
 import {
   articleAdminInclude,
   articleAdminListInclude,
@@ -40,17 +42,6 @@ import {
   presentAdminArticleList,
   writeArticle,
 } from "../catalog/article";
-
-const productInclude = {
-  origin: true,
-  shelf: true,
-  collection: true,
-  gallery: galleryInclude,
-  tags: true,
-  options: { include: { values: true }, orderBy: { sortOrder: "asc" as const } },
-  skus: { include: { optionValues: true, media: true } },
-  pieces: { include: { media: true }, orderBy: { sortOrder: "asc" as const } },
-};
 
 const collectionInclude = {
   shelf: true,
@@ -66,35 +57,52 @@ export class AdminController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly orders: OrdersService,
+    private readonly adminProducts: AdminProductsService,
   ) {}
 
+  @Get("products/stats")
+  productStats() {
+    return this.adminProducts.stats();
+  }
+
+  @Get("products/options")
+  productOptions() {
+    return this.adminProducts.options();
+  }
+
   @Get("products")
-  async products() {
-    const rows = await this.prisma.product.findMany({
-      orderBy: { createdAt: "desc" },
-      include: productInclude,
-    });
-    return rows.map(flattenAdminProduct);
+  products(@Query(new ZodValidationPipe(adminProductQuerySchema)) query: ReturnType<typeof adminProductQuerySchema.parse>) {
+    return this.adminProducts.list(query);
+  }
+
+  @Get("products/:id")
+  productById(@Param("id") id: string) {
+    return this.adminProducts.getById(id);
   }
 
   @Post("products")
-  createProduct(
-    @Body(new ZodValidationPipe(upsertProductSchema)) dto: UpsertProductInput,
-  ) {
-    return this.prisma.$transaction(async (tx) => flattenAdminProduct(await writeProduct(tx, dto)));
+  createProduct(@Body(new ZodValidationPipe(upsertProductSchema)) dto: UpsertProductInput) {
+    return this.adminProducts.create(dto);
+  }
+
+  @Post("products/bulk")
+  bulkProducts(@Body(new ZodValidationPipe(bulkProductActionSchema)) body: ReturnType<typeof bulkProductActionSchema.parse>) {
+    return this.adminProducts.bulk(body);
+  }
+
+  @Post("products/:id/duplicate")
+  duplicateProduct(@Param("id") id: string) {
+    return this.adminProducts.duplicate(id);
   }
 
   @Patch("products/:id")
-  updateProduct(
-    @Param("id") id: string,
-    @Body(new ZodValidationPipe(upsertProductSchema)) dto: UpsertProductInput,
-  ) {
-    return this.prisma.$transaction(async (tx) => flattenAdminProduct(await writeProduct(tx, dto, id)));
+  updateProduct(@Param("id") id: string, @Body(new ZodValidationPipe(upsertProductSchema)) dto: UpsertProductInput) {
+    return this.adminProducts.update(id, dto);
   }
 
   @Delete("products/:id")
   deleteProduct(@Param("id") id: string) {
-    return this.prisma.product.delete({ where: { id } });
+    return this.adminProducts.remove(id);
   }
 
   @Get("categories")

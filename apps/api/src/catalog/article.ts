@@ -196,7 +196,7 @@ export function presentPublicArticle(
       mediaShare: section.mediaShare,
     })),
     relatedProducts: row.products
-      .filter((join) => join.product.isActive)
+      .filter((join) => join.product.status === "ACTIVE")
       .map((join) => presentProduct(join.product, promos)),
   };
 }

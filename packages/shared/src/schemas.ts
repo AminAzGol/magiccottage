@@ -6,8 +6,10 @@ import {
   ADMIN_NOTIFICATION_KINDS,
   ADMIN_NOTIFICATION_MAX_PHONES,
   PAYMENT_AUDIT_STATUSES,
-  PRODUCT_KINDS,
+  ADMIN_PRODUCT_SORTS,
+  ADMIN_PRODUCT_STOCK_FILTERS,
   PRODUCT_SORTS,
+  PRODUCT_STATUSES,
   SMS_AUDIT_STATUSES,
 } from "./constants";
 import { normalizeIranianMobile, toLatinDigits } from "./format";
@@ -27,21 +29,10 @@ export const iranianPostalCode = z.preprocess(
 
 export const createOrderItemSchema = z.discriminatedUnion("kind", [
   z.object({
-    kind: z.literal("UNIQUE"),
+    kind: z.literal("PRODUCT"),
     productId: z.string().uuid(),
-    collectionId: z.string().uuid().optional(),
-  }),
-  z.object({
-    kind: z.literal("STANDARD"),
-    productId: z.string().uuid(),
-    skuId: z.string().uuid(),
-    quantity: z.number().int().min(1).max(99),
-    collectionId: z.string().uuid().optional(),
-  }),
-  z.object({
-    kind: z.literal("VARIANT"),
-    productId: z.string().uuid(),
-    pieceId: z.string().uuid(),
+    variantId: z.string().uuid().optional(),
+    quantity: z.number().int().min(1).max(99).default(1),
     collectionId: z.string().uuid().optional(),
   }),
   z.object({
@@ -236,51 +227,88 @@ export const upsertSiteSettingSchema = z.object({
 
 export type UpsertSiteSettingInput = z.infer<typeof upsertSiteSettingSchema>;
 
-const optionSchema = z.object({
-  name: z.string().trim().min(1).max(40),
-  values: z.array(z.string().trim().min(1).max(40)).min(1),
-});
-
-const skuSchema = z.object({
-  values: z.array(z.string().trim().min(1).max(40)),
+const productVariantSchema = z.object({
+  id: z.string().uuid().optional(),
+  label: z.string().trim().min(1).max(80),
+  colorHex: z
+    .string()
+    .trim()
+    .regex(/^#[0-9A-Fa-f]{6}$/)
+    .nullable()
+    .optional(),
+  skuCode: z.string().trim().max(40).nullable().optional(),
   stock: z.number().int().min(0),
-  isDefault: z.boolean().default(false),
-  mediaId: z.string().uuid().nullable().optional(),
-});
-
-const pieceSchema = z.object({
-  name: z.string().trim().min(1).max(80),
-  attributes: z.record(z.string(), z.string()).optional(),
-  imageUrl: z.string().trim().max(400).optional(),
-  mediaId: z.string().uuid().nullable().optional(),
-  isAvailable: z.boolean().default(true),
-});
-
-export const upsertProductSchema = z.object({
-  slug: slugField,
-  name: z.string().trim().min(1).max(120),
-  subtitle: z.string().trim().min(1).max(80),
-  description: z.string().trim().min(1).max(2000),
-  origin: z.string().trim().min(1).max(80),
-  property: z.string().trim().min(1).max(80),
-  weightGram: z.number().int().positive(),
-  priceToman: z.number().int().positive(),
-  discountPercent: z.number().int().min(0).max(90).nullable().optional(),
-  kind: z.enum(PRODUCT_KINDS),
-  uniqueAvailable: z.boolean().default(true),
-  isFeatured: z.boolean().default(false),
+  priceToman: z.number().int().positive().nullable().optional(),
   isActive: z.boolean().default(true),
-  shelfId: z.string().uuid(),
-  collectionId: z.string().uuid().nullable().optional(),
-  tagIds: z.array(z.string().uuid()).optional(),
-  stock: z.number().int().min(0).optional(),
-  options: z.array(optionSchema).optional(),
-  skus: z.array(skuSchema).optional(),
-  pieces: z.array(pieceSchema).optional(),
-  mediaIds: mediaIdsField,
+  mediaId: z.string().uuid().nullable().optional(),
 });
+
+export const upsertProductSchema = z
+  .object({
+    slug: slugField,
+    name: z.string().trim().min(1).max(120),
+    subtitle: z.string().trim().min(1).max(200),
+    description: z.string().trim().min(1).max(2000),
+    origin: z.string().trim().min(1).max(80),
+    property: z.string().trim().min(1).max(80),
+    weightGram: z.number().int().positive(),
+    priceToman: z.number().int().positive(),
+    salePriceToman: z.number().int().min(0).nullable().optional(),
+    status: z.enum(PRODUCT_STATUSES).default("DRAFT"),
+    skuCode: z.string().trim().max(40).nullable().optional(),
+    stock: z.number().int().min(0).default(0),
+    lowStockThreshold: z.number().int().min(0).default(5),
+    hasVariants: z.boolean().default(false),
+    lengthCm: z.number().int().positive().nullable().optional(),
+    widthCm: z.number().int().positive().nullable().optional(),
+    heightCm: z.number().int().positive().nullable().optional(),
+    isFeatured: z.boolean().default(false),
+    shelfId: z.string().uuid(),
+    collectionId: z.string().uuid().nullable().optional(),
+    tagIds: z.array(z.string().uuid()).optional(),
+    tagNames: z.array(z.string().trim().min(1).max(80)).optional(),
+    variants: z.array(productVariantSchema).optional(),
+    mediaIds: z.array(z.string().uuid()).max(5).optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.hasVariants && (!value.variants || value.variants.length === 0)) {
+      ctx.addIssue({ code: "custom", message: "حداقل یک تنوع برای محصول چندتنوعی لازم است", path: ["variants"] });
+    }
+    if (
+      value.salePriceToman != null &&
+      value.salePriceToman > 0 &&
+      value.salePriceToman >= value.priceToman
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "قیمت با تخفیف باید کمتر از قیمت اصلی باشد",
+        path: ["salePriceToman"],
+      });
+    }
+  });
 
 export type UpsertProductInput = z.infer<typeof upsertProductSchema>;
+
+export const adminProductQuerySchema = z.object({
+  q: optionalString,
+  shelfId: optionalString,
+  stock: z.enum(ADMIN_PRODUCT_STOCK_FILTERS).default("all"),
+  status: z.enum(PRODUCT_STATUSES).optional(),
+  sort: z.enum(ADMIN_PRODUCT_SORTS).default("newest"),
+  page: z.preprocess((v) => (v === undefined ? 1 : Number(v)), z.number().int().min(1)).default(1),
+  pageSize: z
+    .preprocess((v) => (v === undefined ? 10 : Number(v)), z.number().int().min(1).max(50))
+    .default(10),
+});
+
+export type AdminProductQuery = z.infer<typeof adminProductQuerySchema>;
+
+export const bulkProductActionSchema = z.object({
+  action: z.enum(["DELETE", "ACTIVATE", "DEACTIVATE"]),
+  ids: z.array(z.string().uuid()).min(1),
+});
+
+export type BulkProductActionInput = z.infer<typeof bulkProductActionSchema>;
 
 export const articleSectionSchema = z.object({
   layout: z.enum(ARTICLE_SECTION_LAYOUTS),

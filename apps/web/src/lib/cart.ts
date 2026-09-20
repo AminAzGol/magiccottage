@@ -6,14 +6,12 @@ import type { CreateOrderItemInput } from "@magic-cottage/shared";
 export type CartLine = CreateOrderItemInput;
 
 export function cartLineKey(line: CartLine) {
-  if (line.kind === "STANDARD") return `s:${line.skuId}`;
-  if (line.kind === "VARIANT") return `v:${line.pieceId}`;
-  if (line.kind === "UNIQUE") return `u:${line.productId}`;
-  return `c:${line.collectionId}`;
+  if (line.kind === "COLLECTION") return `c:${line.collectionId}`;
+  return `p:${line.productId}:${line.variantId ?? "base"}`;
 }
 
 export function cartLineQty(line: CartLine) {
-  return line.kind === "STANDARD" ? line.quantity : 1;
+  return line.kind === "PRODUCT" ? line.quantity ?? 1 : 1;
 }
 
 export function cartProductIds(items: CartLine[]) {
@@ -47,8 +45,11 @@ export const useCart = create<CartState>()(
           return;
         }
         const current = items[index];
-        if (current.kind === "STANDARD" && line.kind === "STANDARD") {
-          items[index] = { ...current, quantity: Math.min(99, current.quantity + line.quantity) };
+        if (current.kind === "PRODUCT" && line.kind === "PRODUCT") {
+          items[index] = {
+            ...current,
+            quantity: Math.min(99, (current.quantity ?? 1) + (line.quantity ?? 1)),
+          };
           set({ items });
         }
       },
@@ -59,7 +60,7 @@ export const useCart = create<CartState>()(
         }
         set({
           items: get().items.map((item) =>
-            cartLineKey(item) === key && item.kind === "STANDARD" ? { ...item, quantity } : item,
+            cartLineKey(item) === key && item.kind === "PRODUCT" ? { ...item, quantity } : item,
           ),
         });
       },
@@ -68,7 +69,7 @@ export const useCart = create<CartState>()(
       count: () => get().items.reduce((sum, item) => sum + cartLineQty(item), 0),
     }),
     {
-      name: "cottage-cart-v2",
+      name: "cottage-cart-v3",
       skipHydration: true,
       merge: (persisted, current) => {
         const raw = persisted as { items?: unknown } | undefined;

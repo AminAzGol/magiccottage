@@ -16,9 +16,8 @@ import { orderPlacedTokens } from "../sms/lookup-tokens";
 import { SMS_TEMPLATES } from "../sms/sms.constants";
 import { SmsService } from "../sms/sms.service";
 import {
-  defaultSku,
+  basePriceForVariant,
   inheritedPromos,
-  skuLabel,
   type ProductRecord,
   type PromoRow,
 } from "../catalog/present";
@@ -165,40 +164,28 @@ export class OrdersService {
     collectionId?: string,
     collection?: { discountPercent: number | null } | null,
   ): Prisma.OrderItemCreateWithoutOrderInput {
-    const discountPercent = collection ? collection.discountPercent : product.discountPercent;
+    const variant = line.variantId
+      ? product.variants.find((row) => row.id === line.variantId)
+      : undefined;
+    const baseToman = basePriceForVariant(product, variant);
+    const collectionDiscount = collection?.discountPercent ?? null;
     const priced = computeSellPrice({
-      baseToman: product.priceToman,
-      discountPercent,
+      baseToman,
+      salePriceToman: collectionDiscount == null ? product.salePriceToman : null,
+      discountPercent: collectionDiscount,
       promotions: inheritedPromos(product, promos),
     });
-    const quantity = line.kind === "STANDARD" ? line.quantity : 1;
+    const quantity = line.quantity ?? 1;
     const promotionToman = Math.max(0, (priced.afterDiscount - priced.priceToman) * quantity);
     const unitPriceToman = priced.afterDiscount;
     const lineTotalToman = priced.priceToman * quantity;
 
-    let skuLabelText: string | null = null;
-    let pieceName: string | null = null;
-    let skuId: string | undefined;
-    let pieceId: string | undefined;
-
-    if (line.kind === "STANDARD") {
-      const sku = product.skus.find((row) => row.id === line.skuId) ?? defaultSku(product);
-      skuId = line.skuId;
-      skuLabelText = sku ? skuLabel(sku) : null;
-    }
-    if (line.kind === "VARIANT") {
-      pieceId = line.pieceId;
-      pieceName = product.pieces.find((piece) => piece.id === line.pieceId)?.name ?? null;
-    }
-
     return {
       product: { connect: { id: product.id } },
-      sku: skuId ? { connect: { id: skuId } } : undefined,
-      piece: pieceId ? { connect: { id: pieceId } } : undefined,
+      variant: line.variantId ? { connect: { id: line.variantId } } : undefined,
       collection: collectionId ? { connect: { id: collectionId } } : undefined,
       productName: product.name,
-      skuLabel: skuLabelText,
-      pieceName,
+      variantLabel: variant?.label ?? null,
       unitPriceToman,
       promotionToman,
       lineTotalToman,
@@ -280,7 +267,10 @@ export class OrdersService {
         },
       });
       const paid = await this.requireByCode(code);
-      if (marked.count > 0) await this.notifyPlaced(paid);
+      if (marked.count > 0) {
+        await this.notifyPlaced(paid);
+        await this.applySalesCount(paid.id, 1);
+      }
       return this.present(paid);
     } catch (error) {
       if (error instanceof HttpException) throw error;
@@ -395,11 +385,13 @@ export class OrdersService {
             await this.inventory.releaseStored(tx, item);
           }
         }
-        return tx.order.update({
+        const cancelled = await tx.order.update({
           where: { id },
           data: { status: "CANCELLED", inventoryReleased: true, cancelledAt: new Date() },
           include: orderDetail,
         });
+        if (order.paidAt) await this.applySalesCount(order.id, -1);
+        return cancelled;
       }
       if (order.status === "CANCELLED" && status !== "CANCELLED") {
         if (order.inventoryReleased) {
@@ -497,26 +489,29 @@ export class OrdersService {
     return JSON.stringify(current) !== JSON.stringify(next);
   }
 
+  private async applySalesCount(orderId: string, direction: 1 | -1) {
+    const items = await this.prisma.orderItem.findMany({
+      where: { orderId, productId: { not: null } },
+      select: { productId: true, quantity: true },
+    });
+    for (const item of items) {
+      if (!item.productId) continue;
+      await this.prisma.product.update({
+        where: { id: item.productId },
+        data: { salesCount: { increment: direction * item.quantity } },
+      });
+    }
+  }
+
   private canonItem(item: CreateOrderItemInput) {
     if (item.kind === "COLLECTION") return { kind: item.kind, collectionId: item.collectionId };
-    if (item.kind === "STANDARD") {
-      return {
-        kind: item.kind,
-        productId: item.productId,
-        skuId: item.skuId,
-        quantity: item.quantity,
-        collectionId: item.collectionId ?? "",
-      };
-    }
-    if (item.kind === "VARIANT") {
-      return {
-        kind: item.kind,
-        productId: item.productId,
-        pieceId: item.pieceId,
-        collectionId: item.collectionId ?? "",
-      };
-    }
-    return { kind: item.kind, productId: item.productId, collectionId: item.collectionId ?? "" };
+    return {
+      kind: item.kind,
+      productId: item.productId,
+      variantId: item.variantId ?? "",
+      quantity: item.quantity ?? 1,
+      collectionId: item.collectionId ?? "",
+    };
   }
 
   private orderFields(

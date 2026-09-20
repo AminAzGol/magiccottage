@@ -88,7 +88,7 @@ export function AdminArticleEditorPage({ articleId }: { articleId: string | null
   });
   const products = useQuery({
     queryKey: ["admin", "products"],
-    queryFn: () => api<ProductPick[]>("/admin/products"),
+    queryFn: () => api<ProductPick[]>("/admin/products/options"),
   });
 
   useEffect(() => {

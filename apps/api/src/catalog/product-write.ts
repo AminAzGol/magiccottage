@@ -1,5 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
 import type { UpsertProductInput } from "@magic-cottage/shared";
+import { createHash } from "crypto";
 import { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import { galleryInclude, syncGallery } from "./media";
 
@@ -11,9 +12,7 @@ const productWriteInclude = {
   collection: true,
   gallery: galleryInclude,
   tags: true,
-  options: { include: { values: true }, orderBy: { sortOrder: "asc" as const } },
-  skus: { include: { optionValues: true, media: true } },
-  pieces: { include: { media: true }, orderBy: { sortOrder: "asc" as const } },
+  variants: { include: { media: true }, orderBy: { sortOrder: "asc" as const } },
 };
 
 async function originConnect(tx: Tx, name: string) {
@@ -25,12 +24,37 @@ async function originConnect(tx: Tx, name: string) {
   return { connect: { id: origin.id } };
 }
 
+function tagSlugFromName(name: string) {
+  const ascii = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (ascii.length >= 2) return ascii.slice(0, 80);
+  const hash = createHash("sha256").update(name).digest("hex").slice(0, 10);
+  return `tag-${hash}`;
+}
+
+async function resolveTagIds(tx: Tx, dto: UpsertProductInput) {
+  const ids = new Set(dto.tagIds ?? []);
+  for (const name of dto.tagNames ?? []) {
+    const slug = tagSlugFromName(name);
+    const tag = await tx.tag.upsert({
+      where: { slug },
+      create: { slug, name: name.trim() },
+      update: { name: name.trim() },
+    });
+    ids.add(tag.id);
+  }
+  return [...ids];
+}
+
 async function imageMedia(tx: Tx, mediaId: string | null | undefined) {
-  if (!mediaId) return { mediaId: null, imageUrl: null as string | null };
+  if (!mediaId) return null;
   const media = await tx.media.findUnique({ where: { id: mediaId } });
   if (!media) throw new BadRequestException("رسانه پیدا نشد");
   if (media.kind !== "IMAGE") throw new BadRequestException("گونه فقط تصویر می‌پذیرد");
-  return { mediaId: media.id, imageUrl: media.url };
+  return media.id;
 }
 
 export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?: string) {
@@ -42,6 +66,12 @@ export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?:
     }
   }
 
+  const tagIds = await resolveTagIds(tx, dto);
+  const salePrice =
+    dto.salePriceToman != null && dto.salePriceToman > 0 && dto.salePriceToman < dto.priceToman
+      ? dto.salePriceToman
+      : null;
+
   const data = {
     slug: dto.slug,
     name: dto.name,
@@ -51,100 +81,54 @@ export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?:
     property: dto.property,
     weightGram: dto.weightGram,
     priceToman: dto.priceToman,
-    discountPercent: dto.discountPercent ?? null,
-    kind: dto.kind,
-    uniqueAvailable: dto.kind === "UNIQUE" ? dto.uniqueAvailable : true,
+    salePriceToman: salePrice,
+    status: dto.status,
+    skuCode: dto.skuCode?.trim() || null,
+    stock: dto.hasVariants ? 0 : dto.stock,
+    lowStockThreshold: dto.lowStockThreshold,
+    hasVariants: dto.hasVariants,
+    lengthCm: dto.lengthCm ?? null,
+    widthCm: dto.widthCm ?? null,
+    heightCm: dto.heightCm ?? null,
     isFeatured: dto.isFeatured,
-    isActive: dto.isActive,
     shelf: { connect: { id: dto.shelfId } },
     collection: dto.collectionId
       ? { connect: { id: dto.collectionId } }
       : existingId
         ? { disconnect: true }
         : undefined,
-    tags: dto.tagIds
+    tags: tagIds.length
       ? existingId
-        ? { set: dto.tagIds.map((id) => ({ id })) }
-        : { connect: dto.tagIds.map((id) => ({ id })) }
-      : undefined,
+        ? { set: tagIds.map((id) => ({ id })) }
+        : { connect: tagIds.map((id) => ({ id })) }
+      : existingId
+        ? { set: [] }
+        : undefined,
   } satisfies Prisma.ProductCreateInput | Prisma.ProductUpdateInput;
 
   const product = existingId
     ? await tx.product.update({ where: { id: existingId }, data })
     : await tx.product.create({ data: data as Prisma.ProductCreateInput });
 
-  await tx.productSku.deleteMany({ where: { productId: product.id } });
-  await tx.productOption.deleteMany({ where: { productId: product.id } });
-  await tx.productPiece.deleteMany({ where: { productId: product.id } });
+  await tx.productVariant.deleteMany({ where: { productId: product.id } });
 
-  if (dto.kind === "STANDARD") {
-    const options = dto.options ?? [];
-    const valueIds = new Map<string, string>();
-    for (const [optionIndex, option] of options.entries()) {
-      const created = await tx.productOption.create({
+  if (dto.hasVariants) {
+    const variants = dto.variants ?? [];
+    if (!variants.length) throw new BadRequestException("حداقل یک تنوع برای محصول چندتنوعی لازم است");
+    for (const [index, variant] of variants.entries()) {
+      const mediaId = await imageMedia(tx, variant.mediaId);
+      await tx.productVariant.create({
         data: {
+          ...(variant.id ? { id: variant.id } : {}),
           productId: product.id,
-          name: option.name,
-          sortOrder: optionIndex,
-          values: {
-            create: option.values.map((label, valueIndex) => ({
-              label,
-              sortOrder: valueIndex,
-            })),
-          },
-        },
-        include: { values: true },
-      });
-      for (const value of created.values) {
-        valueIds.set(`${option.name}:${value.label}`, value.id);
-      }
-    }
-
-    const skus = dto.skus?.length
-      ? dto.skus
-      : [{ values: [] as string[], stock: dto.stock ?? 0, isDefault: true, mediaId: null }];
-
-    const defaults = skus.filter((sku) => sku.isDefault);
-    if (skus.length && defaults.length !== 1) {
-      skus[0].isDefault = true;
-      for (let i = 1; i < skus.length; i++) skus[i].isDefault = false;
-    }
-
-    for (const sku of skus) {
-      const connect = sku.values
-        .map((label, index) => {
-          const option = options[index];
-          if (!option) return null;
-          return valueIds.get(`${option.name}:${label}`);
-        })
-        .filter((id): id is string => Boolean(id));
-      const image = await imageMedia(tx, sku.mediaId);
-      await tx.productSku.create({
-        data: {
-          productId: product.id,
-          stock: sku.stock,
-          isDefault: sku.isDefault,
-          mediaId: image.mediaId,
-          optionValues: connect.length ? { connect: connect.map((id) => ({ id })) } : undefined,
-        },
-      });
-    }
-  }
-
-  if (dto.kind === "VARIANT") {
-    const pieces = dto.pieces ?? [];
-    if (!pieces.length) throw new BadRequestException("دست‌کم یک گونه اضافه کنید");
-    for (const [index, piece] of pieces.entries()) {
-      const image = await imageMedia(tx, piece.mediaId);
-      await tx.productPiece.create({
-        data: {
-          productId: product.id,
-          name: piece.name,
-          attributes: piece.attributes as Prisma.InputJsonValue | undefined,
-          mediaId: image.mediaId,
-          imageUrl: image.imageUrl ?? piece.imageUrl ?? null,
-          isAvailable: piece.isAvailable,
+          label: variant.label,
+          colorHex: variant.colorHex ?? null,
+          skuCode: variant.skuCode?.trim() || null,
+          stock: variant.stock,
+          priceToman: variant.priceToman ?? null,
+          isActive: variant.isActive,
           sortOrder: index,
+          mediaId,
         },
       });
     }
@@ -157,3 +141,5 @@ export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?:
     include: productWriteInclude,
   });
 }
+
+export { productWriteInclude };

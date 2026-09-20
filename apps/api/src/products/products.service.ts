@@ -20,7 +20,7 @@ export class ProductsService {
   }
 
   async list(query: ProductQuery) {
-    const where: Prisma.ProductWhereInput = { isActive: true };
+    const where: Prisma.ProductWhereInput = { status: "ACTIVE" };
     if (query.q) {
       const raw = query.q.trim();
       const latin = toLatinDigits(raw);
@@ -30,7 +30,9 @@ export class ProductsService {
         const textSearch = variants.flatMap((term) => [
           { name: { contains: term, mode: "insensitive" as const } },
           { description: { contains: term, mode: "insensitive" as const } },
+          { skuCode: { contains: term, mode: "insensitive" as const } },
           { origin: { name: { contains: term, mode: "insensitive" as const } } },
+          { variants: { some: { skuCode: { contains: term, mode: "insensitive" as const } } } },
         ]);
         where.OR = UUID.test(latin) ? [...textSearch, { id: latin }] : textSearch;
       }
@@ -81,7 +83,7 @@ export class ProductsService {
   async priceBounds() {
     const STEP = 10_000;
     const agg = await this.prisma.product.aggregate({
-      where: { isActive: true },
+      where: { status: "ACTIVE" },
       _min: { priceToman: true },
       _max: { priceToman: true },
     });
@@ -96,7 +98,7 @@ export class ProductsService {
   async bySlug(slug: string) {
     const [product, promos] = await Promise.all([
       this.prisma.product.findFirst({
-        where: { slug, isActive: true },
+        where: { slug, status: "ACTIVE" },
         include: productCatalogInclude,
       }),
       this.activePromos(),
@@ -107,13 +109,13 @@ export class ProductsService {
 
   async related(slug: string) {
     const current = await this.prisma.product.findFirst({
-      where: { slug, isActive: true },
+      where: { slug, status: "ACTIVE" },
       select: { id: true, shelfId: true },
     });
     if (!current) return [];
     const [rows, promos] = await Promise.all([
       this.prisma.product.findMany({
-        where: { isActive: true, shelfId: current.shelfId, id: { not: current.id } },
+        where: { status: "ACTIVE", shelfId: current.shelfId, id: { not: current.id } },
         take: 4,
         include: productCatalogInclude,
       }),

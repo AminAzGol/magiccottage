@@ -22,6 +22,7 @@ export function applyPromotion(price: number, promo: PromoInput): number {
 export function computeSellPrice(input: {
   baseToman: number;
   discountPercent?: number | null;
+  salePriceToman?: number | null;
   promotions?: PromoInput[];
 }): {
   afterDiscount: number;
@@ -29,7 +30,10 @@ export function computeSellPrice(input: {
   compareAtToman: number | null;
   promotion: PromoInput | null;
 } {
-  const afterDiscount = applyDiscount(input.baseToman, input.discountPercent);
+  const afterDiscount =
+    input.salePriceToman != null && input.salePriceToman > 0 && input.salePriceToman < input.baseToman
+      ? input.salePriceToman
+      : applyDiscount(input.baseToman, input.discountPercent);
   let priceToman = afterDiscount;
   let promotion: PromoInput | null = null;
   for (const promo of input.promotions ?? []) {

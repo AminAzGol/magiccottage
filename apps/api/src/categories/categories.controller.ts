@@ -14,7 +14,7 @@ export class CategoriesController {
         gallery: galleryInclude,
         _count: {
           select: {
-            products: { where: { isActive: true } },
+            products: { where: { status: "ACTIVE" } },
             collections: { where: { isActive: true } },
           },
         },

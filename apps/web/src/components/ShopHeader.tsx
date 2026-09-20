@@ -6,7 +6,7 @@ import { formatNumberFa } from "@magic-cottage/shared";
 import { BasketIcon } from "./Icons";
 import { NavLink } from "./NavLink";
 import { ShopWordmark } from "./ShopWordmark";
-import { useCart, useCartReady } from "../lib/cart";
+import { cartLineQty, useCart, useCartReady } from "../lib/cart";
 
 const links = [
   { href: "/", label: "خانه" },
@@ -16,7 +16,7 @@ const links = [
 ];
 
 export function ShopHeader() {
-  const count = useCart((s) => s.items.reduce((sum, item) => sum + (item.kind === "STANDARD" ? item.quantity : 1), 0));
+  const count = useCart((s) => s.items.reduce((sum, item) => sum + cartLineQty(item), 0));
   const ready = useCartReady();
   const pathname = usePathname();
 

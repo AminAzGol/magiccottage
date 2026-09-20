@@ -1,5 +1,3 @@
 "use client";
 
-import { AdminProductsPage } from "@/views/admin/AdminProductsPage";
-
-export default AdminProductsPage;
+export { AdminProductsListPage as default } from "@/views/admin/products/AdminProductsListPage";

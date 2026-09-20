@@ -41,28 +41,38 @@ export function flattenGallery<T extends { gallery: GalleryJoin[] }>(row: T) {
   return { ...row, media, images: media, imageUrl: coverUrl(media) };
 }
 
+export function variantSummary(variants: Array<{ label: string; colorHex: string | null; isActive: boolean }>) {
+  const active = variants.filter((v) => v.isActive);
+  if (active.length === 0) return { label: null as string | null, colorHex: null as string | null, count: 0 };
+  if (active.length === 1) return { label: active[0].label, colorHex: active[0].colorHex, count: 1 };
+  return { label: "چند رنگ", colorHex: null, count: active.length };
+}
+
 export function flattenAdminProduct<
   T extends {
     origin: { name: string };
     gallery: GalleryJoin[];
-    skus: Array<{ media: MediaRow | null }>;
-    pieces: Array<{ media: MediaRow | null; imageUrl: string | null }>;
+    hasVariants: boolean;
+    stock: number;
+    lowStockThreshold: number;
+    variants: Array<{ label: string; colorHex: string | null; isActive: boolean; stock: number; media: MediaRow | null }>;
   },
 >(row: T) {
   const flat = flattenGallery(row);
+  const variants = row.variants.map((variant) => ({
+    ...variant,
+    media: presentMediaItem(variant.media),
+    imageUrl: variant.media?.url ?? null,
+  }));
+  const listedStock = row.hasVariants
+    ? variants.filter((v) => v.isActive).reduce((sum, v) => sum + v.stock, 0)
+    : row.stock;
   return {
     ...flat,
     origin: row.origin.name,
-    skus: row.skus.map((sku) => ({
-      ...sku,
-      media: presentMediaItem(sku.media),
-      imageUrl: sku.media?.url ?? null,
-    })),
-    pieces: row.pieces.map((piece) => ({
-      ...piece,
-      media: presentMediaItem(piece.media),
-      imageUrl: piece.media?.url ?? piece.imageUrl,
-    })),
+    variants,
+    listedStock,
+    variantSummary: variantSummary(variants),
   };
 }
 

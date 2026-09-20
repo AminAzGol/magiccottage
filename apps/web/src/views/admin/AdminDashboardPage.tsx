@@ -6,31 +6,24 @@ import { formatJalali, formatToman, ORDER_STATUS_LABELS, type OrderStatus } from
 import { api } from "../../lib/api";
 import type { Order } from "../../lib/types";
 
-type AdminProduct = {
-  id: string;
-  name: string;
-  kind: "UNIQUE" | "STANDARD" | "VARIANT";
-  uniqueAvailable: boolean;
-  isActive: boolean;
-  skus: { stock: number }[];
-  pieces: { isAvailable: boolean }[];
-};
-
-function isSoldOut(product: AdminProduct) {
-  if (product.kind === "UNIQUE") return !product.uniqueAvailable;
-  if (product.kind === "VARIANT") return product.pieces.every((piece) => !piece.isAvailable);
-  return product.skus.length === 0 || product.skus.every((sku) => sku.stock <= 0);
-}
+type ProductStats = { total: number; active: number; lowStock: number; outOfStock: number };
+type ProductOption = { id: string; name: string };
 
 export function AdminDashboardPage() {
-  const products = useQuery({ queryKey: ["admin", "products"], queryFn: () => api<AdminProduct[]>("/admin/products") });
+  const stats = useQuery({
+    queryKey: ["admin", "products", "stats"],
+    queryFn: () => api<ProductStats>("/admin/products/stats"),
+  });
+  const soldOut = useQuery({
+    queryKey: ["admin", "products", "sold-out"],
+    queryFn: () => api<{ items: ProductOption[] }>("/admin/products?stock=out&pageSize=10"),
+  });
   const orders = useQuery({ queryKey: ["admin", "orders"], queryFn: () => api<Order[]>("/admin/orders") });
 
-  const catalog = products.data ?? [];
   const ledger = orders.data ?? [];
-  const active = catalog.filter((item) => item.isActive).length;
-  const inactive = catalog.length - active;
-  const soldOut = catalog.filter(isSoldOut);
+  const active = stats.data?.active ?? 0;
+  const inactive = (stats.data?.total ?? 0) - active;
+  const soldOutItems = soldOut.data?.items ?? [];
   const pending = ledger.filter(
     (order) => order.status === "PENDING_REVIEW" || order.status === "AWAITING_PAYMENT",
   ).length;
@@ -83,12 +76,12 @@ export function AdminDashboardPage() {
       </div>
       <h2 className="admin-section-title">بدون موجودی</h2>
       <div className="admin-cards admin-cards--rows">
-        {soldOut.length === 0 ? <p className="admin-empty panel">همه کالاها موجودند.</p> : null}
-        {soldOut.map((product) => (
+        {soldOutItems.length === 0 ? <p className="admin-empty panel">همه کالاها موجودند.</p> : null}
+        {soldOutItems.map((product) => (
           <article key={product.id} className="admin-card admin-card--plain panel">
             <div className="admin-card-row">
               <strong>{product.name}</strong>
-              <span className="admin-badge is-off">{product.isActive ? "ناموجود" : "غیرفعال"}</span>
+              <span className="admin-badge is-off">ناموجود</span>
             </div>
           </article>
         ))}

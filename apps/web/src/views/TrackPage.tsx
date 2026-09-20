@@ -56,7 +56,7 @@ function orderPreview(order: Order) {
   const first = order.items[0];
   if (!first) return "بدون کالا";
   if (order.items.length === 1) {
-    return first.pieceName ? `${first.productName} — ${first.pieceName}` : first.productName;
+    return first.variantLabel ? `${first.productName} — ${first.variantLabel}` : first.productName;
   }
   return `${first.productName} و ${formatNumberFa(order.items.length - 1)} کالای دیگر`;
 }

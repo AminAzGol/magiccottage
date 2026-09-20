@@ -3,6 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import { JwtModule } from "@nestjs/jwt";
 import { AdminAuthController } from "./admin-auth.controller";
 import { AdminAuthService } from "./admin-auth.service";
+import { AdminProductsService } from "./admin-products.service";
 import { AdminController } from "./admin.controller";
 import { AdminMediaController } from "./admin-media.controller";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
@@ -23,6 +24,6 @@ import { NotificationsController } from "../notifications/notifications.controll
     }),
   ],
   controllers: [AdminAuthController, AdminController, AdminMediaController, NotificationsController],
-  providers: [AdminAuthService, JwtAuthGuard],
+  providers: [AdminAuthService, AdminProductsService, JwtAuthGuard],
 })
 export class AdminModule {}

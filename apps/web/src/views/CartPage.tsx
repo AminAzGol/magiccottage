@@ -12,6 +12,7 @@ import { ShopImage } from "../components/ShopImage";
 import { coverMedia, type MediaItem } from "../lib/media";
 import { StoryPlayer, VideoPoster } from "../components/MediaGallery";
 import { cartCollectionIds, cartLineKey, cartProductIds, useCart, useCartReady } from "../lib/cart";
+import { variantPrice } from "../lib/product-price";
 import type { CollectionDetail, Paginated, ProductCard } from "../lib/types";
 
 export function CartPage() {
@@ -64,50 +65,22 @@ export function CartPage() {
       }
       const product = byProduct.get(line.productId);
       if (!product) return null;
-      if (line.kind === "UNIQUE") {
-        return {
-          key,
-          line,
-          quantity: 1,
-          price: product.priceToman,
-          max: 1,
-          label: product.name,
-          href: `/product/${product.slug}`,
-          cover: coverMedia(product),
-          sub: "تک‌موجودی",
-        };
-      }
-      if (line.kind === "VARIANT") {
-        const piece = product.pieces.find((p) => p.id === line.pieceId);
-        if (!piece) return null;
-        return {
-          key,
-          line,
-          quantity: 1,
-          price: product.priceToman,
-          max: 1,
-          label: product.name,
-          href: `/product/${product.slug}`,
-          cover: piece.imageUrl
-            ? { id: piece.id, url: piece.imageUrl, alt: piece.name, kind: "IMAGE" as const }
-            : coverMedia(product),
-          sub: piece.name,
-        };
-      }
-      const sku = product.skus.find((s) => s.id === line.skuId);
-      if (!sku) return null;
+      if (line.kind !== "PRODUCT") return null;
+      const variant = line.variantId ? product.variants.find((v) => v.id === line.variantId) ?? null : null;
+      const max = variant ? variant.stock : product.stock;
+      const { price } = variantPrice(product, variant);
       return {
         key,
         line,
-        quantity: line.quantity,
-        price: product.priceToman,
-        max: Math.max(1, sku.stock),
+        quantity: line.quantity ?? 1,
+        price,
+        max: Math.max(1, max),
         label: product.name,
         href: `/product/${product.slug}`,
-        cover: sku.imageUrl
-          ? { id: sku.id, url: sku.imageUrl, alt: sku.label ?? product.name, kind: "IMAGE" as const }
+        cover: variant?.imageUrl
+          ? { id: variant.id, url: variant.imageUrl, alt: variant.label, kind: "IMAGE" as const }
           : coverMedia(product),
-        sub: sku.label || product.subtitle,
+        sub: variant?.label || product.subtitle,
       };
     })
     .filter((row): row is NonNullable<typeof row> => Boolean(row));
@@ -216,7 +189,7 @@ export function CartPage() {
                     </p>
                   </div>
                   <div className="cart-line-controls">
-                    {row.line.kind === "STANDARD" ? (
+                    {row.line.kind === "PRODUCT" ? (
                       <QtyStepper
                         value={row.quantity}
                         onChange={(next) => setQty(row.key, next)}

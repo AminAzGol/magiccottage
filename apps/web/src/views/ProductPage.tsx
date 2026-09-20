@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { formatNumberFa } from "@magic-cottage/shared";
+import { variantPrice } from "../lib/product-price";
 import { ProductPoster } from "../components/ProductPoster";
 import { ProductTile } from "../components/ProductTile";
 import { QtyStepper } from "../components/QtyStepper";
@@ -11,15 +12,15 @@ import { CheckIcon } from "../components/Icons";
 import { ShopImage } from "../components/ShopImage";
 import { PromoBadge } from "../components/PromoBadge";
 import { VideoPoster } from "../components/MediaGallery";
+import { ArticleMarkdown } from "../components/ArticleMarkdown";
 import { listingMedia } from "../lib/media";
 import { cartLineKey, useCart, useCartReady } from "../lib/cart";
-import type { ProductCard } from "../lib/types";
+import type { ProductCard, ProductVariant } from "../lib/types";
 
 function ProductPurchaseActions({
   size = "md",
   soldOut,
   showAdded,
-  uniqueInCart,
   buyDisabled,
   addLabel,
   stepper,
@@ -28,7 +29,6 @@ function ProductPurchaseActions({
   size?: "sm" | "md";
   soldOut: boolean;
   showAdded: boolean;
-  uniqueInCart: boolean;
   buyDisabled: boolean;
   addLabel: ReactNode;
   stepper: { value: number; max: number; label: string; onChange: (next: number) => void } | null;
@@ -52,8 +52,7 @@ function ProductPurchaseActions({
     <button
       type="button"
       className={`wax-seal${soldOut ? " is-sold-out" : ""}${showAdded ? " is-added" : ""}`}
-      disabled={buyDisabled && !uniqueInCart}
-      aria-pressed={uniqueInCart}
+      disabled={buyDisabled}
       onClick={onAdd}
     >
       {addLabel}
@@ -64,52 +63,43 @@ function ProductPurchaseActions({
 export function ProductPage({ product, related }: { product: ProductCard; related: ProductCard[] }) {
   const add = useCart((s) => s.add);
   const setCartQty = useCart((s) => s.setQty);
-  const remove = useCart((s) => s.remove);
   const items = useCart((s) => s.items);
   const cartReady = useCartReady();
   const [activeImage, setActiveImage] = useState(0);
   const [added, setAdded] = useState(false);
-  const [pickedValues, setPickedValues] = useState<Record<string, string>>({});
-  const [pickedPieces, setPickedPieces] = useState<string[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const activeVariants = useMemo(() => product.variants.filter((v) => v.isActive), [product.variants]);
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
+    product.selectedVariantId ?? activeVariants[0]?.id ?? null,
+  );
 
   useEffect(() => {
     setActiveImage(0);
     setAdded(false);
-    setPickedPieces([]);
-    const initial: Record<string, string> = {};
-    for (const option of product.options) {
-      const first = option.values[0];
-      if (first) initial[option.id] = first.id;
-    }
-    setPickedValues(initial);
-  }, [product.id, product.options]);
+    setSelectedVariantId(product.selectedVariantId ?? activeVariants[0]?.id ?? null);
+  }, [product.id, product.selectedVariantId, activeVariants]);
+
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const matchedSku = useMemo(() => {
-    if (product.kind !== "STANDARD") return product.skus[0] ?? null;
-    if (!product.options.length) return product.skus.find((sku) => sku.isDefault) ?? product.skus[0] ?? null;
-    const selected = product.options.map((option) => pickedValues[option.id]).filter(Boolean);
-    return (
-      product.skus.find(
-        (sku) =>
-          sku.optionValueIds.length === selected.length &&
-          selected.every((id) => sku.optionValueIds.includes(id)),
-      ) ?? null
-    );
-  }, [product, pickedValues]);
+  const selectedVariant = activeVariants.find((v) => v.id === selectedVariantId) ?? null;
+  const availableStock = selectedVariant ? selectedVariant.stock : product.stock;
+  const soldOut = availableStock < 1;
+  const threshold = product.lowStockThreshold ?? 5;
+  const { price: shownPrice, compareAt: shownCompareAt } = variantPrice(product, selectedVariant);
+  const off = discountPercent(shownPrice, shownCompareAt);
 
-  const availableStock =
-    product.kind === "STANDARD" ? (matchedSku?.stock ?? 0) : product.kind === "UNIQUE" ? (product.uniqueAvailable ? 1 : 0) : product.pieces.filter((p) => p.isAvailable).length;
-  const soldOut =
-    product.kind === "VARIANT"
-      ? product.pieces.every((piece) => !piece.isAvailable)
-      : availableStock < 1;
-  const variantQty = product.kind === "VARIANT" ? pickedPieces.length : 1;
-  const priceTimes = Math.max(1, variantQty);
-  const shownPrice = product.priceToman * priceTimes;
-  const shownCompareAt = product.compareAtToman != null ? product.compareAtToman * priceTimes : null;
-  const off = discountPercent(product.priceToman, product.compareAtToman);
+  const linePayload = {
+    kind: "PRODUCT" as const,
+    productId: product.id,
+    variantId: product.hasVariants ? selectedVariant?.id : undefined,
+    quantity: 1,
+  };
+  const cartLine =
+    cartReady && !soldOut
+      ? items.find((line) => line.kind === "PRODUCT" && cartLineKey(line) === cartLineKey(linePayload))
+      : undefined;
+  const cartQty = cartLine?.kind === "PRODUCT" ? cartLine.quantity ?? 1 : 0;
 
   function flashAdded() {
     setAdded(true);
@@ -117,64 +107,35 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
     timer.current = setTimeout(() => setAdded(false), 1800);
   }
 
-  const uniqueInCart =
-    cartReady &&
-    product.kind === "UNIQUE" &&
-    items.some((line) => line.kind === "UNIQUE" && line.productId === product.id);
-  const standardCartLine =
-    cartReady && product.kind === "STANDARD" && matchedSku
-      ? items.find((line) => line.kind === "STANDARD" && line.skuId === matchedSku.id)
-      : undefined;
-  const standardCartQty = standardCartLine?.kind === "STANDARD" ? standardCartLine.quantity : 0;
-
   function handleAdd() {
-    if (product.kind === "UNIQUE") {
-      if (uniqueInCart) {
-        remove(cartLineKey({ kind: "UNIQUE", productId: product.id }));
-        return;
-      }
-      add({ kind: "UNIQUE", productId: product.id });
-      return;
-    }
-    if (product.kind === "STANDARD") {
-      if (!matchedSku || matchedSku.stock < 1) return;
-      add({ kind: "STANDARD", productId: product.id, skuId: matchedSku.id, quantity: 1 });
-      return;
-    }
-    const chosen = product.pieces.filter((piece) => pickedPieces.includes(piece.id) && piece.isAvailable);
-    for (const piece of chosen) {
-      add({ kind: "VARIANT", productId: product.id, pieceId: piece.id });
-    }
-    if (chosen.length) {
-      setPickedPieces([]);
-      flashAdded();
-    }
+    if (soldOut) return;
+    if (product.hasVariants && !selectedVariant) return;
+    add({ ...linePayload, quantity: 1 });
+    flashAdded();
   }
 
   const gallery = listingMedia(product);
-  const skuCoverUrl = matchedSku?.imageUrl ?? null;
-  const skuCover =
-    skuCoverUrl
-      ? gallery.find((item) => item.url === skuCoverUrl) ?? {
-          id: matchedSku!.id,
-          url: skuCoverUrl,
-          alt: matchedSku?.label ?? product.name,
+  const variantCoverUrl = selectedVariant?.imageUrl ?? null;
+  const variantCover =
+    variantCoverUrl
+      ? gallery.find((item) => item.url === variantCoverUrl) ?? {
+          id: selectedVariant!.id,
+          url: variantCoverUrl,
+          alt: selectedVariant?.label ?? product.name,
           kind: "IMAGE" as const,
         }
       : null;
-  const displayMedia = skuCover && !gallery.some((item) => item.url === skuCover.url) ? [skuCover, ...gallery] : gallery;
+  const displayMedia =
+    variantCover && !gallery.some((item) => item.url === variantCover.url) ? [variantCover, ...gallery] : gallery;
 
   useEffect(() => {
-    if (!skuCoverUrl) return;
-    const index = displayMedia.findIndex((item) => item.url === skuCoverUrl);
+    if (!variantCoverUrl) return;
+    const index = displayMedia.findIndex((item) => item.url === variantCoverUrl);
     if (index >= 0) setActiveImage(index);
-  }, [matchedSku?.id, skuCoverUrl]);
+  }, [selectedVariant?.id, variantCoverUrl, displayMedia]);
 
-  const canAdd =
-    product.kind === "VARIANT" ? pickedPieces.length > 0 : !soldOut && (product.kind !== "STANDARD" || Boolean(matchedSku && matchedSku.stock >= 1));
-
-  const buyDisabled = !canAdd || soldOut;
-  const showAdded = uniqueInCart || (product.kind === "VARIANT" && added);
+  const buyDisabled = soldOut || (product.hasVariants && !selectedVariant);
+  const showAdded = added || cartQty > 0;
   const addLabel = soldOut ? (
     "ناموجود"
   ) : showAdded ? (
@@ -182,22 +143,17 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
       <CheckIcon />
       افزوده شد
     </>
-  ) : product.kind === "VARIANT" ? (
-    "افزودن گونه‌های انتخاب‌شده"
   ) : (
     "افزودن به سبد"
   );
+
   const purchaseStepper =
-    product.kind === "STANDARD" && !soldOut && standardCartQty > 0 && matchedSku
+    !soldOut && cartQty > 0
       ? {
-          value: standardCartQty,
+          value: cartQty,
           max: Math.max(1, availableStock),
           label: `تعداد ${product.name}`,
-          onChange: (next: number) =>
-            setCartQty(
-              cartLineKey({ kind: "STANDARD", productId: product.id, skuId: matchedSku.id, quantity: 1 }),
-              next,
-            ),
+          onChange: (next: number) => setCartQty(cartLineKey(linePayload), next),
         }
       : null;
 
@@ -253,78 +209,53 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
           </div>
 
           <p className={`stock-line${soldOut ? " is-out" : ""}`}>
-            {product.kind === "UNIQUE"
-              ? soldOut
-                ? "این قلم یکتا فروخته شده"
-                : "فقط یک عدد از این قلم در قفسه است"
-              : product.kind === "VARIANT"
-                ? soldOut
-                  ? "هیچ گونه‌ای در قفسه نیست"
-                  : `${formatNumberFa(availableStock)} گونه در قفسه است`
-                : soldOut
-                  ? "این قلم فعلاً در قفسه نیست"
-                  : availableStock <= 3
-                    ? `تنها ${formatNumberFa(availableStock)} عدد در قفسه مانده`
-                    : `${formatNumberFa(availableStock)} عدد در قفسه موجود است`}
+            {soldOut
+              ? "این قلم فعلاً در قفسه نیست"
+              : availableStock <= threshold
+                ? `تنها ${formatNumberFa(availableStock)} عدد در قفسه مانده`
+                : `${formatNumberFa(availableStock)} عدد در قفسه موجود است`}
           </p>
 
-          {product.kind === "STANDARD" && product.options.length > 0 ? (
+          {product.hasVariants && activeVariants.length > 0 ? (
             <div className="option-picks">
-              {product.options.map((option) => (
-                <fieldset key={option.id} className="option-row">
-                  <legend>{option.name}</legend>
-                  <div className="chip-row">
-                    {option.values.map((value) => (
-                      <button
-                        key={value.id}
-                        type="button"
-                        className={`chip${pickedValues[option.id] === value.id ? " is-on" : ""}`}
-                        onClick={() => setPickedValues((prev) => ({ ...prev, [option.id]: value.id }))}
-                      >
-                        {value.label}
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
-              ))}
+              <fieldset className="option-row">
+                <legend>تنوع</legend>
+                <div className="chip-row">
+                  {activeVariants.map((variant) => (
+                    <button
+                      key={variant.id}
+                      type="button"
+                      className={`chip${selectedVariantId === variant.id ? " is-on" : ""}`}
+                      disabled={variant.stock < 1}
+                      onClick={() => setSelectedVariantId(variant.id)}
+                    >
+                      {variant.colorHex ? (
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            display: "inline-block",
+                            width: 12,
+                            height: 12,
+                            borderRadius: "50%",
+                            marginInlineEnd: 6,
+                            verticalAlign: "middle",
+                            backgroundColor: variant.colorHex,
+                            border: "1px solid rgba(0,0,0,0.15)",
+                          }}
+                        />
+                      ) : null}
+                      {variant.label}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
             </div>
-          ) : null}
-
-          {product.kind === "VARIANT" ? (
-            <ul className="piece-list">
-              {product.pieces.map((piece) => (
-                <li key={piece.id}>
-                  <label className={`piece-card${!piece.isAvailable ? " is-out" : ""}`}>
-                    <input
-                      type="checkbox"
-                      disabled={!piece.isAvailable}
-                      checked={pickedPieces.includes(piece.id)}
-                      onChange={() =>
-                        setPickedPieces((prev) =>
-                          prev.includes(piece.id) ? prev.filter((id) => id !== piece.id) : [...prev, piece.id],
-                        )
-                      }
-                    />
-                    {piece.imageUrl ? (
-                      <span className="piece-thumb">
-                        <ShopImage src={piece.imageUrl} alt="" sizes="56px" />
-                      </span>
-                    ) : null}
-                    <span>
-                      <strong>{piece.name}</strong>
-                      <small>{piece.isAvailable ? "موجود" : "فروخته‌شده"}</small>
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
           ) : null}
 
           <div className="buy-row">
             <ProductPurchaseActions
               soldOut={soldOut}
               showAdded={showAdded}
-              uniqueInCart={uniqueInCart}
               buyDisabled={buyDisabled}
               addLabel={addLabel}
               stepper={purchaseStepper}
@@ -334,7 +265,7 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
 
           <section className="lore">
             <h2>روایت این قلم</h2>
-            <p>{product.description}</p>
+            <ArticleMarkdown markdown={product.description} media={product.media ?? product.images ?? []} />
           </section>
 
           {product.tags.length > 0 ? (
@@ -375,7 +306,6 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
           size="sm"
           soldOut={soldOut}
           showAdded={showAdded}
-          uniqueInCart={uniqueInCart}
           buyDisabled={buyDisabled}
           addLabel={addLabel}
           stepper={purchaseStepper}

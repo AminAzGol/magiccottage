@@ -62,6 +62,15 @@ export function ProductPoster({
           <dt>وزن</dt>
           <dd>{formatNumberFa(product.weightGram)} گرم</dd>
         </div>
+        {product.lengthCm && product.widthCm && product.heightCm ? (
+          <div>
+            <dt>ابعاد</dt>
+            <dd>
+              {formatNumberFa(product.lengthCm)} × {formatNumberFa(product.widthCm)} ×{" "}
+              {formatNumberFa(product.heightCm)} سانتی‌متر
+            </dd>
+          </div>
+        ) : null}
       </dl>
       <footer className="poster-footer">
         <span aria-hidden="true">☾</span>

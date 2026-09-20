@@ -56,7 +56,7 @@ export function AdminCollectionsPage() {
     queryFn: () => api<AdminCollection[]>("/admin/collections"),
   });
   const shelves = useQuery({ queryKey: ["admin", "categories"], queryFn: () => api<Category[]>("/admin/categories") });
-  const products = useQuery({ queryKey: ["admin", "products"], queryFn: () => api<ProductPick[]>("/admin/products") });
+  const products = useQuery({ queryKey: ["admin", "products", "options"], queryFn: () => api<ProductPick[]>("/admin/products/options") });
 
   const filtered = (list.data ?? []).filter((item) => {
     if (shelfFilter !== "all" && item.shelfId !== shelfFilter) return false;

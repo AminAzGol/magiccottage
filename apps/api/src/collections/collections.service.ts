@@ -74,7 +74,7 @@ export class CollectionsService {
         include: {
           shelf: { select: { id: true, slug: true, name: true } },
           gallery: galleryInclude,
-          products: { where: { isActive: true }, include: productCatalogInclude },
+          products: { where: { status: "ACTIVE" }, include: productCatalogInclude },
         },
       }),
       this.promos(),
@@ -91,7 +91,7 @@ export class CollectionsService {
         include: {
           shelf: { select: { id: true, slug: true, name: true } },
           gallery: galleryInclude,
-          products: { where: { isActive: true }, include: productCatalogInclude },
+          products: { where: { status: "ACTIVE" }, include: productCatalogInclude },
         },
       }),
       this.promos(),

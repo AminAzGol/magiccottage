@@ -24,6 +24,7 @@ import { ShopImage } from "../components/ShopImage";
 import { coverMedia, type MediaItem } from "../lib/media";
 import { StoryPlayer, VideoPoster } from "../components/MediaGallery";
 import { useCart, useCartReady, cartLineKey, cartProductIds, cartCollectionIds } from "../lib/cart";
+import { variantPrice } from "../lib/product-price";
 import { useCustomerSession } from "../lib/customer";
 import { identifyPosthogByPhone } from "../lib/posthog";
 import { usePosthogIdentifyPhone } from "../lib/use-posthog-identify";
@@ -147,11 +148,19 @@ export function CheckoutPage() {
           : null;
       }
       const product = byId.get(line.productId);
-      if (!product) return null;
-      if (line.kind === "STANDARD") {
-        return { key, name: product.name, quantity: line.quantity, price: product.priceToman, cover: coverMedia(product) };
-      }
-      return { key, name: product.name, quantity: 1, price: product.priceToman, cover: coverMedia(product) };
+      if (!product || line.kind !== "PRODUCT") return null;
+      const variant = line.variantId ? product.variants.find((v) => v.id === line.variantId) ?? null : null;
+      const { price } = variantPrice(product, variant);
+      const name = variant ? `${product.name} — ${variant.label}` : product.name;
+      return {
+        key,
+        name,
+        quantity: line.quantity ?? 1,
+        price,
+        cover: variant?.imageUrl
+          ? { id: variant.id, url: variant.imageUrl, alt: variant.label, kind: "IMAGE" as const }
+          : coverMedia(product),
+      };
     })
     .filter((row): row is NonNullable<typeof row> => Boolean(row));
   const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);

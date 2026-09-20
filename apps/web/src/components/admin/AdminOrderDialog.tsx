@@ -21,13 +21,14 @@ import type { Order } from "../../lib/types";
 import { AdminSheet } from "./AdminSheet";
 import { AdminSearchPick } from "./AdminSearchPick";
 
+type AdminProductOption = { id: string; name: string };
 type AdminProduct = {
   id: string;
   name: string;
   slug?: string;
-  kind: "UNIQUE" | "STANDARD" | "VARIANT";
-  skus: { id: string; stock: number; optionValues: { label: string }[] }[];
-  pieces: { id: string; name: string; isAvailable: boolean }[];
+  hasVariants: boolean;
+  stock: number;
+  variants: { id: string; label: string; stock: number; isActive: boolean }[];
 };
 
 type AdminCollection = { id: string; name: string; slug?: string; isActive: boolean };
@@ -37,19 +38,20 @@ type DraftItem = { key: string; line: CreateOrderItemInput; label: string };
 
 function storedToInput(item: OrderItem): CreateOrderItemInput | null {
   const collectionId = item.collectionId ?? undefined;
-  if (item.pieceId && item.productId) {
-    return { kind: "VARIANT", productId: item.productId, pieceId: item.pieceId, collectionId };
+  if (item.productId) {
+    return {
+      kind: "PRODUCT",
+      productId: item.productId,
+      variantId: item.variantId ?? undefined,
+      quantity: item.quantity,
+      collectionId,
+    };
   }
-  if (item.skuId && item.productId) {
-    return { kind: "STANDARD", productId: item.productId, skuId: item.skuId, quantity: item.quantity, collectionId };
-  }
-  if (item.productId) return { kind: "UNIQUE", productId: item.productId, collectionId };
   return null;
 }
 
 function itemLabel(item: OrderItem) {
-  const variant = item.pieceName || item.skuLabel;
-  return variant ? `${item.productName} — ${variant}` : item.productName;
+  return item.variantLabel ? `${item.productName} — ${item.variantLabel}` : item.productName;
 }
 
 function draftsFromOrder(order: Order): DraftItem[] {
@@ -134,13 +136,17 @@ export function AdminOrderDialog({
   const [form, setForm] = useState(() => (order ? formFromOrder(order) : null));
   const [nextStatus, setNextStatus] = useState<OrderStatus>("PENDING_REVIEW");
   const [addProductId, setAddProductId] = useState("");
-  const [addSkuId, setAddSkuId] = useState("");
-  const [addPieceId, setAddPieceId] = useState("");
+  const [addVariantId, setAddVariantId] = useState("");
 
   const products = useQuery({
-    queryKey: ["admin", "products"],
-    queryFn: () => api<AdminProduct[]>("/admin/products"),
+    queryKey: ["admin", "products", "options"],
+    queryFn: () => api<AdminProductOption[]>("/admin/products/options"),
     enabled: Boolean(order),
+  });
+  const productDetail = useQuery({
+    queryKey: ["admin", "products", addProductId],
+    queryFn: () => api<AdminProduct>(`/admin/products/${addProductId}`),
+    enabled: Boolean(order) && Boolean(addProductId),
   });
   const collections = useQuery({
     queryKey: ["admin", "collections"],
@@ -156,14 +162,13 @@ export function AdminOrderDialog({
   useEffect(() => {
     setSaveError(null);
     setAddProductId("");
-    setAddSkuId("");
-    setAddPieceId("");
+    setAddVariantId("");
     setForm(order ? formFromOrder(order) : null);
     setNextStatus((order?.status as OrderStatus | undefined) ?? "PENDING_REVIEW");
   }, [order?.id, panel]);
 
   const cities = useMemo(() => citiesOf(form?.province ?? ""), [form?.province]);
-  const selected = (products.data ?? []).find((product) => product.id === addProductId);
+  const selected = productDetail.data;
 
   if (!order) return null;
 
@@ -381,19 +386,19 @@ export function AdminOrderDialog({
                   <span>
                     {item.label}
                     {item.line.kind === "COLLECTION" ? <small> — خرید کل مجموعه</small> : null}
-                    {item.line.kind === "STANDARD" ? (
+                    {item.line.kind === "PRODUCT" ? (
                       <input
                         className="admin-order-qty"
                         type="number"
                         min={1}
                         max={99}
-                        value={item.line.quantity}
+                        value={item.line.quantity ?? 1}
                         onChange={(e) => {
                           const quantity = Math.max(1, Math.min(99, Number(e.target.value) || 1));
                           setForm({
                             ...form,
                             items: form.items.map((row) =>
-                              row.key === item.key && row.line.kind === "STANDARD"
+                              row.key === item.key && row.line.kind === "PRODUCT"
                                 ? { ...row, line: { ...row.line, quantity } }
                                 : row,
                             ),
@@ -422,71 +427,48 @@ export function AdminOrderDialog({
               options={(products.data ?? []).map((product) => ({
                 value: product.id,
                 label: product.name,
-                keywords: product.slug,
+                keywords: product.name,
               }))}
               values={addProductId ? [addProductId] : []}
               onChange={(ids) => {
                 const id = ids[0] ?? "";
                 setAddProductId(id);
-                setAddSkuId("");
-                setAddPieceId("");
-                const product = (products.data ?? []).find((row) => row.id === id);
-                if (product?.kind === "UNIQUE") {
-                  addDraft({ kind: "UNIQUE", productId: product.id }, product.name);
-                  setAddProductId("");
-                }
+                setAddVariantId("");
               }}
               placeholder="جستجوی کالا"
             />
           </div>
-          {selected?.kind === "STANDARD" ? (
+          {selected?.hasVariants ? (
             <label className="form-row form-row--wide">
-              ترکیب
-              <select value={addSkuId} onChange={(e) => setAddSkuId(e.target.value)}>
-                <option value="">SKU</option>
-                {selected.skus.map((sku) => (
-                  <option key={sku.id} value={sku.id}>
-                    {sku.optionValues.map((value) => value.label).join(" / ") || "پیش‌فرض"} ({sku.stock})
+              تنوع
+              <select value={addVariantId} onChange={(e) => setAddVariantId(e.target.value)}>
+                <option value="">انتخاب تنوع</option>
+                {selected.variants.filter((v) => v.isActive && v.stock > 0).map((variant) => (
+                  <option key={variant.id} value={variant.id}>
+                    {variant.label} ({variant.stock})
                   </option>
                 ))}
               </select>
             </label>
           ) : null}
-          {selected?.kind === "VARIANT" ? (
-            <label className="form-row form-row--wide">
-              گونه
-              <select value={addPieceId} onChange={(e) => setAddPieceId(e.target.value)}>
-                <option value="">گونه</option>
-                {selected.pieces.filter((piece) => piece.isAvailable).map((piece) => (
-                  <option key={piece.id} value={piece.id}>{piece.name}</option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          {selected && selected.kind !== "UNIQUE" ? (
+          {selected ? (
             <button
               type="button"
               className="admin-ghost"
               onClick={() => {
                 if (!selected) return;
-                let extra: CreateOrderItemInput | null = null;
-                let label = selected.name;
-                if (selected.kind === "STANDARD" && addSkuId) {
-                  extra = { kind: "STANDARD", productId: selected.id, skuId: addSkuId, quantity: 1 };
-                  const sku = selected.skus.find((row) => row.id === addSkuId);
-                  const skuLabel = sku?.optionValues.map((value) => value.label).join(" / ");
-                  if (skuLabel) label = `${selected.name} — ${skuLabel}`;
-                }
-                if (selected.kind === "VARIANT" && addPieceId) {
-                  extra = { kind: "VARIANT", productId: selected.id, pieceId: addPieceId };
-                  const piece = selected.pieces.find((row) => row.id === addPieceId);
-                  if (piece) label = `${selected.name} — ${piece.name}`;
-                }
-                if (!extra) return;
+                if (selected.hasVariants && !addVariantId) return;
+                const variant = selected.variants.find((row) => row.id === addVariantId);
+                const extra: CreateOrderItemInput = {
+                  kind: "PRODUCT",
+                  productId: selected.id,
+                  variantId: selected.hasVariants ? addVariantId : undefined,
+                  quantity: 1,
+                };
+                const label = variant ? `${selected.name} — ${variant.label}` : selected.name;
                 addDraft(extra, label);
                 setAddProductId("");
-                setAddSkuId("");
-                setAddPieceId("");
+                setAddVariantId("");
               }}
             >
               افزودن کالا
