@@ -43,8 +43,8 @@ import {
 
 const productInclude = {
   origin: true,
-  shelf: true,
-  collection: true,
+  shelves: true,
+  collections: true,
   gallery: galleryInclude,
   tags: true,
   options: { include: { values: true }, orderBy: { sortOrder: "asc" as const } },
@@ -75,6 +75,16 @@ export class AdminController {
       include: productInclude,
     });
     return rows.map(flattenAdminProduct);
+  }
+
+  @Get("products/:id")
+  async product(@Param("id") id: string) {
+    const row = await this.prisma.product.findUnique({
+      where: { id },
+      include: productInclude,
+    });
+    if (!row) throw new NotFoundException("کالا پیدا نشد");
+    return flattenAdminProduct(row);
   }
 
   @Post("products")
@@ -172,9 +182,6 @@ export class AdminController {
   ) {
     const { productIds, mediaIds, ...data } = dto;
     const row = await this.prisma.$transaction(async (tx) => {
-      if (productIds) {
-        await tx.product.updateMany({ where: { collectionId: id }, data: { collectionId: null } });
-      }
       await tx.collection.update({
         where: { id },
         data: {

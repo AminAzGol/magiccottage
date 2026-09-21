@@ -1,3 +1,5 @@
+import { formatIssueLine } from "@magic-cottage/shared";
+
 const TOKEN_KEY = "cottage-admin-token";
 const CUSTOMER_TOKEN_KEY = "cottage-customer-token";
 
@@ -26,25 +28,45 @@ export function clearCustomerToken() {
 }
 
 export class ApiError extends Error {
+  details: string[];
+
   constructor(
     message: string,
     public status: number,
     public body?: unknown,
   ) {
-    super(message);
+    const details = issueMessages(body);
+    super(details.length ? details.join("، ") : message);
+    this.details = details.length ? details : message ? [message] : [];
   }
 }
 
-function issueMessages(data: unknown): string[] {
+function unwrapIssues(data: unknown): unknown[] {
   if (!data || typeof data !== "object") return [];
   const row = data as { issues?: unknown; message?: unknown };
-  const raw = Array.isArray(row.issues)
-    ? row.issues
-    : row.message && typeof row.message === "object" && Array.isArray((row.message as { issues?: unknown }).issues)
-      ? (row.message as { issues: unknown[] }).issues
-      : [];
-  return raw
-    .map((issue) => (issue && typeof issue === "object" && "message" in issue ? String((issue as { message: unknown }).message) : ""))
+  if (Array.isArray(row.issues)) return row.issues;
+  if (row.message && typeof row.message === "object") {
+    const inner = row.message as { issues?: unknown };
+    if (Array.isArray(inner.issues)) return inner.issues;
+  }
+  return [];
+}
+
+function issueMessages(data: unknown): string[] {
+  return unwrapIssues(data)
+    .map((issue) => {
+      if (typeof issue === "string") return issue;
+      if (!issue || typeof issue !== "object") return "";
+      const row = issue as { label?: unknown; field?: unknown; path?: unknown; message?: unknown };
+      const message = typeof row.message === "string" ? row.message.trim() : "";
+      if (!message) return "";
+      return formatIssueLine({
+        label: typeof row.label === "string" ? row.label : undefined,
+        field: typeof row.field === "string" ? row.field : undefined,
+        path: typeof row.path === "string" ? row.path : undefined,
+        message,
+      });
+    })
     .filter(Boolean);
 }
 

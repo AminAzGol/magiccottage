@@ -495,10 +495,14 @@ h3 {
   text-align: center;
 }
 
-.panel .notice {
-  border-color: rgb(122 88 44 / 35%);
-  background: rgb(122 88 44 / 10%);
-  color: var(--muted-ink);
+.panel .notice ul {
+  margin: 0;
+  padding-inline-start: 1.2em;
+  text-align: start;
+}
+
+.panel .notice li + li {
+  margin-top: 4px;
 }
 
 .notice--warn {
@@ -1893,13 +1897,6 @@ h3 {
   align-items: start;
 }
 
-.thumb-strip {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 12px;
-}
-
 .thumb-button {
   position: relative;
   width: 62px;
@@ -3050,43 +3047,137 @@ h3 {
 
 .piece-list {
   display: grid;
-  gap: 8px;
-  margin: 0 0 14px;
+  gap: 10px;
+  margin: 14px 0;
   padding: 0;
   list-style: none;
 }
 
-.piece-card {
-  display: flex;
+.piece-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
-  padding: 8px;
-  border: 1px solid rgb(216 179 102 / 35%);
-  border-radius: 12px;
-  cursor: pointer;
-}
-
-.piece-card.is-out {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.piece-thumb {
-  position: relative;
-  width: 56px;
-  height: 56px;
+  gap: 8px;
+  padding: 7px;
   overflow: hidden;
-  border-radius: 8px;
+  border: 1px solid rgb(216 179 102 / 40%);
+  border-radius: 14px;
+  background: rgb(255 248 230 / 42%);
 }
 
-.piece-thumb img {
+.piece-row.is-on {
+  border-color: var(--gold-light);
+  background: rgb(221 186 103 / 18%);
+  box-shadow: 0 0 0 2px rgb(216 179 102 / 22%);
+}
+
+.piece-row.is-out {
+  opacity: 0.55;
+}
+
+.piece-media,
+.piece-media.is-empty {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--night-blue);
+}
+
+.piece-media {
+  cursor: zoom-in;
+}
+
+.piece-media.is-empty {
+  display: grid;
+  place-items: center;
+  color: var(--gold-light);
+  font-size: 1.1rem;
+}
+
+.piece-media img,
+.piece-media video {
   object-fit: cover;
 }
 
-.piece-card small {
+.piece-media-hint {
+  position: absolute;
+  z-index: 2;
+  right: 5px;
+  bottom: 5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgb(42 28 22 / 72%);
+  color: #f8e7c2;
+  pointer-events: none;
+}
+
+.piece-media .media-play svg {
+  width: 22px;
+  height: 22px;
+}
+
+.piece-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.piece-pick:disabled {
+  cursor: not-allowed;
+}
+
+.piece-copy {
+  min-width: 0;
+}
+
+.piece-copy strong {
   display: block;
-  color: var(--muted-ink);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.piece-copy small {
+  display: block;
+  margin-top: 2px;
+  color: var(--moss);
   font-size: 0.75rem;
+}
+
+.piece-row.is-out .piece-copy small {
+  color: var(--danger);
+}
+
+.piece-check {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid rgb(161 111 44 / 55%);
+  border-radius: 999px;
+  background: rgb(255 248 230 / 70%);
+  color: #f8e7c8;
+}
+
+.piece-check.is-on {
+  border-color: var(--wine);
+  background: var(--wine);
 }
 
 .collection-hero {
@@ -3134,7 +3225,10 @@ h3 {
 
 .collection-hero-art .media-carousel,
 .collection-hero-art .media-image-btn,
-.collection-hero-art .media-video {
+.collection-hero-art .media-video,
+.poster-portrait .media-carousel,
+.poster-portrait .media-image-btn,
+.poster-portrait .media-video {
   inset: 0;
   width: 100%;
   height: 100%;
@@ -3142,7 +3236,9 @@ h3 {
 }
 
 .collection-hero-art img,
-.collection-hero-art video {
+.collection-hero-art video,
+.poster-portrait img,
+.poster-portrait video {
   inset: 0;
   width: 100%;
   height: 100%;
@@ -3197,7 +3293,8 @@ button.media-video {
 .poster-portrait video,
 .cart-thumb video,
 .summary-item-thumb video,
-.thumb-button video {
+.thumb-button video,
+.piece-media video {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -3226,7 +3323,8 @@ button.media-video {
 }
 
 .thumb-button .media-play svg,
-.cart-thumb .media-play svg {
+.cart-thumb .media-play svg,
+.piece-media .media-play svg {
   width: 22px;
   height: 22px;
 }

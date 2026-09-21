@@ -1,6 +1,6 @@
 import { computeSellPrice, isPromotionLive, type PromoInput } from "@magic-cottage/shared";
 import type { ProductKind } from "../generated/prisma/client.js";
-import { coverUrl, galleryInclude, presentMedia, type GalleryJoin } from "./media";
+import { coverUrl, galleryInclude, presentMedia, presentMediaItem, type GalleryJoin } from "./media";
 
 export type PromoRow = {
   title: string;
@@ -43,16 +43,17 @@ export type ProductRecord = {
   origin: { name: string };
   property: string;
   weightGram: number;
+  lengthCm: number | null;
+  widthCm: number | null;
+  heightCm: number | null;
   priceToman: number;
   discountPercent: number | null;
   kind: ProductKind;
   uniqueAvailable: boolean;
   isFeatured: boolean;
   isActive: boolean;
-  shelfId: string;
-  collectionId: string | null;
-  shelf: { id: string; slug: string; name: string };
-  collection: { id: string; slug: string; name: string } | null;
+  shelves: { id: string; slug: string; name: string }[];
+  collections: { id: string; slug: string; name: string }[];
   gallery: GalleryJoin[];
   tags: { id: string; slug: string; name: string }[];
   options: Option[];
@@ -62,8 +63,8 @@ export type ProductRecord = {
 
 export const productCatalogInclude = {
   origin: { select: { name: true } },
-  shelf: { select: { id: true, slug: true, name: true } },
-  collection: { select: { id: true, slug: true, name: true } },
+  shelves: { select: { id: true, slug: true, name: true } },
+  collections: { select: { id: true, slug: true, name: true } },
   gallery: galleryInclude,
   tags: { select: { id: true, slug: true, name: true } },
   options: {
@@ -78,12 +79,17 @@ export function livePromos(rows: PromoRow[], now = new Date()): PromoRow[] {
   return rows.filter((row) => isPromotionLive(row, now));
 }
 
-export function inheritedPromos(product: { shelfId: string; collectionId: string | null }, promos: PromoRow[]): PromoInput[] {
+export function inheritedPromos(
+  product: { shelves: { id: string }[]; collections: { id: string }[] },
+  promos: PromoRow[],
+): PromoInput[] {
+  const shelfIds = new Set(product.shelves.map((shelf) => shelf.id));
+  const collectionIds = new Set(product.collections.map((collection) => collection.id));
   return livePromos(promos)
     .filter(
       (promo) =>
-        promo.shelfId === product.shelfId ||
-        (product.collectionId && promo.collectionId === product.collectionId),
+        (promo.shelfId && shelfIds.has(promo.shelfId)) ||
+        (promo.collectionId && collectionIds.has(promo.collectionId)),
     )
     .map((promo) => ({ title: promo.title, percent: promo.percent, amountToman: promo.amountToman }));
 }
@@ -135,6 +141,9 @@ export function presentProduct(product: ProductRecord, promos: PromoRow[]) {
     origin: product.origin.name,
     property: product.property,
     weightGram: product.weightGram,
+    lengthCm: product.lengthCm,
+    widthCm: product.widthCm,
+    heightCm: product.heightCm,
     kind: product.kind,
     discountPercent: product.discountPercent,
     uniqueAvailable: product.uniqueAvailable,
@@ -144,8 +153,10 @@ export function presentProduct(product: ProductRecord, promos: PromoRow[]) {
     promotion: priced.promotion,
     stock,
     soldOut,
-    shelf: product.shelf,
-    collection: product.collection,
+    shelves: product.shelves,
+    collections: product.collections,
+    shelf: product.shelves[0] ?? null,
+    collection: product.collections[0] ?? null,
     media,
     images: media,
     imageUrl: coverUrl(media),
@@ -167,6 +178,7 @@ export function presentProduct(product: ProductRecord, promos: PromoRow[]) {
       id: piece.id,
       name: piece.name,
       attributes: piece.attributes,
+      media: presentMediaItem(piece.media),
       imageUrl: piece.media?.url ?? piece.imageUrl,
       isAvailable: piece.isAvailable,
       sortOrder: piece.sortOrder,

@@ -16,6 +16,9 @@ export type ProductCard = {
   origin: string;
   property: string;
   weightGram: number;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
   kind: ProductKind;
   discountPercent: number | null;
   uniqueAvailable: boolean;
@@ -26,8 +29,10 @@ export type ProductCard = {
   promotion: PromoBadge | null;
   stock: number;
   soldOut: boolean;
-  shelf: { id: string; slug: string; name: string };
+  shelf: { id: string; slug: string; name: string } | null;
   collection: { id: string; slug: string; name: string } | null;
+  shelves?: { id: string; slug: string; name: string }[];
+  collections?: { id: string; slug: string; name: string }[];
   media?: MediaItem[];
   images: MediaItem[];
   imageUrl?: string | null;
@@ -38,6 +43,7 @@ export type ProductCard = {
     id: string;
     name: string;
     attributes: unknown;
+    media?: MediaItem | null;
     imageUrl: string | null;
     isAvailable: boolean;
     sortOrder: number;

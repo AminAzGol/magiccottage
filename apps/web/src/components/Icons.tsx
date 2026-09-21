@@ -103,6 +103,21 @@ export function PlayIcon({ className }: IconProps) {
   );
 }
 
+export function ExpandIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+      <path
+        d="M9 5H5v4M15 5h4v4M9 19H5v-4M15 19h4v-4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 /** Small botanical corner reused from the ornament sprite to keep tiles on-theme. */
 export function TileCorners() {
   return (

@@ -7,13 +7,19 @@ import { ProductPoster } from "../components/ProductPoster";
 import { ProductTile } from "../components/ProductTile";
 import { QtyStepper } from "../components/QtyStepper";
 import { Price, discountPercent } from "../components/Price";
-import { CheckIcon } from "../components/Icons";
+import { CheckIcon, ExpandIcon } from "../components/Icons";
 import { ShopImage } from "../components/ShopImage";
 import { PromoBadge } from "../components/PromoBadge";
-import { VideoPoster } from "../components/MediaGallery";
-import { listingMedia } from "../lib/media";
+import { MediaLightbox, VideoPoster } from "../components/MediaGallery";
+import { listingMedia, type MediaItem } from "../lib/media";
 import { cartLineKey, useCart, useCartReady } from "../lib/cart";
 import type { ProductCard } from "../lib/types";
+
+function pieceMedia(piece: ProductCard["pieces"][number]): MediaItem | null {
+  if (piece.media) return { ...piece.media, alt: piece.media.alt || piece.name };
+  if (!piece.imageUrl) return null;
+  return { id: piece.id, url: piece.imageUrl, alt: piece.name, kind: "IMAGE" };
+}
 
 function ProductPurchaseActions({
   size = "md",
@@ -71,12 +77,14 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
   const [added, setAdded] = useState(false);
   const [pickedValues, setPickedValues] = useState<Record<string, string>>({});
   const [pickedPieces, setPickedPieces] = useState<string[]>([]);
+  const [pieceView, setPieceView] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     setActiveImage(0);
     setAdded(false);
     setPickedPieces([]);
+    setPieceView(null);
     const initial: Record<string, string> = {};
     for (const option of product.options) {
       const first = option.values[0];
@@ -163,6 +171,14 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
         }
       : null;
   const displayMedia = skuCover && !gallery.some((item) => item.url === skuCover.url) ? [skuCover, ...gallery] : gallery;
+  const pieceGallery = useMemo(
+    () =>
+      product.pieces.flatMap((piece) => {
+        const item = pieceMedia(piece);
+        return item ? [{ ...item, id: piece.id }] : [];
+      }),
+    [product.pieces],
+  );
 
   useEffect(() => {
     if (!skuCoverUrl) return;
@@ -204,9 +220,13 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
   return (
     <>
       <nav className="breadcrumb" aria-label="مسیر">
-        <Link href="/">خانه</Link>
-        <span aria-hidden="true">›</span>
-        <Link href={`/shop/${product.shelf.slug}`}>{product.shelf.name}</Link>
+        <Link href="/shop">فروشگاه</Link>
+        {product.shelf ? (
+          <>
+            <span aria-hidden="true">›</span>
+            <Link href={`/shop/${product.shelf.slug}`}>{product.shelf.name}</Link>
+          </>
+        ) : null}
         {product.collection ? (
           <>
             <span aria-hidden="true">›</span>
@@ -219,30 +239,12 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
 
       <div className="product-layout">
         <div className="product-art">
-          <ProductPoster product={product} imageIndex={activeImage} media={displayMedia} />
-          {displayMedia.length > 1 ? (
-            <div className="thumb-strip" role="group" aria-label="رسانه کالا">
-              {displayMedia.map((image, index) => (
-                <button
-                  key={image.id}
-                  type="button"
-                  className={`thumb-button${index === activeImage ? " is-active" : ""}`}
-                  aria-pressed={index === activeImage}
-                  onClick={() => setActiveImage(index)}
-                >
-                  {image.kind === "VIDEO" ? (
-                    <VideoPoster item={image} />
-                  ) : (
-                    <ShopImage
-                      src={image.url}
-                      alt={image.alt || `${product.name} — تصویر ${index + 1}`}
-                      sizes="62px"
-                    />
-                  )}
-                </button>
-              ))}
-            </div>
-          ) : null}
+          <ProductPoster
+            product={product}
+            imageIndex={activeImage}
+            onImageIndex={setActiveImage}
+            media={displayMedia}
+          />
         </div>
 
         <aside className="purchase-panel panel" aria-label="خرید کالا">
@@ -292,31 +294,60 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
 
           {product.kind === "VARIANT" ? (
             <ul className="piece-list">
-              {product.pieces.map((piece) => (
-                <li key={piece.id}>
-                  <label className={`piece-card${!piece.isAvailable ? " is-out" : ""}`}>
-                    <input
-                      type="checkbox"
+              {product.pieces.map((piece) => {
+                const media = pieceMedia(piece);
+                const picked = pickedPieces.includes(piece.id);
+                const viewIndex = pieceGallery.findIndex((item) => item.id === piece.id);
+                return (
+                  <li
+                    key={piece.id}
+                    className={`piece-row${picked ? " is-on" : ""}${!piece.isAvailable ? " is-out" : ""}`}
+                  >
+                    {media ? (
+                      <button
+                        type="button"
+                        className="piece-media"
+                        aria-label={`نمایش تصویر ${piece.name}`}
+                        onClick={() => setPieceView(viewIndex >= 0 ? viewIndex : 0)}
+                      >
+                        {media.kind === "VIDEO" ? (
+                          <VideoPoster item={media} />
+                        ) : (
+                          <>
+                            <ShopImage src={media.url} alt="" sizes="64px" />
+                            <span className="piece-media-hint" aria-hidden="true">
+                              <ExpandIcon />
+                            </span>
+                          </>
+                        )}
+                      </button>
+                    ) : (
+                      <span className="piece-media is-empty" aria-hidden="true">
+                        ✦
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      className="piece-pick"
                       disabled={!piece.isAvailable}
-                      checked={pickedPieces.includes(piece.id)}
-                      onChange={() =>
+                      aria-pressed={picked}
+                      onClick={() =>
                         setPickedPieces((prev) =>
                           prev.includes(piece.id) ? prev.filter((id) => id !== piece.id) : [...prev, piece.id],
                         )
                       }
-                    />
-                    {piece.imageUrl ? (
-                      <span className="piece-thumb">
-                        <ShopImage src={piece.imageUrl} alt="" sizes="56px" />
+                    >
+                      <span className="piece-copy">
+                        <strong>{piece.name}</strong>
+                        <small>{piece.isAvailable ? "موجود" : "فروخته‌شده"}</small>
                       </span>
-                    ) : null}
-                    <span>
-                      <strong>{piece.name}</strong>
-                      <small>{piece.isAvailable ? "موجود" : "فروخته‌شده"}</small>
-                    </span>
-                  </label>
-                </li>
-              ))}
+                      <span className={`piece-check${picked ? " is-on" : ""}`} aria-hidden="true">
+                        {picked ? <CheckIcon /> : null}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           ) : null}
 
@@ -355,11 +386,17 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
         <section aria-labelledby="related-title">
           <div className="section-head">
             <h2 className="section-title" id="related-title">
-              از همین قفسه
+              {product.shelf ? "از همین قفسه" : "کالاهای دیگر"}
             </h2>
-            <Link href={`/shop/${product.shelf.slug}`} className="section-link">
-              همهٔ {product.shelf.name}
-            </Link>
+            {product.shelf ? (
+              <Link href={`/shop/${product.shelf.slug}`} className="section-link">
+                همهٔ {product.shelf.name}
+              </Link>
+            ) : (
+              <Link href="/shop" className="section-link">
+                فروشگاه
+              </Link>
+            )}
           </div>
           <div className="tile-grid">
             {related.map((rel) => (
@@ -382,6 +419,15 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
           onAdd={handleAdd}
         />
       </div>
+      {pieceView !== null && pieceGallery[pieceView] ? (
+        <MediaLightbox
+          items={pieceGallery}
+          index={pieceView}
+          alt={product.name}
+          onClose={() => setPieceView(null)}
+          onIndex={setPieceView}
+        />
+      ) : null}
     </>
   );
 }

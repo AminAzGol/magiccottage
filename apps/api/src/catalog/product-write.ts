@@ -7,8 +7,8 @@ type Tx = PrismaClient | Prisma.TransactionClient;
 
 const productWriteInclude = {
   origin: true,
-  shelf: true,
-  collection: true,
+  shelves: true,
+  collections: true,
   gallery: galleryInclude,
   tags: true,
   options: { include: { values: true }, orderBy: { sortOrder: "asc" as const } },
@@ -25,22 +25,55 @@ async function originConnect(tx: Tx, name: string) {
   return { connect: { id: origin.id } };
 }
 
+function tagSlugBase(name: string) {
+  const slug = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+  return slug || "tag";
+}
+
+async function uniqueTagSlug(tx: Tx, name: string) {
+  const base = tagSlugBase(name);
+  let slug = base;
+  let n = 1;
+  while (await tx.tag.findUnique({ where: { slug } })) {
+    n += 1;
+    const suffix = `-${n}`;
+    slug = `${base.slice(0, 80 - suffix.length)}${suffix}`;
+  }
+  return slug;
+}
+
+async function resolveTagIds(tx: Tx, dto: UpsertProductInput) {
+  if (dto.tagNames) {
+    const ids: string[] = [];
+    for (const name of dto.tagNames) {
+      const existing = await tx.tag.findFirst({ where: { name } });
+      if (existing) {
+        ids.push(existing.id);
+        continue;
+      }
+      const created = await tx.tag.create({ data: { name, slug: await uniqueTagSlug(tx, name) } });
+      ids.push(created.id);
+    }
+    return ids;
+  }
+  return dto.tagIds;
+}
+
 async function imageMedia(tx: Tx, mediaId: string | null | undefined) {
   if (!mediaId) return { mediaId: null, imageUrl: null as string | null };
   const media = await tx.media.findUnique({ where: { id: mediaId } });
-  if (!media) throw new BadRequestException("رسانه پیدا نشد");
-  if (media.kind !== "IMAGE") throw new BadRequestException("گونه فقط تصویر می‌پذیرد");
+  if (!media) throw new BadRequestException({ message: "تصویر گونه: رسانه پیدا نشد", issues: [{ field: "mediaId", label: "تصویر گونه", message: "رسانه پیدا نشد" }] });
+  if (media.kind !== "IMAGE") throw new BadRequestException({ message: "تصویر گونه: فقط تصویر می‌پذیرد", issues: [{ field: "mediaId", label: "تصویر گونه", message: "فقط تصویر می‌پذیرد" }] });
   return { mediaId: media.id, imageUrl: media.url };
 }
 
 export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?: string) {
-  if (dto.collectionId) {
-    const collection = await tx.collection.findUnique({ where: { id: dto.collectionId } });
-    if (!collection) throw new BadRequestException("مجموعه پیدا نشد");
-    if (collection.shelfId !== dto.shelfId) {
-      throw new BadRequestException("کالا و مجموعه باید در یک قفسه باشند");
-    }
-  }
+  const tagIds = await resolveTagIds(tx, dto);
 
   const data = {
     slug: dto.slug,
@@ -50,22 +83,29 @@ export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?:
     origin: await originConnect(tx, dto.origin),
     property: dto.property,
     weightGram: dto.weightGram,
+    lengthCm: dto.lengthCm ?? null,
+    widthCm: dto.widthCm ?? null,
+    heightCm: dto.heightCm ?? null,
     priceToman: dto.priceToman,
     discountPercent: dto.discountPercent ?? null,
     kind: dto.kind,
     uniqueAvailable: dto.kind === "UNIQUE" ? dto.uniqueAvailable : true,
     isFeatured: dto.isFeatured,
     isActive: dto.isActive,
-    shelf: { connect: { id: dto.shelfId } },
-    collection: dto.collectionId
-      ? { connect: { id: dto.collectionId } }
-      : existingId
-        ? { disconnect: true }
+    shelves: existingId
+      ? { set: dto.shelfIds.map((id) => ({ id })) }
+      : dto.shelfIds.length
+        ? { connect: dto.shelfIds.map((id) => ({ id })) }
         : undefined,
-    tags: dto.tagIds
+    collections: existingId
+      ? { set: dto.collectionIds.map((id) => ({ id })) }
+      : dto.collectionIds.length
+        ? { connect: dto.collectionIds.map((id) => ({ id })) }
+        : undefined,
+    tags: tagIds
       ? existingId
-        ? { set: dto.tagIds.map((id) => ({ id })) }
-        : { connect: dto.tagIds.map((id) => ({ id })) }
+        ? { set: tagIds.map((id) => ({ id })) }
+        : { connect: tagIds.map((id) => ({ id })) }
       : undefined,
   } satisfies Prisma.ProductCreateInput | Prisma.ProductUpdateInput;
 
@@ -133,7 +173,12 @@ export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?:
 
   if (dto.kind === "VARIANT") {
     const pieces = dto.pieces ?? [];
-    if (!pieces.length) throw new BadRequestException("دست‌کم یک گونه اضافه کنید");
+    if (!pieces.length) {
+      throw new BadRequestException({
+        message: "گونه: دست‌کم یک گونه اضافه کنید",
+        issues: [{ field: "pieces", label: "گونه", message: "دست‌کم یک گونه اضافه کنید" }],
+      });
+    }
     for (const [index, piece] of pieces.entries()) {
       const image = await imageMedia(tx, piece.mediaId);
       await tx.productPiece.create({

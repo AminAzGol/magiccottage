@@ -1,4 +1,5 @@
 import { BadRequestException, PipeTransform } from "@nestjs/common";
+import { formatIssueLine, formatZodIssues } from "@magic-cottage/shared";
 import { ZodType } from "zod";
 
 export class ZodValidationPipe implements PipeTransform {
@@ -7,12 +8,10 @@ export class ZodValidationPipe implements PipeTransform {
   transform(value: unknown) {
     const result = this.schema.safeParse(value);
     if (!result.success) {
+      const issues = formatZodIssues(result.error.issues);
       throw new BadRequestException({
-        message: "اعتبارسنجی ناموفق بود",
-        issues: result.error.issues.map((issue) => ({
-          path: issue.path.join("."),
-          message: issue.message,
-        })),
+        message: issues.map(formatIssueLine).join("، "),
+        issues,
       });
     }
     return result.data;

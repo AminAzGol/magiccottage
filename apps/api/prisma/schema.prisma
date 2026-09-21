@@ -100,7 +100,7 @@ model Shelf {
   name        String
   description String?
   sortOrder   Int          @default(0)
-  products    Product[]
+  products    Product[]     @relation("ProductShelves")
   collections Collection[]
   promotions  Promotion[]
   gallery     ShelfMedia[]
@@ -120,7 +120,7 @@ model Collection {
   isActive        Boolean           @default(true)
   shelfId         String
   shelf           Shelf             @relation(fields: [shelfId], references: [id])
-  products        Product[]
+  products        Product[]         @relation("ProductCollections")
   promotions      Promotion[]
   orderItems      OrderItem[]
   gallery         CollectionMedia[]
@@ -153,6 +153,9 @@ model Product {
   description     String
   property        String
   weightGram      Int
+  lengthCm        Int?
+  widthCm         Int?
+  heightCm        Int?
   priceToman      Int
   discountPercent Int?
   kind            ProductKind     @default(STANDARD)
@@ -161,10 +164,8 @@ model Product {
   isActive        Boolean         @default(true)
   originId        String
   origin          Origin          @relation(fields: [originId], references: [id])
-  shelfId         String          @map("categoryId")
-  shelf           Shelf           @relation(fields: [shelfId], references: [id])
-  collectionId    String?
-  collection      Collection?     @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+  shelves         Shelf[]         @relation("ProductShelves")
+  collections     Collection[]    @relation("ProductCollections")
   gallery         ProductMedia[]
   tags            Tag[]
   options         ProductOption[]
@@ -176,8 +177,6 @@ model Product {
   updatedAt       DateTime        @updatedAt
 
   @@index([originId])
-  @@index([shelfId])
-  @@index([collectionId])
   @@index([isActive, isFeatured])
 }
 

@@ -48,8 +48,9 @@ export function AdminSheet({
       <div className="admin-sheet">
         <header className="admin-sheet-head">
           <h2 id={titleId}>{title}</h2>
-          <button type="button" className="admin-icon-btn" onClick={onClose} aria-label="بستن">
+          <button type="button" className="admin-sheet-close" onClick={onClose}>
             <CloseIcon />
+            بستن
           </button>
         </header>
         <div className="admin-sheet-body">{children}</div>

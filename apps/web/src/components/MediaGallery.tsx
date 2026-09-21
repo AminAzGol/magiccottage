@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CloseIcon, PlayIcon } from "./Icons";
 import { ShopImage } from "./ShopImage";
 import { videoPreviewSrc, type MediaItem } from "../lib/media";
@@ -134,7 +135,7 @@ export function MediaLightbox({
 
   if (!current) return null;
 
-  return (
+  const dialog = (
     <div
       className={`media-lightbox${isStory ? " is-story" : ""}`}
       role="dialog"
@@ -170,6 +171,8 @@ export function MediaLightbox({
       </div>
     </div>
   );
+
+  return typeof document === "undefined" ? dialog : createPortal(dialog, document.body);
 }
 
 export function StoryPlayer({ item, alt, onClose }: { item: MediaItem; alt?: string; onClose: () => void }) {
@@ -182,23 +185,32 @@ export function MediaCarousel({
   sizes,
   priority,
   className,
+  showDots = true,
+  index: indexProp,
+  onIndex,
 }: {
   items: MediaItem[];
   alt: string;
   sizes: string;
   priority?: boolean;
   className?: string;
+  showDots?: boolean;
+  index?: number;
+  onIndex?: (index: number) => void;
 }) {
-  const [index, setIndex] = useState(0);
+  const [uncontrolledIndex, setUncontrolledIndex] = useState(indexProp ?? 0);
   const [lightbox, setLightbox] = useState<number | null>(null);
   const startX = useRef<number | null>(null);
   const delta = useRef(0);
   const swiped = useRef(false);
+  const index = indexProp ?? uncontrolledIndex;
   const current = items[index];
 
   function go(next: number) {
     if (items.length < 2) return;
-    setIndex((next + items.length) % items.length);
+    const wrapped = (next + items.length) % items.length;
+    onIndex?.(wrapped);
+    if (indexProp == null) setUncontrolledIndex(wrapped);
   }
 
   if (!current) {
@@ -244,7 +256,7 @@ export function MediaCarousel({
             setLightbox(index);
           }}
         />
-        {items.length > 1 ? (
+        {showDots && items.length > 1 ? (
           <div className="media-dots" aria-hidden="true">
             {items.map((item, dot) => (
               <span key={item.id} className={dot === index ? "is-on" : ""} />

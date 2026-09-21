@@ -172,7 +172,12 @@ export function AdminArticleEditorPage({ articleId }: { articleId: string | null
     }
   }
 
-  const error = save.error instanceof ApiError ? save.error.message : save.isError ? "ذخیره نشد" : null;
+  const errorLines =
+    save.error instanceof ApiError
+      ? save.error.details
+      : save.isError
+        ? ["ذخیره نشد"]
+        : [];
 
   if (articleId && article.isLoading) {
     return (
@@ -205,7 +210,19 @@ export function AdminArticleEditorPage({ articleId }: { articleId: string | null
             </button>
           </div>
         </div>
-        {error ? <p className="notice">{error}</p> : null}
+        {errorLines.length ? (
+          <div className="notice">
+            {errorLines.length === 1 ? (
+              errorLines[0]
+            ) : (
+              <ul>
+                {errorLines.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : null}
       </header>
 
       <form

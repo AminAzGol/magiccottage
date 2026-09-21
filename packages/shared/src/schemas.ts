@@ -168,7 +168,12 @@ export const adminLoginSchema = z.object({
 
 export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
 
-const slugField = z.string().trim().min(1).max(80).regex(/^[a-z0-9-]+$/);
+const slugField = z
+  .string()
+  .trim()
+  .min(1, "این فیلد را پر کنید")
+  .max(80, "حداکثر ۸۰ نویسه")
+  .regex(/^[a-z0-9-]+$/, "فقط حرف لاتین کوچک، عدد و خط تیره");
 
 const mediaIdsField = z.array(z.string().uuid()).optional();
 
@@ -249,30 +254,41 @@ const skuSchema = z.object({
 });
 
 const pieceSchema = z.object({
-  name: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(1, "این فیلد را پر کنید").max(80, "حداکثر ۸۰ نویسه"),
   attributes: z.record(z.string(), z.string()).optional(),
   imageUrl: z.string().trim().max(400).optional(),
   mediaId: z.string().uuid().nullable().optional(),
   isAvailable: z.boolean().default(true),
 });
 
+const optionalCm = z
+  .number({ error: "عدد معتبر وارد کنید" })
+  .int("عدد صحیح وارد کنید")
+  .positive("باید عدد مثبت باشد")
+  .nullable()
+  .optional();
+
 export const upsertProductSchema = z.object({
   slug: slugField,
-  name: z.string().trim().min(1).max(120),
-  subtitle: z.string().trim().min(1).max(80),
-  description: z.string().trim().min(1).max(2000),
-  origin: z.string().trim().min(1).max(80),
-  property: z.string().trim().min(1).max(80),
-  weightGram: z.number().int().positive(),
-  priceToman: z.number().int().positive(),
-  discountPercent: z.number().int().min(0).max(90).nullable().optional(),
+  name: z.string().trim().min(1, "این فیلد را پر کنید").max(120, "حداکثر ۱۲۰ نویسه"),
+  subtitle: z.string().trim().max(80, "حداکثر ۸۰ نویسه").default(""),
+  description: z.string().trim().min(1, "این فیلد را پر کنید").max(2000, "حداکثر ۲۰۰۰ نویسه"),
+  origin: z.string().trim().min(1, "این فیلد را پر کنید").max(80, "حداکثر ۸۰ نویسه"),
+  property: z.string().trim().max(80, "حداکثر ۸۰ نویسه").default(""),
+  weightGram: z.number({ error: "عدد معتبر وارد کنید" }).int("عدد صحیح وارد کنید").positive("باید عدد مثبت باشد"),
+  lengthCm: optionalCm,
+  widthCm: optionalCm,
+  heightCm: optionalCm,
+  priceToman: z.number({ error: "عدد معتبر وارد کنید" }).int("عدد صحیح وارد کنید").positive("باید عدد مثبت باشد"),
+  discountPercent: z.number().int().min(0, "نباید منفی باشد").max(90, "حداکثر ۹۰٪").nullable().optional(),
   kind: z.enum(PRODUCT_KINDS),
   uniqueAvailable: z.boolean().default(true),
   isFeatured: z.boolean().default(false),
   isActive: z.boolean().default(true),
-  shelfId: z.string().uuid(),
-  collectionId: z.string().uuid().nullable().optional(),
+  shelfIds: z.array(z.string().uuid()).default([]),
+  collectionIds: z.array(z.string().uuid()).default([]),
   tagIds: z.array(z.string().uuid()).optional(),
+  tagNames: z.array(z.string().trim().min(1).max(80)).optional(),
   stock: z.number().int().min(0).optional(),
   options: z.array(optionSchema).optional(),
   skus: z.array(skuSchema).optional(),

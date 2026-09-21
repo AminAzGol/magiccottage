@@ -32,6 +32,12 @@ export const PRODUCT_KIND_LABELS: Record<ProductKind, string> = {
   VARIANT: "چندگونه",
 };
 
+export const PRODUCT_INVENTORY_LABELS: Record<ProductKind, string> = {
+  UNIQUE: "کالای تکی",
+  STANDARD: "چندتایی",
+  VARIANT: "چندگونه",
+};
+
 export const CART_LINE_KINDS = ["UNIQUE", "STANDARD", "VARIANT", "COLLECTION"] as const;
 export type CartLineKind = (typeof CART_LINE_KINDS)[number];
 

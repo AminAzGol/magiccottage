@@ -28,7 +28,7 @@ type AdminCollection = {
   products: { id: string; name: string }[];
 };
 
-type ProductPick = { id: string; name: string; slug: string; shelfId: string };
+type ProductPick = { id: string; name: string; slug: string; shelves?: { id: string }[] };
 
 const empty = {
   slug: "",
@@ -65,10 +65,9 @@ export function AdminCollectionsPage() {
     return matchesQuery(query, item.name, item.slug, item.shelf.name);
   });
 
-  const shelfProducts = (products.data ?? []).filter((product) => product.shelfId === form.shelfId);
   const productOptions = (() => {
     const byId = new Map<string, { value: string; label: string; keywords?: string }>();
-    for (const product of shelfProducts) {
+    for (const product of products.data ?? []) {
       byId.set(product.id, {
         value: product.id,
         label: product.name,
@@ -254,8 +253,6 @@ export function AdminCollectionsPage() {
               onChange={(productIds) => setForm({ ...form, productIds })}
               placeholder="جستجوی کالا برای افزودن"
               requireQuery
-              disabled={!form.shelfId}
-              disabledHint="اول قفسه را انتخاب کنید"
             />
           </div>
         </form>

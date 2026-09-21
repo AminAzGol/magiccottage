@@ -35,7 +35,7 @@ export class ProductsService {
         where.OR = UUID.test(latin) ? [...textSearch, { id: latin }] : textSearch;
       }
     }
-    if (query.category) where.shelf = { slug: query.category };
+    if (query.category) where.shelves = { some: { slug: query.category } };
     if (query.tag) where.tags = { some: { slug: query.tag } };
     if (query.featured) where.isFeatured = true;
     if (query.ids) {
@@ -108,12 +108,16 @@ export class ProductsService {
   async related(slug: string) {
     const current = await this.prisma.product.findFirst({
       where: { slug, isActive: true },
-      select: { id: true, shelfId: true },
+      select: { id: true, shelves: { select: { id: true } } },
     });
     if (!current) return [];
+    const shelfIds = current.shelves.map((shelf) => shelf.id);
+    const relatedWhere: Prisma.ProductWhereInput = shelfIds.length
+      ? { isActive: true, shelves: { some: { id: { in: shelfIds } } }, id: { not: current.id } }
+      : { isActive: true, id: { not: current.id } };
     const [rows, promos] = await Promise.all([
       this.prisma.product.findMany({
-        where: { isActive: true, shelfId: current.shelfId, id: { not: current.id } },
+        where: relatedWhere,
         take: 4,
         include: productCatalogInclude,
       }),
