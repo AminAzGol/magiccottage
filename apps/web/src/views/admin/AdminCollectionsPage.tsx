@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { formatToman } from "@magic-cottage/shared";
+import { formatToman, normalizeSlug } from "@magic-cottage/shared";
 import { api, formatApiError } from "../../lib/api";
 import { matchesQuery } from "../../lib/admin-search";
 import { AdminListBar } from "../../components/admin/AdminListBar";
@@ -215,7 +215,18 @@ export function AdminCollectionsPage() {
           }}
         >
           <label className="form-row">نام<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-          <label className="form-row">slug<input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} dir="ltr" /></label>
+          <label className="form-row">
+            slug
+            <input
+              value={form.slug}
+              dir="auto"
+              onChange={(e) => setForm({ ...form, slug: e.target.value })}
+              onBlur={(e) => {
+                const next = normalizeSlug(e.target.value);
+                if (next) setForm({ ...form, slug: next });
+              }}
+            />
+          </label>
           <label className="form-row form-row--wide">شرح<textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
           <label className="form-row">
             قفسه

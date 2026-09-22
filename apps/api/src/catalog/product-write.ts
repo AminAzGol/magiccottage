@@ -1,5 +1,5 @@
 import { NotFoundException } from "@nestjs/common";
-import { productInventoryIssues, type UpsertProductInput } from "@magic-cottage/shared";
+import { normalizeSlug, productInventoryIssues, type UpsertProductInput } from "@magic-cottage/shared";
 import { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import { galleryInclude, syncGallery } from "./media";
 import {
@@ -34,12 +34,7 @@ async function originConnect(tx: Tx, name: string) {
 }
 
 function tagSlugBase(name: string) {
-  const slug = name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
+  const slug = normalizeSlug(name).slice(0, 80).replace(/-+$/g, "");
   return slug || "tag";
 }
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { formatNumberFa } from "@magic-cottage/shared";
+import { encodeSitePath, formatNumberFa } from "@magic-cottage/shared";
 import { ProductPoster } from "../components/ProductPoster";
 import { ProductTile } from "../components/ProductTile";
 import { QtyStepper } from "../components/QtyStepper";
@@ -224,13 +224,13 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
         {product.shelf ? (
           <>
             <span aria-hidden="true">›</span>
-            <Link href={`/shop/${product.shelf.slug}`}>{product.shelf.name}</Link>
+            <Link href={encodeSitePath(`/shop/${product.shelf.slug}`)}>{product.shelf.name}</Link>
           </>
         ) : null}
         {product.collection ? (
           <>
             <span aria-hidden="true">›</span>
-            <Link href={`/collection/${product.collection.slug}`}>{product.collection.name}</Link>
+            <Link href={encodeSitePath(`/collection/${product.collection.slug}`)}>{product.collection.name}</Link>
           </>
         ) : null}
         <span aria-hidden="true">›</span>
@@ -372,7 +372,7 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
             <ul className="tag-row">
               {product.tags.map((label) => (
                 <li key={label.id}>
-                  <Link href={`/shop?tag=${label.slug}`} className="chip chip--link">
+                  <Link href={encodeSitePath(`/shop?tag=${label.slug}`)} className="chip chip--link">
                     {label.name}
                   </Link>
                 </li>
@@ -389,7 +389,7 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
               {product.shelf ? "از همین قفسه" : "کالاهای دیگر"}
             </h2>
             {product.shelf ? (
-              <Link href={`/shop/${product.shelf.slug}`} className="section-link">
+              <Link href={encodeSitePath(`/shop/${product.shelf.slug}`)} className="section-link">
                 همهٔ {product.shelf.name}
               </Link>
             ) : (

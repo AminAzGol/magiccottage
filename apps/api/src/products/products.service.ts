@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client.js";
-import { ProductQuery, toLatinDigits, toPersianDigits } from "@magic-cottage/shared";
+import { normalizeSlug, ProductQuery, toLatinDigits, toPersianDigits } from "@magic-cottage/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { presentProduct, productCatalogInclude, type ProductRecord, type PromoRow } from "../catalog/present";
 
@@ -94,9 +94,10 @@ export class ProductsService {
   }
 
   async bySlug(slug: string) {
+    const key = normalizeSlug(slug) || slug;
     const [product, promos] = await Promise.all([
       this.prisma.product.findFirst({
-        where: { slug, isActive: true },
+        where: { slug: key, isActive: true },
         include: productCatalogInclude,
       }),
       this.activePromos(),
@@ -106,8 +107,9 @@ export class ProductsService {
   }
 
   async related(slug: string) {
+    const key = normalizeSlug(slug) || slug;
     const current = await this.prisma.product.findFirst({
-      where: { slug, isActive: true },
+      where: { slug: key, isActive: true },
       select: { id: true, shelves: { select: { id: true } } },
     });
     if (!current) return [];

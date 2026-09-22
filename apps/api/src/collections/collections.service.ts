@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
-import { computeSellPrice, isPromotionLive } from "@magic-cottage/shared";
+import { computeSellPrice, isPromotionLive, normalizeSlug } from "@magic-cottage/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   memberInStock,
@@ -85,9 +85,10 @@ export class CollectionsService {
   }
 
   async bySlug(slug: string) {
+    const key = normalizeSlug(slug) || slug;
     const [collection, promos] = await Promise.all([
       this.prisma.collection.findFirst({
-        where: { slug, isActive: true },
+        where: { slug: key, isActive: true },
         include: {
           shelf: { select: { id: true, slug: true, name: true } },
           gallery: galleryInclude,

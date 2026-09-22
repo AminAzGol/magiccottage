@@ -72,7 +72,7 @@ export function AdminArticlesPage() {
                 {item.isAbout ? <span className="admin-badge is-on">درباره ما</span> : null}
               </div>
               <div className="admin-card-meta">
-                <span className="admin-badge" dir="ltr">{item.slug}</span>
+                <span className="admin-badge" dir="auto">{item.slug}</span>
                 <span className="admin-badge">{item.sectionCount} بخش</span>
                 {item.relatedCount ? <span className="admin-badge">{item.relatedCount} کالا</span> : null}
               </div>

@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { normalizeSlug } from "@magic-cottage/shared";
 import { api, formatApiError } from "../../lib/api";
 import { matchesQuery } from "../../lib/admin-search";
 import { AdminListBar } from "../../components/admin/AdminListBar";
@@ -56,7 +57,7 @@ export function AdminTagsPage() {
           <article key={tag.id} className="admin-card admin-card--plain panel">
             <div className="admin-card-row">
               <h2 className="admin-card-title">{tag.name}</h2>
-              <span className="admin-badge" dir="ltr">{tag.slug}</span>
+              <span className="admin-badge" dir="auto">{tag.slug}</span>
             </div>
             <div className="admin-card-actions">
               <button
@@ -107,7 +108,18 @@ export function AdminTagsPage() {
           }}
         >
           <label className="form-row">نام<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-          <label className="form-row">slug<input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} dir="ltr" /></label>
+          <label className="form-row">
+            slug
+            <input
+              value={form.slug}
+              dir="auto"
+              onChange={(e) => setForm({ ...form, slug: e.target.value })}
+              onBlur={(e) => {
+                const next = normalizeSlug(e.target.value);
+                if (next) setForm({ ...form, slug: next });
+              }}
+            />
+          </label>
           {save.isError ? <p className="admin-error">{formatApiError(save.error, "ذخیره نشد. دوباره تلاش کنید.")}</p> : null}
         </form>
       </AdminSheet>

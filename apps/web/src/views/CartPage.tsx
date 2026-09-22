@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { formatNumberFa } from "@magic-cottage/shared";
+import { encodeSitePath, formatNumberFa } from "@magic-cottage/shared";
 import { api } from "../lib/api";
 import { Price } from "../components/Price";
 import { QtyStepper } from "../components/QtyStepper";
@@ -56,7 +56,7 @@ export function CartPage() {
               price: collection.bundlePriceToman,
               max: 1,
               label: collection.name,
-              href: `/collection/${collection.slug}`,
+              href: encodeSitePath(`/collection/${collection.slug}`),
               cover: coverMedia(collection),
               sub: "خرید کل مجموعه",
             }
@@ -72,7 +72,7 @@ export function CartPage() {
           price: product.priceToman,
           max: 1,
           label: product.name,
-          href: `/product/${product.slug}`,
+          href: encodeSitePath(`/product/${product.slug}`),
           cover: coverMedia(product),
           sub: "تک‌موجودی",
         };
@@ -87,7 +87,7 @@ export function CartPage() {
           price: product.priceToman,
           max: 1,
           label: product.name,
-          href: `/product/${product.slug}`,
+          href: encodeSitePath(`/product/${product.slug}`),
           cover: piece.imageUrl
             ? { id: piece.id, url: piece.imageUrl, alt: piece.name, kind: "IMAGE" as const }
             : coverMedia(product),
@@ -103,7 +103,7 @@ export function CartPage() {
         price: product.priceToman,
         max: Math.max(1, sku.stock),
         label: product.name,
-        href: `/product/${product.slug}`,
+        href: encodeSitePath(`/product/${product.slug}`),
         cover: sku.imageUrl
           ? { id: sku.id, url: sku.imageUrl, alt: sku.label ?? product.name, kind: "IMAGE" as const }
           : coverMedia(product),

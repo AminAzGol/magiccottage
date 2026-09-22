@@ -1,11 +1,12 @@
 import type { MetadataRoute } from "next";
+import { encodeSitePath } from "@magic-cottage/shared";
 import { getArticles, getCategories, getCollections, getProducts } from "@/lib/catalog";
 import { siteUrl } from "@/lib/seo";
 
 export const revalidate = 3600;
 
 function loc(origin: string, path: string): MetadataRoute.Sitemap[number] {
-  return { url: `${origin}${path}`, changeFrequency: "weekly", priority: path === "/" ? 1 : 0.7 };
+  return { url: `${origin}${encodeSitePath(path)}`, changeFrequency: "weekly", priority: path === "/" ? 1 : 0.7 };
 }
 
 async function productPaths(): Promise<string[]> {

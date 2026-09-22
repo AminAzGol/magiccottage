@@ -10,6 +10,7 @@ import {
   applyDiscount,
   formatNumberFa,
   formatToman,
+  normalizeSlug,
   type ProductKind,
 } from "@magic-cottage/shared";
 import { api, ApiError } from "../../lib/api";
@@ -438,7 +439,16 @@ export function AdminProductEditorPage({
             <span>
               slug <RequiredMark />
             </span>
-            <input dir="ltr" value={form.slug} onChange={(event) => setForm({ ...form, slug: event.target.value })} required />
+            <input
+              dir="auto"
+              value={form.slug}
+              onChange={(event) => setForm({ ...form, slug: event.target.value })}
+              onBlur={(event) => {
+                const next = normalizeSlug(event.target.value);
+                if (next) setForm({ ...form, slug: next });
+              }}
+              required
+            />
           </label>
           <label className="admin-field form-row--wide">
             <span>

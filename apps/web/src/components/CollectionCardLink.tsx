@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatNumberFa } from "@magic-cottage/shared";
+import { encodeSitePath, formatNumberFa } from "@magic-cottage/shared";
 import { ShopImage } from "./ShopImage";
 import { VideoPoster } from "./MediaGallery";
 import { TileCorners } from "./Icons";
@@ -38,7 +38,7 @@ export function CollectionCardLink({
   kicker?: string;
   sizes?: string;
 }) {
-  const dest = href ?? `/collection/${collection.slug}`;
+  const dest = encodeSitePath(href ?? `/collection/${collection.slug}`);
 
   return (
     <Link href={dest} className="collection-card">

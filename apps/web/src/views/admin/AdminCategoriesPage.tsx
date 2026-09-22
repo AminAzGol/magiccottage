@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { normalizeSlug } from "@magic-cottage/shared";
 import { api, formatApiError } from "../../lib/api";
 import { matchesQuery } from "../../lib/admin-search";
 import { AdminListBar } from "../../components/admin/AdminListBar";
@@ -71,7 +72,7 @@ export function AdminCategoriesPage() {
             <div className="admin-card-body">
               <div className="admin-card-row">
                 <h2 className="admin-card-title">{item.name}</h2>
-                <span className="admin-badge" dir="ltr">{item.slug}</span>
+                <span className="admin-badge" dir="auto">{item.slug}</span>
               </div>
               {item.description ? <p className="admin-card-row">{item.description}</p> : null}
               <div className="admin-card-actions">
@@ -131,7 +132,18 @@ export function AdminCategoriesPage() {
           }}
         >
           <label className="form-row">نام<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-          <label className="form-row">slug<input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} dir="ltr" /></label>
+          <label className="form-row">
+            slug
+            <input
+              value={form.slug}
+              dir="auto"
+              onChange={(e) => setForm({ ...form, slug: e.target.value })}
+              onBlur={(e) => {
+                const next = normalizeSlug(e.target.value);
+                if (next) setForm({ ...form, slug: next });
+              }}
+            />
+          </label>
           <label className="form-row form-row--wide">شرح<input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
           <ListingMediaField value={form.media} onChange={(media) => setForm({ ...form, media })} />
           {save.isError ? <p className="admin-error">{formatApiError(save.error, "ذخیره نشد. دوباره تلاش کنید.")}</p> : null}

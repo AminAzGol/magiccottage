@@ -1,3 +1,5 @@
+import { encodeSitePath } from "@magic-cottage/shared";
+
 export type ShopSearch = {
   q: string;
   tag: string;
@@ -50,5 +52,5 @@ export function shopHref(pathname: string, search: ShopSearch, patch: Partial<Sh
   if (next.maxPrice) qs.set("maxPrice", next.maxPrice);
   if (next.page && next.page !== "1") qs.set("page", next.page);
   const serialized = qs.toString();
-  return serialized ? `${pathname}?${serialized}` : pathname;
+  return encodeSitePath(serialized ? `${pathname}?${serialized}` : pathname);
 }

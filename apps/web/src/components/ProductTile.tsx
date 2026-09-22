@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { formatNumberFa } from "@magic-cottage/shared";
+import { encodeSitePath, formatNumberFa } from "@magic-cottage/shared";
 import { CheckIcon, TileCorners } from "./Icons";
 import { Price, discountPercent } from "./Price";
 import { QtyStepper } from "./QtyStepper";
@@ -30,6 +30,7 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
   const items = useCart((s) => s.items);
   const cartReady = useCartReady();
 
+  const href = encodeSitePath(`/product/${product.slug}`);
   const cover = coverMedia(product);
   const soldOut = product.soldOut;
   const lowStock = !soldOut && product.stock > 0 && product.stock <= 3 && product.kind === "STANDARD";
@@ -65,11 +66,11 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
       <div className="tile-body">
         <div className="tile-art">
           {cover?.kind === "VIDEO" ? (
-            <Link href={`/product/${product.slug}`} className="media-cover-hit" tabIndex={-1} aria-hidden="true">
+            <Link href={href} className="media-cover-hit" tabIndex={-1} aria-hidden="true">
               <VideoPoster item={cover} />
             </Link>
           ) : cover ? (
-            <Link href={`/product/${product.slug}`} className="media-cover-hit" tabIndex={-1} aria-hidden="true">
+            <Link href={href} className="media-cover-hit" tabIndex={-1} aria-hidden="true">
               <ShopImage
                 src={cover.url}
                 alt=""
@@ -78,7 +79,7 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
               />
             </Link>
           ) : (
-            <Link href={`/product/${product.slug}`} className="media-cover-hit" tabIndex={-1} aria-hidden="true">
+            <Link href={href} className="media-cover-hit" tabIndex={-1} aria-hidden="true">
               <span className="tile-art-empty">✦</span>
             </Link>
           )}
@@ -89,7 +90,7 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
             <span className="tile-badge">{formatNumberFa(off)}٪ تخفیف</span>
           ) : null}
         </div>
-        <Link className="tile-text" href={`/product/${product.slug}`}>
+        <Link className="tile-text" href={href}>
           {product.promotion ? <PromoBadge promo={product.promotion} /> : null}
           <p className="tile-eyebrow">{eyebrow}</p>
           <h3 className="tile-name">{product.name}</h3>
@@ -132,7 +133,7 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
             )}
           </button>
         ) : (
-          <Link href={`/product/${product.slug}`} className="wax-seal wax-seal--sm tile-add">
+          <Link href={href} className="wax-seal wax-seal--sm tile-add">
             {product.kind === "VARIANT" ? "انتخاب گونه" : "انتخاب گزینه"}
           </Link>
         )}

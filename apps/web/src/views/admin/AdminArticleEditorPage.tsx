@@ -8,6 +8,7 @@ import {
   ARTICLE_MEDIA_SHARES,
   ARTICLE_MEDIA_SIDE_LABELS,
   ARTICLE_SECTION_LAYOUT_LABELS,
+  normalizeSlug,
   type ArticleMediaShare,
   type ArticleMediaSide,
   type ArticleSectionLayout,
@@ -240,7 +241,15 @@ export function AdminArticleEditorPage({ articleId }: { articleId: string | null
           </label>
           <label className="admin-field">
             slug
-            <input dir="ltr" value={form.slug} onChange={(event) => setForm({ ...form, slug: event.target.value })} />
+            <input
+              dir="auto"
+              value={form.slug}
+              onChange={(event) => setForm({ ...form, slug: event.target.value })}
+              onBlur={(event) => {
+                const next = normalizeSlug(event.target.value);
+                if (next) setForm({ ...form, slug: next });
+              }}
+            />
           </label>
           <label className="admin-field form-row--wide">
             خلاصه

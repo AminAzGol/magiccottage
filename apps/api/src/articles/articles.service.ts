@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
+import { normalizeSlug } from "@magic-cottage/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   articlePublicInclude,
@@ -43,9 +44,10 @@ export class ArticlesService {
   }
 
   async bySlug(slug: string) {
+    const key = normalizeSlug(slug) || slug;
     const [row, promos] = await Promise.all([
       this.prisma.article.findFirst({
-        where: { slug, isPublished: true },
+        where: { slug: key, isPublished: true },
         include: articlePublicInclude,
       }),
       this.promos(),

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { formatNumberFa } from "@magic-cottage/shared";
+import { encodeSitePath, formatNumberFa } from "@magic-cottage/shared";
 import { ProductTile } from "../components/ProductTile";
 import { Price } from "../components/Price";
 import { PromoBadge } from "../components/PromoBadge";
@@ -42,7 +42,7 @@ export function CollectionPage({ collection }: { collection: CollectionDetail })
       <nav className="breadcrumb" aria-label="مسیر">
         <Link href="/">خانه</Link>
         <span aria-hidden="true">›</span>
-        <Link href={`/shop/${collection.shelf.slug}`}>{collection.shelf.name}</Link>
+        <Link href={encodeSitePath(`/shop/${collection.shelf.slug}`)}>{collection.shelf.name}</Link>
         <span aria-hidden="true">›</span>
         <span aria-current="page">{collection.name}</span>
       </nav>

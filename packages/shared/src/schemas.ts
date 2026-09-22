@@ -11,6 +11,7 @@ import {
   SMS_AUDIT_STATUSES,
 } from "./constants";
 import { normalizeIranianMobile, toLatinDigits } from "./format";
+import { normalizeSlug, SLUG_PATTERN } from "./slug";
 
 export const IRANIAN_PHONE_MESSAGE = "شماره موبایل را با ۰۹ یا +۹۸ وارد کنید";
 
@@ -112,6 +113,13 @@ const optionalString = z.preprocess(
   z.string().optional(),
 );
 
+const optionalSlug = z.preprocess((value) => {
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  const slug = normalizeSlug(value);
+  if (!slug || slug.length > 80) return undefined;
+  return slug;
+}, z.string().optional());
+
 const optionalInt = z.preprocess((v) => {
   if (v === "" || v === undefined || v === null) return undefined;
   const n = Number(v);
@@ -120,8 +128,8 @@ const optionalInt = z.preprocess((v) => {
 
 export const productQuerySchema = z.object({
   q: optionalString,
-  category: optionalString,
-  tag: optionalString,
+  category: optionalSlug,
+  tag: optionalSlug,
   minPrice: optionalInt,
   maxPrice: optionalInt,
   sort: z.enum(PRODUCT_SORTS).default("newest"),
@@ -171,12 +179,15 @@ export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
 const INT_MAX = 2_000_000_000;
 const BIG_NUMBER = "عدد خیلی بزرگ است";
 
+const SLUG_HINT = "فقط حروف فارسی یا لاتین کوچک، عدد و خط تیره";
+
 const slugField = z
   .string()
   .trim()
   .min(1, "این فیلد را پر کنید")
   .max(80, "حداکثر ۸۰ نویسه")
-  .regex(/^[a-z0-9-]+$/, "فقط حرف لاتین کوچک، عدد و خط تیره");
+  .transform((value) => normalizeSlug(value))
+  .pipe(z.string().min(1, SLUG_HINT).max(80, "حداکثر ۸۰ نویسه").regex(SLUG_PATTERN, SLUG_HINT));
 
 const mediaIdsField = z.array(z.string().uuid()).optional();
 

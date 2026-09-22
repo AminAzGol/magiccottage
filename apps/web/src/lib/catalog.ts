@@ -1,3 +1,4 @@
+import { encodePathSegment } from "@magic-cottage/shared";
 import type { Category, CollectionCard, CollectionDetail, Paginated, ProductCard, Tag, ArticleCard, ArticleDetail } from "./types";
 
 const API_ORIGIN = process.env.API_ORIGIN ?? "http://localhost:3000";
@@ -42,7 +43,7 @@ export async function getCollections(): Promise<CollectionCard[] | null> {
 
 export async function getCollection(slug: string): Promise<CollectionDetail | null> {
   try {
-    return await catalogGet<CollectionDetail>(`/collections/${encodeURIComponent(slug)}`, true);
+    return await catalogGet<CollectionDetail>(`/collections/${encodePathSegment(slug)}`, true);
   } catch (error) {
     if (error instanceof CatalogError && error.status === 404) return null;
     return null;
@@ -80,7 +81,7 @@ export async function getFeaturedProducts(): Promise<Paginated<ProductCard> | nu
 
 export async function getProduct(slug: string): Promise<ProductCard | null> {
   try {
-    return await catalogGet<ProductCard>(`/products/${encodeURIComponent(slug)}`, true);
+    return await catalogGet<ProductCard>(`/products/${encodePathSegment(slug)}`, true);
   } catch (error) {
     if (error instanceof CatalogError && error.status === 404) return null;
     return null;
@@ -89,7 +90,7 @@ export async function getProduct(slug: string): Promise<ProductCard | null> {
 
 export async function getRelated(slug: string): Promise<ProductCard[]> {
   try {
-    return await catalogGet<ProductCard[]>(`/products/${encodeURIComponent(slug)}/related`, true);
+    return await catalogGet<ProductCard[]>(`/products/${encodePathSegment(slug)}/related`, true);
   } catch {
     return [];
   }
@@ -105,7 +106,7 @@ export async function getArticles(): Promise<ArticleCard[] | null> {
 
 export async function getArticle(slug: string): Promise<ArticleDetail | null> {
   try {
-    return await catalogGet<ArticleDetail>(`/articles/${encodeURIComponent(slug)}`, true);
+    return await catalogGet<ArticleDetail>(`/articles/${encodePathSegment(slug)}`, true);
   } catch (error) {
     if (error instanceof CatalogError && error.status === 404) return null;
     return null;
