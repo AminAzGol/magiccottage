@@ -168,6 +168,9 @@ export const adminLoginSchema = z.object({
 
 export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
 
+const INT_MAX = 2_000_000_000;
+const BIG_NUMBER = "عدد خیلی بزرگ است";
+
 const slugField = z
   .string()
   .trim()
@@ -181,7 +184,7 @@ export const upsertCategorySchema = z.object({
   slug: slugField,
   name: z.string().trim().min(1).max(80),
   description: z.string().trim().max(2000).optional(),
-  sortOrder: z.number().int().min(0).default(0),
+  sortOrder: z.number().int().min(0).max(100_000, BIG_NUMBER).default(0),
   mediaIds: mediaIdsField,
 });
 
@@ -192,9 +195,9 @@ export const upsertCollectionSchema = z.object({
   name: z.string().trim().min(1).max(80),
   description: z.string().trim().max(2000).optional(),
   discountPercent: z.number().int().min(0).max(90).nullable().optional(),
-  sortOrder: z.number().int().min(0).default(0),
+  sortOrder: z.number().int().min(0).max(100_000, BIG_NUMBER).default(0),
   isActive: z.boolean().default(true),
-  shelfId: z.string().uuid(),
+  shelfId: z.string().uuid("قفسه را انتخاب کنید"),
   productIds: z.array(z.string().uuid()).optional(),
   mediaIds: mediaIdsField,
 });
@@ -210,7 +213,7 @@ export type UpsertTagInput = z.infer<typeof upsertTagSchema>;
 
 export const upsertShippingSchema = z.object({
   name: z.string().trim().min(1).max(80),
-  priceToman: z.number().int().min(0),
+  priceToman: z.number().int().min(0).max(INT_MAX, BIG_NUMBER),
   estimatedDays: z.number().int().min(1).max(30),
   isActive: z.boolean().default(true),
 });
@@ -220,16 +223,19 @@ export type UpsertShippingInput = z.infer<typeof upsertShippingSchema>;
 export const upsertPromotionSchema = z.object({
   title: z.string().trim().min(1).max(80),
   percent: z.number().int().min(1).max(90).nullable().optional(),
-  amountToman: z.number().int().positive().nullable().optional(),
+  amountToman: z.number().int().positive().max(INT_MAX, BIG_NUMBER).nullable().optional(),
   startsAt: z.string().datetime().nullable().optional(),
   endsAt: z.string().datetime().nullable().optional(),
   isActive: z.boolean().default(true),
-  shelfId: z.string().uuid().nullable().optional(),
-  collectionId: z.string().uuid().nullable().optional(),
+  shelfId: z.string().uuid("قفسه را انتخاب کنید").nullable().optional(),
+  collectionId: z.string().uuid("مجموعه را انتخاب کنید").nullable().optional(),
 }).refine((v) => Boolean(v.percent) !== Boolean(v.amountToman), {
   message: "درصد یا مبلغ پروموشن را وارد کنید",
 }).refine((v) => Boolean(v.shelfId) !== Boolean(v.collectionId), {
   message: "پروموشن باید روی قفسه یا مجموعه باشد",
+}).refine((v) => !v.startsAt || !v.endsAt || new Date(v.endsAt).getTime() > new Date(v.startsAt).getTime(), {
+  path: ["endsAt"],
+  message: "پایان باید بعد از شروع باشد",
 });
 
 export type UpsertPromotionInput = z.infer<typeof upsertPromotionSchema>;
@@ -248,7 +254,7 @@ const optionSchema = z.object({
 
 const skuSchema = z.object({
   values: z.array(z.string().trim().min(1).max(40)),
-  stock: z.number().int().min(0),
+  stock: z.number().int().min(0).max(1_000_000, "موجودی خیلی زیاد است"),
   isDefault: z.boolean().default(false),
   mediaId: z.string().uuid().nullable().optional(),
 });
@@ -265,8 +271,68 @@ const optionalCm = z
   .number({ error: "عدد معتبر وارد کنید" })
   .int("عدد صحیح وارد کنید")
   .positive("باید عدد مثبت باشد")
+  .max(10_000, "اندازه خیلی بزرگ است")
   .nullable()
   .optional();
+
+export type ProductInventoryIssue = { path: string; message: string };
+
+export function productInventoryIssues(dto: {
+  kind: string;
+  pieces?: { name: string }[];
+  options?: { name: string; values: string[] }[];
+  skus?: { values: string[] }[];
+}): ProductInventoryIssue[] {
+  const issues: ProductInventoryIssue[] = [];
+  if (dto.kind === "VARIANT") {
+    if (!dto.pieces?.length) issues.push({ path: "pieces", message: "دست‌کم یک گونه اضافه کنید" });
+    const names = new Set<string>();
+    dto.pieces?.forEach((piece, index) => {
+      if (names.has(piece.name)) issues.push({ path: `pieces.${index}.name`, message: "نام گونه تکراری است" });
+      names.add(piece.name);
+    });
+    return issues;
+  }
+  if (dto.kind !== "STANDARD") return issues;
+
+  const options = dto.options ?? [];
+  if (!options.length) {
+    if (dto.skus?.some((sku) => sku.values.length)) {
+      issues.push({ path: "skus", message: "بدون گزینه، گونهٔ موجودی نباید مقدار داشته باشد" });
+    }
+    return issues;
+  }
+
+  const optionNames = new Set<string>();
+  options.forEach((option, index) => {
+    if (optionNames.has(option.name)) issues.push({ path: `options.${index}.name`, message: "نام گزینه تکراری است" });
+    optionNames.add(option.name);
+    const values = new Set<string>();
+    option.values.forEach((value, valueIndex) => {
+      if (values.has(value)) issues.push({ path: `options.${index}.values.${valueIndex}`, message: "مقدار تکراری است" });
+      values.add(value);
+    });
+  });
+  if (!dto.skus?.length) issues.push({ path: "skus", message: "برای گزینه‌ها گونهٔ موجودی لازم است" });
+  const combos = new Set<string>();
+  dto.skus?.forEach((sku, index) => {
+    if (sku.values.length !== options.length) {
+      issues.push({ path: `skus.${index}.values`, message: "مقادیر با گزینه‌ها هم‌خوان نیست" });
+      return;
+    }
+    if (sku.values.some((value, valueIndex) => !options[valueIndex]?.values.includes(value))) {
+      issues.push({ path: `skus.${index}.values`, message: "مقدار گزینه معتبر نیست" });
+    }
+    const key = sku.values.join("\0");
+    if (combos.has(key)) issues.push({ path: `skus.${index}`, message: "ترکیب گونه تکراری است" });
+    combos.add(key);
+  });
+  return issues;
+}
+
+function zodPath(path: string) {
+  return path.split(".").map((part) => (/^\d+$/.test(part) ? Number(part) : part));
+}
 
 export const upsertProductSchema = z.object({
   slug: slugField,
@@ -275,11 +341,19 @@ export const upsertProductSchema = z.object({
   description: z.string().trim().min(1, "این فیلد را پر کنید").max(2000, "حداکثر ۲۰۰۰ نویسه"),
   origin: z.string().trim().min(1, "این فیلد را پر کنید").max(80, "حداکثر ۸۰ نویسه"),
   property: z.string().trim().max(80, "حداکثر ۸۰ نویسه").default(""),
-  weightGram: z.number({ error: "عدد معتبر وارد کنید" }).int("عدد صحیح وارد کنید").positive("باید عدد مثبت باشد"),
+  weightGram: z
+    .number({ error: "عدد معتبر وارد کنید" })
+    .int("عدد صحیح وارد کنید")
+    .positive("باید عدد مثبت باشد")
+    .max(1_000_000, "وزن خیلی زیاد است"),
   lengthCm: optionalCm,
   widthCm: optionalCm,
   heightCm: optionalCm,
-  priceToman: z.number({ error: "عدد معتبر وارد کنید" }).int("عدد صحیح وارد کنید").positive("باید عدد مثبت باشد"),
+  priceToman: z
+    .number({ error: "عدد معتبر وارد کنید" })
+    .int("عدد صحیح وارد کنید")
+    .positive("باید عدد مثبت باشد")
+    .max(INT_MAX, BIG_NUMBER),
   discountPercent: z.number().int().min(0, "نباید منفی باشد").max(90, "حداکثر ۹۰٪").nullable().optional(),
   kind: z.enum(PRODUCT_KINDS),
   uniqueAvailable: z.boolean().default(true),
@@ -289,11 +363,15 @@ export const upsertProductSchema = z.object({
   collectionIds: z.array(z.string().uuid()).default([]),
   tagIds: z.array(z.string().uuid()).optional(),
   tagNames: z.array(z.string().trim().min(1).max(80)).optional(),
-  stock: z.number().int().min(0).optional(),
+  stock: z.number().int().min(0).max(1_000_000, "موجودی خیلی زیاد است").optional(),
   options: z.array(optionSchema).optional(),
   skus: z.array(skuSchema).optional(),
   pieces: z.array(pieceSchema).optional(),
   mediaIds: mediaIdsField,
+}).superRefine((dto, ctx) => {
+  for (const issue of productInventoryIssues(dto)) {
+    ctx.addIssue({ code: "custom", path: zodPath(issue.path), message: issue.message });
+  }
 });
 
 export type UpsertProductInput = z.infer<typeof upsertProductSchema>;
@@ -315,7 +393,7 @@ export const upsertArticleSchema = z.object({
   coverMediaId: z.string().uuid().nullable().optional(),
   isPublished: z.boolean().default(false),
   isAbout: z.boolean().default(false),
-  sortOrder: z.number().int().min(0).default(0),
+  sortOrder: z.number().int().min(0).max(100_000, BIG_NUMBER).default(0),
   sections: z.array(articleSectionSchema).max(40).default([]),
   productIds: z.array(z.string().uuid()).optional(),
 });

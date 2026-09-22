@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { api } from "../../lib/api";
+import { api, formatApiError } from "../../lib/api";
 import { matchesQuery } from "../../lib/admin-search";
 import { AdminListBar } from "../../components/admin/AdminListBar";
 import { AdminSheet } from "../../components/admin/AdminSheet";
@@ -108,6 +108,7 @@ export function AdminTagsPage() {
         >
           <label className="form-row">نام<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
           <label className="form-row">slug<input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} dir="ltr" /></label>
+          {save.isError ? <p className="admin-error">{formatApiError(save.error, "ذخیره نشد. دوباره تلاش کنید.")}</p> : null}
         </form>
       </AdminSheet>
     </section>

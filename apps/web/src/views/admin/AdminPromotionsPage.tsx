@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { formatJalali, formatToman } from "@magic-cottage/shared";
-import { api } from "../../lib/api";
+import { api, formatApiError } from "../../lib/api";
 import { matchesQuery } from "../../lib/admin-search";
 import { AdminListBar } from "../../components/admin/AdminListBar";
 import { AdminSheet } from "../../components/admin/AdminSheet";
@@ -149,7 +149,7 @@ export function AdminPromotionsPage() {
               onChange={(e) => setHomePromoDraft(e.target.value)}
             />
           </label>
-          {saveHomePromo.isError ? <p className="admin-error">ذخیره نشد. دوباره تلاش کنید.</p> : null}
+          {saveHomePromo.isError ? <p className="admin-error">{formatApiError(saveHomePromo.error, "ذخیره نشد. دوباره تلاش کنید.")}</p> : null}
           <div className="admin-card-actions">
             <button type="submit" disabled={settings.isLoading || saveHomePromo.isPending || !homePromoDirty}>
               {saveHomePromo.isPending ? "در حال ذخیره…" : "ذخیره بنر"}
@@ -312,6 +312,7 @@ export function AdminPromotionsPage() {
             <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
             فعال
           </label>
+          {save.isError ? <p className="admin-error">{formatApiError(save.error, "ذخیره نشد. دوباره تلاش کنید.")}</p> : null}
         </form>
       </AdminSheet>
     </section>

@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { formatToman } from "@magic-cottage/shared";
-import { api } from "../../lib/api";
+import { api, formatApiError } from "../../lib/api";
 import { matchesQuery } from "../../lib/admin-search";
 import { AdminListBar } from "../../components/admin/AdminListBar";
 import { AdminSheet } from "../../components/admin/AdminSheet";
@@ -244,6 +244,7 @@ export function AdminCollectionsPage() {
             فعال
           </label>
           <ListingMediaField value={form.media} onChange={(media) => setForm({ ...form, media })} />
+          {save.isError ? <p className="admin-error">{formatApiError(save.error, "ذخیره نشد. دوباره تلاش کنید.")}</p> : null}
           <div className="form-row form-row--wide">
             کالاهای مجموعه
             <AdminSearchPick

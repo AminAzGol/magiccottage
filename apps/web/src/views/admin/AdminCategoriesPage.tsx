@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { api } from "../../lib/api";
+import { api, formatApiError } from "../../lib/api";
 import { matchesQuery } from "../../lib/admin-search";
 import { AdminListBar } from "../../components/admin/AdminListBar";
 import { AdminSheet } from "../../components/admin/AdminSheet";
@@ -19,6 +19,7 @@ export function AdminCategoriesPage() {
   const [editing, setEditing] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [notice, setNotice] = useState("");
   const list = useQuery({ queryKey: ["admin", "categories"], queryFn: () => api<Category[]>("/admin/categories") });
 
   const filtered = (list.data ?? []).filter((item) => matchesQuery(query, item.name, item.slug, item.description));
@@ -61,6 +62,7 @@ export function AdminCategoriesPage() {
           setSheetOpen(true);
         }}
       />
+      {notice ? <p className="admin-error">{notice}</p> : null}
       {filtered.length === 0 ? <p className="admin-empty panel">قفسه‌ای پیدا نشد.</p> : null}
       <div className="admin-cards">
         {filtered.map((item) => (
@@ -94,9 +96,10 @@ export function AdminCategoriesPage() {
                   className="is-danger"
                   onClick={() => {
                     if (!confirm("این قفسه حذف شود؟")) return;
-                    api(`/admin/categories/${item.id}`, { method: "DELETE" }).then(() =>
-                      client.invalidateQueries({ queryKey: ["admin", "categories"] }),
-                    );
+                    setNotice("");
+                    api(`/admin/categories/${item.id}`, { method: "DELETE" })
+                      .then(() => client.invalidateQueries({ queryKey: ["admin", "categories"] }))
+                      .catch((error) => setNotice(formatApiError(error, "حذف نشد.")));
                   }}
                 >
                   حذف
@@ -131,6 +134,7 @@ export function AdminCategoriesPage() {
           <label className="form-row">slug<input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} dir="ltr" /></label>
           <label className="form-row form-row--wide">شرح<input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
           <ListingMediaField value={form.media} onChange={(media) => setForm({ ...form, media })} />
+          {save.isError ? <p className="admin-error">{formatApiError(save.error, "ذخیره نشد. دوباره تلاش کنید.")}</p> : null}
         </form>
       </AdminSheet>
     </section>

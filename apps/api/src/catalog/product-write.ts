@@ -1,7 +1,15 @@
-import { BadRequestException } from "@nestjs/common";
-import type { UpsertProductInput } from "@magic-cottage/shared";
+import { NotFoundException } from "@nestjs/common";
+import { productInventoryIssues, type UpsertProductInput } from "@magic-cottage/shared";
 import { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import { galleryInclude, syncGallery } from "./media";
+import {
+  assertIssues,
+  dedupe,
+  duplicateSlugIssue,
+  missingIdsIssue,
+  validationError,
+  type FieldIssue,
+} from "./validation";
 
 type Tx = PrismaClient | Prisma.TransactionClient;
 
@@ -64,16 +72,97 @@ async function resolveTagIds(tx: Tx, dto: UpsertProductInput) {
   return dto.tagIds;
 }
 
-async function imageMedia(tx: Tx, mediaId: string | null | undefined) {
+async function imageMedia(tx: Tx, mediaId: string | null | undefined, path: string) {
   if (!mediaId) return { mediaId: null, imageUrl: null as string | null };
   const media = await tx.media.findUnique({ where: { id: mediaId } });
-  if (!media) throw new BadRequestException({ message: "تصویر گونه: رسانه پیدا نشد", issues: [{ field: "mediaId", label: "تصویر گونه", message: "رسانه پیدا نشد" }] });
-  if (media.kind !== "IMAGE") throw new BadRequestException({ message: "تصویر گونه: فقط تصویر می‌پذیرد", issues: [{ field: "mediaId", label: "تصویر گونه", message: "فقط تصویر می‌پذیرد" }] });
+  if (!media) validationError([{ field: "mediaId", path, message: "رسانه پیدا نشد" }]);
+  if (media.kind !== "IMAGE") validationError([{ field: "mediaId", path, message: "فقط تصویر می‌پذیرد" }]);
   return { mediaId: media.id, imageUrl: media.url };
 }
 
+async function imageIssues(tx: Tx, ids: { id: string; path: string }[]) {
+  const unique = dedupe(ids.map((item) => item.id));
+  if (!unique.length) return [];
+  const rows = await tx.media.findMany({ where: { id: { in: unique } }, select: { id: true, kind: true } });
+  const byId = new Map(rows.map((row) => [row.id, row.kind]));
+  const issues: FieldIssue[] = [];
+  for (const item of ids) {
+    const kind = byId.get(item.id);
+    if (!kind) issues.push({ field: "mediaId", path: item.path, message: "رسانه پیدا نشد" });
+    else if (kind !== "IMAGE") issues.push({ field: "mediaId", path: item.path, message: "فقط تصویر می‌پذیرد" });
+  }
+  return issues;
+}
+
 export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?: string) {
-  const tagIds = await resolveTagIds(tx, dto);
+  if (existingId) {
+    const existing = await tx.product.findUnique({ where: { id: existingId }, select: { id: true } });
+    if (!existing) throw new NotFoundException("کالا پیدا نشد");
+  }
+
+  const shelfIds = dedupe(dto.shelfIds);
+  const collectionIds = dedupe(dto.collectionIds);
+  const issues: FieldIssue[] = productInventoryIssues(dto).map((issue) => ({
+    field: issue.path.split(".").filter((part) => !/^\d+$/.test(part)).pop() ?? issue.path,
+    path: issue.path,
+    message: issue.message,
+  }));
+  const slugIssue = await duplicateSlugIssue(
+    (slug) => tx.product.findUnique({ where: { slug }, select: { id: true } }),
+    dto.slug,
+    existingId,
+  );
+  if (slugIssue) issues.push(slugIssue);
+  const shelfIssue = await missingIdsIssue(
+    (ids) => tx.shelf.count({ where: { id: { in: ids } } }),
+    shelfIds,
+    "shelfIds",
+    "یکی از قفسه‌ها پیدا نشد",
+  );
+  if (shelfIssue) issues.push(shelfIssue);
+  const collectionIssue = await missingIdsIssue(
+    (ids) => tx.collection.count({ where: { id: { in: ids } } }),
+    collectionIds,
+    "collectionIds",
+    "یکی از مجموعه‌ها پیدا نشد",
+  );
+  if (collectionIssue) issues.push(collectionIssue);
+  if (!dto.tagNames && dto.tagIds?.length) {
+    const tagIssue = await missingIdsIssue(
+      (ids) => tx.tag.count({ where: { id: { in: ids } } }),
+      dto.tagIds,
+      "tagIds",
+      "یکی از برچسب‌ها پیدا نشد",
+    );
+    if (tagIssue) issues.push(tagIssue);
+  }
+  const galleryIssue = await missingIdsIssue(
+    (ids) => tx.media.count({ where: { id: { in: ids } } }),
+    dto.mediaIds,
+    "mediaIds",
+    "یکی از پرونده‌های رسانه پیدا نشد",
+  );
+  if (galleryIssue) issues.push(galleryIssue);
+  if (dto.kind === "STANDARD") {
+    issues.push(
+      ...(await imageIssues(
+        tx,
+        (dto.skus ?? []).flatMap((sku, index) => (sku.mediaId ? [{ id: sku.mediaId, path: `skus.${index}.mediaId` }] : [])),
+      )),
+    );
+  }
+  if (dto.kind === "VARIANT") {
+    issues.push(
+      ...(await imageIssues(
+        tx,
+        (dto.pieces ?? []).flatMap((piece, index) => (piece.mediaId ? [{ id: piece.mediaId, path: `pieces.${index}.mediaId` }] : [])),
+      )),
+    );
+  }
+  assertIssues(issues);
+
+  const resolvedTags = await resolveTagIds(tx, dto);
+  const tagIds = resolvedTags ? dedupe(resolvedTags) : undefined;
 
   const data = {
     slug: dto.slug,
@@ -93,14 +182,14 @@ export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?:
     isFeatured: dto.isFeatured,
     isActive: dto.isActive,
     shelves: existingId
-      ? { set: dto.shelfIds.map((id) => ({ id })) }
-      : dto.shelfIds.length
-        ? { connect: dto.shelfIds.map((id) => ({ id })) }
+      ? { set: shelfIds.map((id) => ({ id })) }
+      : shelfIds.length
+        ? { connect: shelfIds.map((id) => ({ id })) }
         : undefined,
     collections: existingId
-      ? { set: dto.collectionIds.map((id) => ({ id })) }
-      : dto.collectionIds.length
-        ? { connect: dto.collectionIds.map((id) => ({ id })) }
+      ? { set: collectionIds.map((id) => ({ id })) }
+      : collectionIds.length
+        ? { connect: collectionIds.map((id) => ({ id })) }
         : undefined,
     tags: tagIds
       ? existingId
@@ -158,7 +247,7 @@ export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?:
           return valueIds.get(`${option.name}:${label}`);
         })
         .filter((id): id is string => Boolean(id));
-      const image = await imageMedia(tx, sku.mediaId);
+      const image = await imageMedia(tx, sku.mediaId, "mediaId");
       await tx.productSku.create({
         data: {
           productId: product.id,
@@ -173,14 +262,8 @@ export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?:
 
   if (dto.kind === "VARIANT") {
     const pieces = dto.pieces ?? [];
-    if (!pieces.length) {
-      throw new BadRequestException({
-        message: "گونه: دست‌کم یک گونه اضافه کنید",
-        issues: [{ field: "pieces", label: "گونه", message: "دست‌کم یک گونه اضافه کنید" }],
-      });
-    }
     for (const [index, piece] of pieces.entries()) {
-      const image = await imageMedia(tx, piece.mediaId);
+      const image = await imageMedia(tx, piece.mediaId, `pieces.${index}.mediaId`);
       await tx.productPiece.create({
         data: {
           productId: product.id,

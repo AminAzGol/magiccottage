@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -26,6 +27,7 @@ import {
   paymentAuditQuerySchema,
   type UpsertArticleInput,
   type UpsertProductInput,
+  type UpsertPromotionInput,
 } from "@magic-cottage/shared";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
@@ -40,6 +42,14 @@ import {
   presentAdminArticleList,
   writeArticle,
 } from "../catalog/article";
+import {
+  assertIssues,
+  dedupe,
+  duplicateNameIssue,
+  duplicateSlugIssue,
+  missingIdsIssue,
+  type FieldIssue,
+} from "../catalog/validation";
 
 const productInclude = {
   origin: true,
@@ -59,6 +69,22 @@ const collectionInclude = {
 };
 
 const shelfInclude = { gallery: galleryInclude };
+
+async function promotionIssues(prisma: PrismaService, dto: UpsertPromotionInput): Promise<FieldIssue[]> {
+  const issues: FieldIssue[] = [];
+  if (dto.startsAt && dto.endsAt && new Date(dto.endsAt).getTime() <= new Date(dto.startsAt).getTime()) {
+    issues.push({ field: "endsAt", message: "پایان باید بعد از شروع باشد" });
+  }
+  if (dto.shelfId) {
+    const shelf = await prisma.shelf.findUnique({ where: { id: dto.shelfId }, select: { id: true } });
+    if (!shelf) issues.push({ field: "shelfId", message: "قفسه پیدا نشد" });
+  }
+  if (dto.collectionId) {
+    const collection = await prisma.collection.findUnique({ where: { id: dto.collectionId }, select: { id: true } });
+    if (!collection) issues.push({ field: "collectionId", message: "مجموعه پیدا نشد" });
+  }
+  return issues;
+}
 
 @Controller("admin")
 @UseGuards(JwtAuthGuard)
@@ -122,6 +148,20 @@ export class AdminController {
   ) {
     const { mediaIds, ...data } = dto;
     const row = await this.prisma.$transaction(async (tx) => {
+      const issues: FieldIssue[] = [];
+      const slugIssue = await duplicateSlugIssue(
+        (slug) => tx.shelf.findUnique({ where: { slug }, select: { id: true } }),
+        dto.slug,
+      );
+      if (slugIssue) issues.push(slugIssue);
+      const mediaIssue = await missingIdsIssue(
+        (ids) => tx.media.count({ where: { id: { in: ids } } }),
+        mediaIds,
+        "mediaIds",
+        "یکی از پرونده‌های رسانه پیدا نشد",
+      );
+      if (mediaIssue) issues.push(mediaIssue);
+      assertIssues(issues);
       const shelf = await tx.shelf.create({ data });
       await syncGallery(tx, { shelfId: shelf.id }, mediaIds);
       return tx.shelf.findUniqueOrThrow({ where: { id: shelf.id }, include: shelfInclude });
@@ -136,6 +176,23 @@ export class AdminController {
   ) {
     const { mediaIds, ...data } = dto;
     const row = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.shelf.findUnique({ where: { id }, select: { id: true } });
+      if (!existing) throw new NotFoundException("قفسه پیدا نشد");
+      const issues: FieldIssue[] = [];
+      const slugIssue = await duplicateSlugIssue(
+        (slug) => tx.shelf.findUnique({ where: { slug }, select: { id: true } }),
+        dto.slug,
+        id,
+      );
+      if (slugIssue) issues.push(slugIssue);
+      const mediaIssue = await missingIdsIssue(
+        (ids) => tx.media.count({ where: { id: { in: ids } } }),
+        mediaIds,
+        "mediaIds",
+        "یکی از پرونده‌های رسانه پیدا نشد",
+      );
+      if (mediaIssue) issues.push(mediaIssue);
+      assertIssues(issues);
       await tx.shelf.update({ where: { id }, data });
       await syncGallery(tx, { shelfId: id }, mediaIds);
       return tx.shelf.findUniqueOrThrow({ where: { id }, include: shelfInclude });
@@ -144,7 +201,15 @@ export class AdminController {
   }
 
   @Delete("categories/:id")
-  deleteCategory(@Param("id") id: string) {
+  async deleteCategory(@Param("id") id: string) {
+    const shelf = await this.prisma.shelf.findUnique({
+      where: { id },
+      select: { id: true, _count: { select: { collections: true } } },
+    });
+    if (!shelf) throw new NotFoundException("قفسه پیدا نشد");
+    if (shelf._count.collections > 0) {
+      throw new BadRequestException("این قفسه مجموعه دارد. اول مجموعه‌ها را جابه‌جا یا حذف کنید");
+    }
     return this.prisma.shelf.delete({ where: { id } });
   }
 
@@ -163,10 +228,34 @@ export class AdminController {
   ) {
     const { productIds, mediaIds, ...data } = dto;
     const row = await this.prisma.$transaction(async (tx) => {
+      const uniqueProductIds = dedupe(productIds);
+      const issues: FieldIssue[] = [];
+      const slugIssue = await duplicateSlugIssue(
+        (slug) => tx.collection.findUnique({ where: { slug }, select: { id: true } }),
+        dto.slug,
+      );
+      if (slugIssue) issues.push(slugIssue);
+      const shelf = await tx.shelf.findUnique({ where: { id: dto.shelfId }, select: { id: true } });
+      if (!shelf) issues.push({ field: "shelfId", message: "قفسه پیدا نشد" });
+      const productIssue = await missingIdsIssue(
+        (ids) => tx.product.count({ where: { id: { in: ids } } }),
+        uniqueProductIds,
+        "productIds",
+        "یکی از کالاها پیدا نشد",
+      );
+      if (productIssue) issues.push(productIssue);
+      const mediaIssue = await missingIdsIssue(
+        (ids) => tx.media.count({ where: { id: { in: ids } } }),
+        mediaIds,
+        "mediaIds",
+        "یکی از پرونده‌های رسانه پیدا نشد",
+      );
+      if (mediaIssue) issues.push(mediaIssue);
+      assertIssues(issues);
       const collection = await tx.collection.create({
         data: {
           ...data,
-          products: productIds?.length ? { connect: productIds.map((id) => ({ id })) } : undefined,
+          products: uniqueProductIds.length ? { connect: uniqueProductIds.map((id) => ({ id })) } : undefined,
         },
       });
       await syncGallery(tx, { collectionId: collection.id }, mediaIds);
@@ -182,11 +271,38 @@ export class AdminController {
   ) {
     const { productIds, mediaIds, ...data } = dto;
     const row = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.collection.findUnique({ where: { id }, select: { id: true } });
+      if (!existing) throw new NotFoundException("مجموعه پیدا نشد");
+      const uniqueProductIds = productIds ? dedupe(productIds) : undefined;
+      const issues: FieldIssue[] = [];
+      const slugIssue = await duplicateSlugIssue(
+        (slug) => tx.collection.findUnique({ where: { slug }, select: { id: true } }),
+        dto.slug,
+        id,
+      );
+      if (slugIssue) issues.push(slugIssue);
+      const shelf = await tx.shelf.findUnique({ where: { id: dto.shelfId }, select: { id: true } });
+      if (!shelf) issues.push({ field: "shelfId", message: "قفسه پیدا نشد" });
+      const productIssue = await missingIdsIssue(
+        (ids) => tx.product.count({ where: { id: { in: ids } } }),
+        uniqueProductIds,
+        "productIds",
+        "یکی از کالاها پیدا نشد",
+      );
+      if (productIssue) issues.push(productIssue);
+      const mediaIssue = await missingIdsIssue(
+        (ids) => tx.media.count({ where: { id: { in: ids } } }),
+        mediaIds,
+        "mediaIds",
+        "یکی از پرونده‌های رسانه پیدا نشد",
+      );
+      if (mediaIssue) issues.push(mediaIssue);
+      assertIssues(issues);
       await tx.collection.update({
         where: { id },
         data: {
           ...data,
-          products: productIds ? { set: productIds.map((productId) => ({ id: productId })) } : undefined,
+          products: uniqueProductIds ? { set: uniqueProductIds.map((productId) => ({ id: productId })) } : undefined,
         },
       });
       await syncGallery(tx, { collectionId: id }, mediaIds);
@@ -245,15 +361,43 @@ export class AdminController {
   }
 
   @Post("tags")
-  createTag(@Body(new ZodValidationPipe(upsertTagSchema)) dto: ReturnType<typeof upsertTagSchema.parse>) {
+  async createTag(@Body(new ZodValidationPipe(upsertTagSchema)) dto: ReturnType<typeof upsertTagSchema.parse>) {
+    const issues: FieldIssue[] = [];
+    const slugIssue = await duplicateSlugIssue(
+      (slug) => this.prisma.tag.findUnique({ where: { slug }, select: { id: true } }),
+      dto.slug,
+    );
+    if (slugIssue) issues.push(slugIssue);
+    const nameIssue = await duplicateNameIssue(
+      (name) => this.prisma.tag.findFirst({ where: { name }, select: { id: true } }),
+      dto.name,
+    );
+    if (nameIssue) issues.push(nameIssue);
+    assertIssues(issues);
     return this.prisma.tag.create({ data: dto });
   }
 
   @Patch("tags/:id")
-  updateTag(
+  async updateTag(
     @Param("id") id: string,
     @Body(new ZodValidationPipe(upsertTagSchema)) dto: ReturnType<typeof upsertTagSchema.parse>,
   ) {
+    const existing = await this.prisma.tag.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) throw new NotFoundException("برچسب پیدا نشد");
+    const issues: FieldIssue[] = [];
+    const slugIssue = await duplicateSlugIssue(
+      (slug) => this.prisma.tag.findUnique({ where: { slug }, select: { id: true } }),
+      dto.slug,
+      id,
+    );
+    if (slugIssue) issues.push(slugIssue);
+    const nameIssue = await duplicateNameIssue(
+      (name) => this.prisma.tag.findFirst({ where: { name }, select: { id: true } }),
+      dto.name,
+      id,
+    );
+    if (nameIssue) issues.push(nameIssue);
+    assertIssues(issues);
     return this.prisma.tag.update({ where: { id }, data: dto });
   }
 
@@ -271,9 +415,10 @@ export class AdminController {
   }
 
   @Post("promotions")
-  createPromotion(
-    @Body(new ZodValidationPipe(upsertPromotionSchema)) dto: ReturnType<typeof upsertPromotionSchema.parse>,
+  async createPromotion(
+    @Body(new ZodValidationPipe(upsertPromotionSchema)) dto: UpsertPromotionInput,
   ) {
+    assertIssues(await promotionIssues(this.prisma, dto));
     return this.prisma.promotion.create({
       data: {
         title: dto.title,
@@ -290,10 +435,13 @@ export class AdminController {
   }
 
   @Patch("promotions/:id")
-  updatePromotion(
+  async updatePromotion(
     @Param("id") id: string,
-    @Body(new ZodValidationPipe(upsertPromotionSchema)) dto: ReturnType<typeof upsertPromotionSchema.parse>,
+    @Body(new ZodValidationPipe(upsertPromotionSchema)) dto: UpsertPromotionInput,
   ) {
+    const existing = await this.prisma.promotion.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) throw new NotFoundException("پروموشن پیدا نشد");
+    assertIssues(await promotionIssues(this.prisma, dto));
     return this.prisma.promotion.update({
       where: { id },
       data: {
@@ -344,10 +492,12 @@ export class AdminController {
   }
 
   @Patch("shipping/:id")
-  updateShipping(
+  async updateShipping(
     @Param("id") id: string,
     @Body(new ZodValidationPipe(upsertShippingSchema)) dto: ReturnType<typeof upsertShippingSchema.parse>,
   ) {
+    const existing = await this.prisma.shippingMethod.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) throw new NotFoundException("روش ارسال پیدا نشد");
     return this.prisma.shippingMethod.update({ where: { id }, data: dto });
   }
 

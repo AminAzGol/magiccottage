@@ -51,7 +51,7 @@ export class OrdersService {
         return this.present(await this.beginPayment(placed));
       } catch (error) {
         const code = (error as { code?: string }).code;
-        if (code === "P2002" && attempt < 7) continue;
+        if (code === "P2002") continue;
         throw error;
       }
     }

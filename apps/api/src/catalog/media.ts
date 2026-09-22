@@ -1,5 +1,5 @@
-import { BadRequestException } from "@nestjs/common";
 import { Prisma, PrismaClient } from "../generated/prisma/client.js";
+import { validationError } from "./validation";
 
 type Tx = PrismaClient | Prisma.TransactionClient;
 
@@ -86,7 +86,7 @@ export async function syncGallery(
   const ordered = orderedUnique(mediaIds);
   if (ordered.length) {
     const found = await tx.media.count({ where: { id: { in: ordered } } });
-    if (found !== ordered.length) throw new BadRequestException("یکی از پرونده‌های رسانه پیدا نشد");
+    if (found !== ordered.length) validationError([{ field: "mediaIds", message: "یکی از پرونده‌های رسانه پیدا نشد" }]);
   }
 
   if ("productId" in listing) {

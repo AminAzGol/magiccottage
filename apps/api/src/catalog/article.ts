@@ -1,5 +1,6 @@
-import { BadRequestException } from "@nestjs/common";
+import { NotFoundException } from "@nestjs/common";
 import { mediaIdsFromMarkdown, type UpsertArticleInput } from "@magic-cottage/shared";
+import { assertIssues, dedupe, duplicateSlugIssue, type FieldIssue } from "./validation";
 import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import { galleryInclude, presentMedia, syncGallery, type GalleryJoin } from "./media";
 import {
@@ -202,21 +203,30 @@ export function presentPublicArticle(
 }
 
 export async function writeArticle(tx: Tx, dto: UpsertArticleInput, existingId?: string) {
-  if (dto.productIds?.length) {
-    const found = await tx.product.count({ where: { id: { in: dto.productIds } } });
-    if (found !== dto.productIds.length) throw new BadRequestException("یکی از کالاها پیدا نشد");
+  const productIds = dedupe(dto.productIds);
+  const issues: FieldIssue[] = [];
+  const slugIssue = await duplicateSlugIssue(
+    (slug) => tx.article.findUnique({ where: { slug }, select: { id: true } }),
+    dto.slug,
+    existingId,
+  );
+  if (slugIssue) issues.push(slugIssue);
+  if (productIds.length) {
+    const found = await tx.product.count({ where: { id: { in: productIds } } });
+    if (found !== productIds.length) issues.push({ field: "productIds", message: "یکی از کالاها پیدا نشد" });
   }
 
   const mediaIds = collectMediaIds(dto);
   if (mediaIds.length) {
-    const found = await tx.media.count({ where: { id: { in: mediaIds } } });
-    if (found !== mediaIds.length) throw new BadRequestException("یکی از پرونده‌های رسانه پیدا نشد");
+    const found = await tx.media.count({ where: { id: { in: [...new Set(mediaIds)] } } });
+    if (found !== new Set(mediaIds).size) issues.push({ field: "mediaIds", message: "یکی از پرونده‌های رسانه پیدا نشد" });
   }
+  assertIssues(issues);
 
   const existing = existingId
     ? await tx.article.findUnique({ where: { id: existingId }, select: { publishedAt: true } })
     : null;
-  if (existingId && !existing) throw new BadRequestException("مقاله پیدا نشد");
+  if (existingId && !existing) throw new NotFoundException("مقاله پیدا نشد");
 
   let publishedAt = existing?.publishedAt ?? null;
   if (dto.isPublished && !publishedAt) publishedAt = new Date();
@@ -265,9 +275,9 @@ export async function writeArticle(tx: Tx, dto: UpsertArticleInput, existingId?:
   await syncGallery(tx, { articleId: article.id }, collectMediaIds(dto));
 
   await tx.articleProduct.deleteMany({ where: { articleId: article.id } });
-  if (dto.productIds?.length) {
+  if (productIds.length) {
     await tx.articleProduct.createMany({
-      data: dto.productIds.map((productId, sortOrder) => ({
+      data: productIds.map((productId, sortOrder) => ({
         articleId: article.id,
         productId,
         sortOrder,
