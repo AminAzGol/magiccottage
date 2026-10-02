@@ -24,6 +24,9 @@ type StockProduct = {
 };
 
 const productForStock = {
+  // shelves/collections are needed by inheritedPromos() when pricing order lines.
+  shelves: { select: { id: true } },
+  collections: { select: { id: true } },
   skus: { where: { isActive: true }, include: { optionValues: true } },
   pieces: { orderBy: { sortOrder: "asc" as const } },
 } satisfies Prisma.ProductInclude;
