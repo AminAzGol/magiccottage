@@ -4,20 +4,8 @@ import type { MouseEvent } from "react";
 import Link from "next/link";
 import { ShopWordmark } from "./ShopWordmark";
 
-const SAMANDEHI_VERIFY =
-  "https://logo.samandehi.ir/Verify.aspx?id=344348&p=xlaoaodsaodsxlaoaodsmcsi";
-
 function zibalTrustUrl() {
   return `https://gateway.zibal.ir/trustMe/${window.location.hostname}`;
-}
-
-function openSamandehi(event: MouseEvent<HTMLAnchorElement>) {
-  event.preventDefault();
-  window.open(
-    SAMANDEHI_VERIFY,
-    "Popup",
-    "toolbar=no, scrollbars=no, location=no, statusbar=no, menubar=no, resizable=0, width=450, height=630, top=30",
-  );
 }
 
 function openZibalTrust(event: MouseEvent<HTMLAnchorElement>) {
@@ -76,20 +64,6 @@ export function ShopFooter() {
           <img
             src="https://zibal.ir/trust/assets/2.png"
             alt="نشان اعتماد زیبال"
-          />
-        </a>
-        <a
-          referrerPolicy="origin"
-          href={SAMANDEHI_VERIFY}
-          target="Popup"
-          rel="noopener"
-          onClick={openSamandehi}
-        >
-          <img
-            referrerPolicy="origin"
-            id="rgvjwlaowlaorgvjwlaooeuk"
-            alt="لوگوی ساماندهی"
-            src="https://logo.samandehi.ir/logo.aspx?id=344348&p=qftishwlshwlqftishwlaqgw"
           />
         </a>
       </div>

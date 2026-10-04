@@ -15,6 +15,7 @@ import { throwShopperPaymentRetry, ZibalProviderError } from "../payments/paymen
 import { orderPlacedTokens } from "../sms/lookup-tokens";
 import { SMS_TEMPLATES } from "../sms/sms.constants";
 import { SmsService } from "../sms/sms.service";
+import { readCraftingDays } from "../settings/crafting";
 import {
   defaultSku,
   inheritedPromos,
@@ -68,7 +69,11 @@ export class OrdersService {
       throw new BadRequestException("روش ارسال نامعتبر است");
     }
 
-    const { products, collections } = await this.loadPricing(expanded);
+    const [{ products, collections }, crafting] = await Promise.all([
+      this.loadPricing(expanded),
+      this.craftingFields(expanded),
+    ]);
+    this.inventory.assertCraftable(products, expanded);
 
     return this.prisma.$transaction(async (tx) => {
       const { orderItems, subtotal } = await this.reserveAndPrice(tx, expanded, products, collections, promos);
@@ -90,11 +95,22 @@ export class OrdersService {
           shippingToman: shipping.priceToman,
           totalToman: subtotal + shipping.priceToman,
           status: "AWAITING_PAYMENT",
+          ...crafting,
           items: { create: orderItems },
         },
         include: orderDetail,
       });
     });
+  }
+
+  /**
+   * One crafted line makes the whole order a crafting order: everything ships together once crafting is done.
+   * An order that already promised a crafting time keeps it when admins edit its items.
+   */
+  private async craftingFields(expanded: ExpandedCartLine[], promisedDays?: number | null) {
+    const isCrafting = expanded.some((row) => row.line.crafting);
+    if (!isCrafting) return { isCrafting, craftingDays: null };
+    return { isCrafting, craftingDays: promisedDays ?? (await readCraftingDays(this.prisma)) };
   }
 
   private async notifyPlaced(order: { id: string; code: string; phone: string; totalToman: number }) {
@@ -203,6 +219,7 @@ export class OrdersService {
       promotionToman,
       lineTotalToman,
       quantity,
+      isCrafted: Boolean(line.crafting),
     };
   }
 
@@ -213,7 +230,11 @@ export class OrdersService {
     }
     const payable = await this.present(order);
     if (!payable.canPay) {
-      throw new BadRequestException("یکی از کالاهای این سفارش دیگر در انبار موجود نیست");
+      throw new BadRequestException(
+        order.isCrafting
+          ? "یکی از کالاهای این سفارش دیگر در فروشگاه نیست"
+          : "یکی از کالاهای این سفارش دیگر در انبار موجود نیست",
+      );
     }
     return this.present(await this.beginPayment(order));
   }
@@ -460,6 +481,7 @@ export class OrdersService {
             where: { id },
             data: {
               ...this.orderFields(dto, shipping, subtotal),
+              ...(await this.craftingFields(expanded, order.craftingDays)),
               inventoryReleased: !willHold,
               items: { create: orderItems },
             },
@@ -506,6 +528,7 @@ export class OrdersService {
         skuId: item.skuId,
         quantity: item.quantity,
         collectionId: item.collectionId ?? "",
+        crafting: Boolean(item.crafting),
       };
     }
     if (item.kind === "VARIANT") {
@@ -514,9 +537,15 @@ export class OrdersService {
         productId: item.productId,
         pieceId: item.pieceId,
         collectionId: item.collectionId ?? "",
+        crafting: Boolean(item.crafting),
       };
     }
-    return { kind: item.kind, productId: item.productId, collectionId: item.collectionId ?? "" };
+    return {
+      kind: item.kind,
+      productId: item.productId,
+      collectionId: item.collectionId ?? "",
+      crafting: Boolean(item.crafting),
+    };
   }
 
   private orderFields(
@@ -568,6 +597,7 @@ export class OrdersService {
       return tx.order.update({
         where: { id },
         data: {
+          ...(await this.craftingFields(expanded, order.craftingDays)),
           subtotalToman: subtotal,
           totalToman: subtotal + order.shippingToman,
           items: { create: orderItems },

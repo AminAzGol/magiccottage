@@ -2,6 +2,7 @@ export const ORDER_STATUSES = [
   "AWAITING_PAYMENT",
   "PENDING_REVIEW",
   "CONFIRMED",
+  "CRAFTING",
   "PACKING",
   "SHIPPED",
   "DELIVERED",
@@ -14,11 +15,17 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   PENDING_REVIEW: "در انتظار تأیید",
   CONFIRMED: "تأیید شده",
   AWAITING_PAYMENT: "در انتظار پرداخت",
+  CRAFTING: "در حال ساخت",
   PACKING: "در حال بسته‌بندی",
   SHIPPED: "ارسال شده",
   DELIVERED: "تحویل داده شده",
   CANCELLED: "لغو شده",
 };
+
+/** Site setting holding how many days crafting a sold-out item takes before it can ship. */
+export const CRAFTING_DAYS_SETTING = "crafting.days";
+export const DEFAULT_CRAFTING_DAYS = 10;
+export const MAX_CRAFTING_DAYS = 180;
 
 export const PRODUCT_SORTS = ["newest", "price-asc", "price-desc", "name"] as const;
 export type ProductSort = (typeof PRODUCT_SORTS)[number];

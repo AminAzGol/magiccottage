@@ -49,6 +49,7 @@ function statusTone(status: OrderStatus, unpaid: boolean) {
   if (status === "DELIVERED") return "order-status--done";
   if (unpaid) return "order-status--pay";
   if (status === "SHIPPED") return "order-status--ship";
+  if (status === "CRAFTING") return "order-status--craft";
   return "order-status--progress";
 }
 
@@ -344,7 +345,10 @@ function OrdersForCustomer({ profile, onLogout }: { profile: CustomerProfile; on
                           <strong className="order-code">
                             <bdi>{order.code}</bdi>
                           </strong>
-                          <small className="order-card-preview">{orderPreview(order)}</small>
+                          <small className="order-card-preview">
+                            {order.isCrafting ? <span className="crafting-badge">سفارش ساخت</span> : null}
+                            {orderPreview(order)}
+                          </small>
                           <small>
                             {formatJalali(order.createdAt)} · {formatNumberFa(itemCount(order))} قلم
                           </small>

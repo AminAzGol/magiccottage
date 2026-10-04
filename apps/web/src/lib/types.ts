@@ -135,6 +135,8 @@ export type Order = {
   shippingToman: number;
   totalToman: number;
   status: string;
+  isCrafting?: boolean;
+  craftingDays?: number | null;
   paidAt?: string | null;
   paymentRefNumber?: string | null;
   paymentUrl?: string;
@@ -154,6 +156,7 @@ export type Order = {
     promotionToman?: number;
     lineTotalToman?: number;
     quantity: number;
+    isCrafted?: boolean;
   }[];
 };
 

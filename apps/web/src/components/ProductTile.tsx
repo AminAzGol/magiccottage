@@ -2,23 +2,24 @@
 
 import Link from "next/link";
 import { encodeSitePath, formatNumberFa } from "@magic-cottage/shared";
-import { CheckIcon, TileCorners } from "./Icons";
+import { CheckIcon, CraftIcon, TileCorners } from "./Icons";
 import { Price, discountPercent } from "./Price";
 import { QtyStepper } from "./QtyStepper";
 import { ShopImage } from "./ShopImage";
 import { PromoBadge } from "./PromoBadge";
 import { VideoPoster } from "./MediaGallery";
-import { cartLineKey, useCart, useCartReady } from "../lib/cart";
+import { CRAFTING_MAX_QTY, cartLineKey, isCraftingLine, useCart, useCartReady } from "../lib/cart";
 import { coverMedia } from "../lib/media";
 import type { ProductCard } from "../lib/types";
 
+/** The line a tile can add in one tap; sold-out items become a crafting line the shop makes after payment. */
 function defaultAdd(product: ProductCard) {
-  if (product.soldOut) return null;
-  if (product.kind === "UNIQUE") return { kind: "UNIQUE" as const, productId: product.id };
+  const crafting = product.soldOut || undefined;
+  if (product.kind === "UNIQUE") return { kind: "UNIQUE" as const, productId: product.id, crafting };
   if (product.kind === "STANDARD" && product.options.length === 0) {
     const sku = product.skus.find((row) => row.isDefault) ?? product.skus[0];
-    if (!sku || sku.stock < 1) return null;
-    return { kind: "STANDARD" as const, productId: product.id, skuId: sku.id, quantity: 1 };
+    if (!sku || (!crafting && sku.stock < 1)) return null;
+    return { kind: "STANDARD" as const, productId: product.id, skuId: sku.id, quantity: 1, crafting };
   }
   return null;
 }
@@ -39,10 +40,14 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
   const uniqueInCart =
     cartReady &&
     product.kind === "UNIQUE" &&
-    items.some((line) => line.kind === "UNIQUE" && line.productId === product.id);
+    items.some(
+      (line) => line.kind === "UNIQUE" && line.productId === product.id && isCraftingLine(line) === soldOut,
+    );
   const standardLine =
     cartReady && quickAdd?.kind === "STANDARD"
-      ? items.find((line) => line.kind === "STANDARD" && line.skuId === quickAdd.skuId)
+      ? items.find(
+          (line) => line.kind === "STANDARD" && line.skuId === quickAdd.skuId && isCraftingLine(line) === soldOut,
+        )
       : undefined;
   const cartQty = standardLine?.kind === "STANDARD" ? standardLine.quantity : 0;
   const skuStock =
@@ -102,25 +107,22 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
         {lowStock ? (
           <p className="tile-stock">تنها {formatNumberFa(product.stock)} عدد مانده</p>
         ) : null}
-        {soldOut ? (
-          <button type="button" className="wax-seal wax-seal--sm tile-add is-sold-out" disabled>
-            ناموجود
-          </button>
-        ) : quickAdd?.kind === "STANDARD" && cartQty > 0 ? (
+        {quickAdd?.kind === "STANDARD" && cartQty > 0 ? (
           <QtyStepper
             value={cartQty}
             onChange={(next) => setQty(cartLineKey(quickAdd), next)}
             min={0}
-            max={Math.max(1, skuStock)}
-            label={`تعداد ${product.name}`}
+            max={soldOut ? CRAFTING_MAX_QTY : Math.max(1, skuStock)}
+            label={soldOut ? `تعداد سفارش ساخت ${product.name}` : `تعداد ${product.name}`}
             size="sm"
             tone="seal"
           />
         ) : quickAdd ? (
           <button
             type="button"
-            className={`wax-seal wax-seal--sm tile-add${uniqueInCart ? " is-added" : ""}`}
+            className={`wax-seal wax-seal--sm tile-add${soldOut ? " wax-seal--craft" : ""}${uniqueInCart ? " is-added" : ""}`}
             aria-pressed={uniqueInCart}
+            title={soldOut ? "ناموجود است؛ پس از پرداخت برایتان ساخته می‌شود" : undefined}
             onClick={handleAdd}
           >
             {uniqueInCart ? (
@@ -128,10 +130,20 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
                 <CheckIcon />
                 افزوده شد
               </>
+            ) : soldOut ? (
+              <>
+                <CraftIcon />
+                برام بساز
+              </>
             ) : (
               "افزودن به سبد"
             )}
           </button>
+        ) : soldOut ? (
+          <Link href={href} className="wax-seal wax-seal--sm wax-seal--craft tile-add">
+            <CraftIcon />
+            برام بساز
+          </Link>
         ) : (
           <Link href={href} className="wax-seal wax-seal--sm tile-add">
             {product.kind === "VARIANT" ? "انتخاب گونه" : "انتخاب گزینه"}

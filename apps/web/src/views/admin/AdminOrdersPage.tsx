@@ -21,10 +21,12 @@ export function AdminOrdersPage() {
   const [panel, setPanel] = useState<OrderPanel>("view");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState("all");
   const orders = useQuery({ queryKey: ["admin", "orders"], queryFn: () => api<Order[]>("/admin/orders") });
 
   const filtered = (orders.data ?? []).filter((order) => {
     if (statusFilter !== "all" && order.status !== statusFilter) return false;
+    if (typeFilter !== "all" && Boolean(order.isCrafting) !== (typeFilter === "crafting")) return false;
     return matchesQuery(
       query,
       order.code,
@@ -52,6 +54,11 @@ export function AdminOrdersPage() {
             <option key={status} value={status}>{ORDER_STATUS_LABELS[status]}</option>
           ))}
         </select>
+        <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
+          <option value="all">همه سفارش‌ها</option>
+          <option value="regular">سفارش عادی</option>
+          <option value="crafting">سفارش ساخت</option>
+        </select>
       </AdminListBar>
       {filtered.length === 0 ? <p className="admin-empty panel">سفارشی پیدا نشد.</p> : null}
       <div className="admin-cards admin-cards--rows admin-cards--orders">
@@ -69,6 +76,7 @@ export function AdminOrdersPage() {
                   <span className="admin-badge admin-badge--status">
                     {ORDER_STATUS_LABELS[status] ?? order.status}
                   </span>
+                  {order.isCrafting ? <span className="admin-badge admin-badge--crafting">سفارش ساخت</span> : null}
                 </div>
                 <p className="admin-order-meta">
                   <span>{order.fullName}</span>

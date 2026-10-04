@@ -12,6 +12,7 @@ enum OrderStatus {
   PENDING_REVIEW
   CONFIRMED
   AWAITING_PAYMENT
+  CRAFTING
   PACKING
   SHIPPED
   DELIVERED
@@ -345,6 +346,8 @@ model Order {
   shippingToman      Int
   totalToman         Int
   status             OrderStatus     @default(PENDING_REVIEW)
+  isCrafting         Boolean         @default(false)
+  craftingDays       Int?
   paymentTrackId     String?         @unique
   paymentRefNumber   String?
   paidAt             DateTime?
@@ -360,6 +363,7 @@ model Order {
   @@index([status])
   @@index([createdAt])
   @@index([cancelledAt])
+  @@index([isCrafting])
 }
 
 model Customer {
@@ -407,6 +411,8 @@ model OrderItem {
   promotionToman  Int            @default(0)
   lineTotalToman  Int
   quantity        Int
+  /// Made to order after payment, so it never reserves shelf stock.
+  isCrafted       Boolean        @default(false)
 }
 
 model AdminUser {

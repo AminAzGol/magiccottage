@@ -11,7 +11,16 @@ import { TrashIcon } from "../components/Icons";
 import { ShopImage } from "../components/ShopImage";
 import { coverMedia, type MediaItem } from "../lib/media";
 import { StoryPlayer, VideoPoster } from "../components/MediaGallery";
-import { cartCollectionIds, cartLineKey, cartProductIds, useCart, useCartReady } from "../lib/cart";
+import {
+  CRAFTING_MAX_QTY,
+  cartCollectionIds,
+  cartLineKey,
+  cartProductIds,
+  isCraftingLine,
+  useCart,
+  useCartReady,
+} from "../lib/cart";
+import { useCraftingDays } from "../lib/crafting";
 import type { CollectionDetail, Paginated, ProductCard } from "../lib/types";
 
 export function CartPage() {
@@ -20,6 +29,7 @@ export function CartPage() {
   const setQty = useCart((s) => s.setQty);
   const remove = useCart((s) => s.remove);
   const [story, setStory] = useState<MediaItem | null>(null);
+  const craftingDays = useCraftingDays();
 
   const productIds = cartProductIds(items);
   const collectionIds = cartCollectionIds(items);
@@ -101,7 +111,7 @@ export function CartPage() {
         line,
         quantity: line.quantity,
         price: product.priceToman,
-        max: Math.max(1, sku.stock),
+        max: isCraftingLine(line) ? CRAFTING_MAX_QTY : Math.max(1, sku.stock),
         label: product.name,
         href: encodeSitePath(`/product/${product.slug}`),
         cover: sku.imageUrl
@@ -125,8 +135,66 @@ export function CartPage() {
     for (const key of staleKeys.split(",")) remove(key);
   }, [staleKeys, remove]);
 
+  type CartRow = (typeof lines)[number];
+  const regularRows = lines.filter((row) => !isCraftingLine(row.line));
+  const craftingRows = lines.filter((row) => isCraftingLine(row.line));
   const count = lines.reduce((sum, line) => sum + line.quantity, 0);
   const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
+
+  function renderLines(rows: CartRow[]) {
+    return (
+      <ul className="cart-lines">
+        {rows.map((row) => (
+          <li className="cart-line" key={row.key}>
+            {row.cover?.kind === "VIDEO" ? (
+              <button
+                type="button"
+                className="cart-thumb"
+                onClick={() => setStory(row.cover)}
+                aria-label={`پخش ویدیو ${row.label}`}
+              >
+                <VideoPoster item={row.cover} />
+              </button>
+            ) : (
+              <Link href={row.href} className="cart-thumb">
+                {row.cover ? <ShopImage src={row.cover.url} alt={row.label} sizes="84px" /> : null}
+              </Link>
+            )}
+            <div className="cart-line-main">
+              <Link href={row.href} className="cart-name">
+                {row.label}
+              </Link>
+              <p className="cart-sub">{row.sub}</p>
+              <p className="cart-unit">
+                واحد: <Price toman={row.price} size="sm" />
+              </p>
+            </div>
+            <div className="cart-line-controls">
+              {row.line.kind === "STANDARD" ? (
+                <QtyStepper
+                  value={row.quantity}
+                  onChange={(next) => setQty(row.key, next)}
+                  min={1}
+                  max={row.max}
+                  label={`تعداد ${row.label}`}
+                  size="sm"
+                />
+              ) : (
+                <p className="cart-sub">× {formatNumberFa(row.quantity)}</p>
+              )}
+              <p className="cart-total">
+                <Price toman={row.price * row.quantity} />
+              </p>
+              <button type="button" className="icon-button" onClick={() => remove(row.key)}>
+                <TrashIcon />
+                <span className="sr-only">حذف {row.label} از سبد</span>
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    );
+  }
 
   if (!ready) {
     return (
@@ -189,56 +257,23 @@ export function CartPage() {
           ) : products.isError || collections.isError ? (
             <p className="notice">سبد خوانده نشد؛ کمی بعد دوباره تلاش کنید.</p>
           ) : (
-            <ul className="cart-lines">
-              {lines.map((row) => (
-                <li className="cart-line" key={row.key}>
-                  {row.cover?.kind === "VIDEO" ? (
-                    <button
-                      type="button"
-                      className="cart-thumb"
-                      onClick={() => setStory(row.cover)}
-                      aria-label={`پخش ویدیو ${row.label}`}
-                    >
-                      <VideoPoster item={row.cover} />
-                    </button>
-                  ) : (
-                    <Link href={row.href} className="cart-thumb">
-                      {row.cover ? <ShopImage src={row.cover.url} alt={row.label} sizes="84px" /> : null}
-                    </Link>
-                  )}
-                  <div className="cart-line-main">
-                    <Link href={row.href} className="cart-name">
-                      {row.label}
-                    </Link>
-                    <p className="cart-sub">{row.sub}</p>
-                    <p className="cart-unit">
-                      واحد: <Price toman={row.price} size="sm" />
-                    </p>
-                  </div>
-                  <div className="cart-line-controls">
-                    {row.line.kind === "STANDARD" ? (
-                      <QtyStepper
-                        value={row.quantity}
-                        onChange={(next) => setQty(row.key, next)}
-                        min={1}
-                        max={row.max}
-                        label={`تعداد ${row.label}`}
-                        size="sm"
-                      />
-                    ) : (
-                      <p className="cart-sub">× {formatNumberFa(row.quantity)}</p>
-                    )}
-                    <p className="cart-total">
-                      <Price toman={row.price * row.quantity} />
-                    </p>
-                    <button type="button" className="icon-button" onClick={() => remove(row.key)}>
-                      <TrashIcon />
-                      <span className="sr-only">حذف {row.label} از سبد</span>
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <>
+              {regularRows.length > 0 && craftingRows.length > 0 ? (
+                <h2 className="cart-group-title">کالاهای موجود</h2>
+              ) : null}
+              {regularRows.length > 0 ? renderLines(regularRows) : null}
+              {craftingRows.length > 0 ? (
+                <div className="cart-crafting">
+                  <h2 className="cart-group-title cart-group-title--crafting">سفارش ساخت</h2>
+                  <p className="crafting-note">
+                    این کالاها الان در قفسه نیستند و پس از پرداخت برایتان ساخته می‌شوند. ساخت حدود{" "}
+                    <strong>{formatNumberFa(craftingDays)} روز</strong> طول می‌کشد
+                    {regularRows.length > 0 ? " و کالاهای موجود هم همراه آن‌ها، با هم ارسال می‌شوند." : " و پس از آن ارسال می‌شود."}
+                  </p>
+                  {renderLines(craftingRows)}
+                </div>
+              ) : null}
+            </>
           )}
         </section>
 
@@ -251,6 +286,12 @@ export function CartPage() {
                 <Price toman={subtotal} />
               </dd>
             </div>
+            {craftingRows.length > 0 ? (
+              <div>
+                <dt>زمان ساخت</dt>
+                <dd>حدود {formatNumberFa(craftingDays)} روز</dd>
+              </div>
+            ) : null}
             <div>
               <dt>هزینهٔ ارسال</dt>
               <dd className="summary-muted">در گام بعد</dd>
