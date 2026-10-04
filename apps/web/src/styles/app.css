@@ -347,6 +347,20 @@ h3 {
   box-shadow: 0 4px 0 #2c3d22, inset 0 1px 0 rgb(230 245 210 / 30%);
 }
 
+/* Crafting seal: forged steel, so "make it for me" never reads as a plain add-to-cart. */
+.wax-seal--craft {
+  background-color: #56697a;
+  background-image: radial-gradient(circle at 32% 28%, #a3b4c2, #56697a 58%, #2f3b46);
+  color: #f3f6f8;
+  box-shadow:
+    0 4px 0 #222c35,
+    inset 0 1px 0 rgb(235 242 248 / 45%);
+}
+
+.wax-seal--craft:not(:disabled):active {
+  box-shadow: 0 2px 0 #222c35, inset 0 1px 0 rgb(235 242 248 / 45%);
+}
+
 .wax-seal--sm {
   min-height: 40px;
   padding: 0.3rem 0.85rem;
@@ -1893,8 +1907,14 @@ h3 {
 
 .product-layout {
   display: grid;
+  /* minmax(0, …) stops the poster's thumbnail strip from widening the column past the screen. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   align-items: start;
+}
+
+.product-layout > * {
+  min-width: 0;
 }
 
 .thumb-button {
@@ -2931,7 +2951,7 @@ h3 {
   }
 
   .product-layout {
-    grid-template-columns: minmax(320px, 460px) 1fr;
+    grid-template-columns: minmax(320px, 460px) minmax(0, 1fr);
     gap: 26px;
   }
 
@@ -3613,4 +3633,126 @@ button.media-video {
   .article-split.is-media-end {
     grid-template-columns: minmax(0, 1fr) minmax(0, var(--article-media-share));
   }
+}
+
+/* Crafting orders: sold-out items made to order, checked out and shipped separately. */
+.crafting-note {
+  margin: 14px 0 6px;
+  padding: 12px 14px;
+  border: 1px dashed rgb(86 105 122 / 55%);
+  border-radius: 12px;
+  background: rgb(86 105 122 / 9%);
+  color: var(--ink);
+  font-size: 0.92rem;
+  line-height: 1.85;
+}
+
+.crafting-note p {
+  margin: 4px 0 0;
+}
+
+.crafting-note--media {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.crafting-note-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.crafting-note-clip {
+  flex: none;
+  width: 92px;
+  aspect-ratio: 9 / 16;
+  border: 1.5px solid rgb(86 105 122 / 45%);
+  border-radius: 10px;
+  background: #2b1b16;
+  object-fit: cover;
+  box-shadow: 0 3px 10px rgb(43 27 22 / 25%);
+}
+
+.crafting-note-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--craft);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 400;
+}
+
+.crafting-note-title::before {
+  content: "✦";
+  font-size: 0.8em;
+}
+
+.crafting-note-sub {
+  color: var(--muted-ink);
+  font-size: 0.85rem;
+}
+
+.crafting-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-end: 6px;
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: rgb(86 105 122 / 15%);
+  color: var(--craft);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.crafting-ack {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgb(86 105 122 / 35%);
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 0.92rem;
+  line-height: 1.8;
+  cursor: pointer;
+}
+
+.crafting-ack input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 5px;
+  accent-color: var(--craft);
+}
+
+.order-status--craft {
+  background: rgb(86 105 122 / 16%);
+  color: var(--craft);
+}
+
+.cart-group-title {
+  margin: 0 0 8px;
+  color: var(--gold-dark);
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 400;
+}
+
+.cart-group-title--crafting {
+  color: var(--craft);
+}
+
+.cart-crafting {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 3px solid var(--craft);
+}
+
+.cart-crafting:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }

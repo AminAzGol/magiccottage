@@ -3,13 +3,25 @@ import { persist } from "zustand/middleware";
 import { useEffect, useState } from "react";
 import type { CreateOrderItemInput } from "@magic-cottage/shared";
 
+/**
+ * `crafting` (on non-collection lines) marks a sold-out item the shop makes after payment.
+ * Any crafted line turns the whole order into a crafting order that ships once crafting is done.
+ */
 export type CartLine = CreateOrderItemInput;
 
+/** Crafted items are made one batch at a time, so cap how many a shopper can ask for in one line. */
+export const CRAFTING_MAX_QTY = 10;
+
 export function cartLineKey(line: CartLine) {
-  if (line.kind === "STANDARD") return `s:${line.skuId}`;
-  if (line.kind === "VARIANT") return `v:${line.pieceId}`;
-  if (line.kind === "UNIQUE") return `u:${line.productId}`;
+  const prefix = isCraftingLine(line) ? "k" : "";
+  if (line.kind === "STANDARD") return `${prefix}s:${line.skuId}`;
+  if (line.kind === "VARIANT") return `${prefix}v:${line.pieceId}`;
+  if (line.kind === "UNIQUE") return `${prefix}u:${line.productId}`;
   return `c:${line.collectionId}`;
+}
+
+export function isCraftingLine(line: CartLine) {
+  return line.kind !== "COLLECTION" && line.crafting === true;
 }
 
 export function cartLineQty(line: CartLine) {

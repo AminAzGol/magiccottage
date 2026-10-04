@@ -23,7 +23,15 @@ import { SearchSelect } from "../components/SearchSelect";
 import { ShopImage } from "../components/ShopImage";
 import { coverMedia, type MediaItem } from "../lib/media";
 import { StoryPlayer, VideoPoster } from "../components/MediaGallery";
-import { useCart, useCartReady, cartLineKey, cartProductIds, cartCollectionIds } from "../lib/cart";
+import {
+  useCart,
+  useCartReady,
+  cartLineKey,
+  cartProductIds,
+  cartCollectionIds,
+  isCraftingLine,
+} from "../lib/cart";
+import { useCraftingDays } from "../lib/crafting";
 import { useCustomerSession } from "../lib/customer";
 import { identifyPosthogByPhone } from "../lib/posthog";
 import { usePosthogIdentifyPhone } from "../lib/use-posthog-identify";
@@ -60,6 +68,10 @@ export function CheckoutPage() {
   const ready = useCartReady();
   const session = useCustomerSession();
   const items = useCart((s) => s.items);
+  // One crafted line makes this a crafting order: everything ships together once crafting is done.
+  const crafting = items.some(isCraftingLine);
+  const craftingDays = useCraftingDays();
+  const [craftingAck, setCraftingAck] = useState(false);
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -143,20 +155,36 @@ export function CheckoutPage() {
       if (line.kind === "COLLECTION") {
         const collection = byCollection.get(line.collectionId);
         return collection
-          ? { key, name: collection.name, quantity: 1, price: collection.bundlePriceToman, cover: coverMedia(collection) }
+          ? {
+              key,
+              name: collection.name,
+              quantity: 1,
+              price: collection.bundlePriceToman,
+              cover: coverMedia(collection),
+              crafted: false,
+            }
           : null;
       }
       const product = byId.get(line.productId);
       if (!product) return null;
+      const crafted = isCraftingLine(line);
       if (line.kind === "STANDARD") {
-        return { key, name: product.name, quantity: line.quantity, price: product.priceToman, cover: coverMedia(product) };
+        return {
+          key,
+          name: product.name,
+          quantity: line.quantity,
+          price: product.priceToman,
+          cover: coverMedia(product),
+          crafted,
+        };
       }
-      return { key, name: product.name, quantity: 1, price: product.priceToman, cover: coverMedia(product) };
+      return { key, name: product.name, quantity: 1, price: product.priceToman, cover: coverMedia(product), crafted };
     })
     .filter((row): row is NonNullable<typeof row> => Boolean(row));
   const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
   const method = shipping.data?.find((s) => s.id === selectedShipping);
   const total = subtotal + (method?.priceToman ?? 0);
+  const deliveryDays = method ? craftingDays + method.estimatedDays : null;
 
   async function goToStep(next: number) {
     setError("");
@@ -168,6 +196,10 @@ export function CheckoutPage() {
 
   async function submit(values: FormValues) {
     setError("");
+    if (crafting && !craftingAck) {
+      setError("لطفاً زمان ساخت سفارش را تأیید کنید");
+      return;
+    }
     const payload = {
       ...values,
       postalCode: values.postalCode?.trim() || "",
@@ -229,6 +261,16 @@ export function CheckoutPage() {
     <div className="checkout-layout">
       <section className="form-panel panel">
         <h1>ثبت سفارش</h1>
+        {crafting ? (
+          <div className="crafting-note" role="note">
+            <strong className="crafting-note-title">این سفارش ساختنی دارد</strong>
+            <p>
+              کالاهای «سفارش ساخت» پس از پرداخت برایتان ساخته می‌شوند. ساخت حدود{" "}
+              <strong>{formatNumberFa(craftingDays)} روز</strong> طول می‌کشد و پس از آن همهٔ کالاهای این سفارش با هم
+              ارسال می‌شوند.
+            </p>
+          </div>
+        ) : null}
 
         <ol className="steps">
           {STEPS.map((label, index) => {
@@ -437,7 +479,11 @@ export function CheckoutPage() {
                       />
                       <span className="ship-body">
                         <strong>{option.name}</strong>
-                        <small>تحویل تا {formatNumberFa(option.estimatedDays)} روز کاری</small>
+                        <small>
+                          {crafting
+                            ? `ارسال تا ${formatNumberFa(option.estimatedDays)} روز کاری پس از پایان ساخت`
+                            : `تحویل تا ${formatNumberFa(option.estimatedDays)} روز کاری`}
+                        </small>
                       </span>
                       <Price toman={option.priceToman} size="sm" />
                     </label>
@@ -468,6 +514,7 @@ export function CheckoutPage() {
                   {lines.map((line) => (
                     <li key={line.key}>
                       <span>
+                        {line.crafted ? <span className="crafting-badge">سفارش ساخت</span> : null}
                         {line.name}
                         <small> × {formatNumberFa(line.quantity)}</small>
                       </span>
@@ -525,6 +572,38 @@ export function CheckoutPage() {
                 <span>مبلغ کل</span>
                 <Price toman={total} size="lg" />
               </p>
+              {crafting ? (
+                <section className="review-block">
+                  <h2>زمان تحویل</h2>
+                  <dl className="summary-rows">
+                    <div>
+                      <dt>ساخت</dt>
+                      <dd>حدود {formatNumberFa(craftingDays)} روز</dd>
+                    </div>
+                    <div>
+                      <dt>ارسال پس از ساخت</dt>
+                      <dd>{method ? `تا ${formatNumberFa(method.estimatedDays)} روز کاری` : "—"}</dd>
+                    </div>
+                    {deliveryDays ? (
+                      <div>
+                        <dt>تحویل تقریبی</dt>
+                        <dd>حدود {formatNumberFa(deliveryDays)} روز پس از پرداخت</dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                  <label className="crafting-ack">
+                    <input
+                      type="checkbox"
+                      checked={craftingAck}
+                      onChange={(event) => setCraftingAck(event.target.checked)}
+                    />
+                    <span>
+                      می‌دانم این سفارش ساختنی دارد و همهٔ کالاها با هم، حدود{" "}
+                      {formatNumberFa(deliveryDays ?? craftingDays)} روز پس از پرداخت به دستم می‌رسد.
+                    </span>
+                  </label>
+                </section>
+              ) : null}
               <p className="pay-note">پس از ثبت، برای پرداخت به درگاه آنلاین منتقل می‌شوید.</p>
               {error ? (
                 <p className="field-error" role="alert">
@@ -535,7 +614,7 @@ export function CheckoutPage() {
                 <button type="button" className="wax-seal wax-seal--ghost" onClick={() => goToStep(1)}>
                   بازگشت
                 </button>
-                <button type="submit" className="wax-seal" disabled={submitting}>
+                <button type="submit" className="wax-seal" disabled={submitting || (crafting && !craftingAck)}>
                   {submitting ? "در حال انتقال به درگاه…" : "پرداخت آنلاین"}
                 </button>
               </div>
@@ -564,6 +643,7 @@ export function CheckoutPage() {
                 </span>
               )}
               <span className="summary-item-name">
+                {line.crafted ? <span className="crafting-badge">سفارش ساخت</span> : null}
                 {line.name}
                 <small>× {formatNumberFa(line.quantity)}</small>
               </span>

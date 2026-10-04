@@ -13,6 +13,7 @@ export type StoredOrderItem = {
   pieceId: string | null;
   quantity: number;
   collectionId?: string | null;
+  isCrafted?: boolean;
 };
 
 type StockProduct = {
@@ -65,19 +66,28 @@ export class InventoryService {
     const expanded: ExpandedCartLine[] = [];
     for (const item of items) {
       if (item.kind === "UNIQUE") {
-        expanded.push({ line: { kind: "UNIQUE", productId: item.productId }, collectionId: item.collectionId });
+        expanded.push({
+          line: { kind: "UNIQUE", productId: item.productId, crafting: item.crafting },
+          collectionId: item.collectionId,
+        });
         continue;
       }
       if (item.kind === "VARIANT") {
         expanded.push({
-          line: { kind: "VARIANT", productId: item.productId, pieceId: item.pieceId },
+          line: { kind: "VARIANT", productId: item.productId, pieceId: item.pieceId, crafting: item.crafting },
           collectionId: item.collectionId,
         });
         continue;
       }
       if (item.kind === "STANDARD") {
         expanded.push({
-          line: { kind: "STANDARD", productId: item.productId, skuId: item.skuId, quantity: item.quantity },
+          line: {
+            kind: "STANDARD",
+            productId: item.productId,
+            skuId: item.skuId,
+            quantity: item.quantity,
+            crafting: item.crafting,
+          },
           collectionId: item.collectionId,
         });
         continue;
@@ -116,34 +126,60 @@ export class InventoryService {
     return expanded;
   }
 
+  /** Crafted lines skip reservation, so check here that the chosen SKU or piece really belongs to the product. */
+  assertCraftable(products: Map<string, ProductRecord>, expanded: ExpandedCartLine[]) {
+    for (const { line, collectionId } of expanded) {
+      if (!line.crafting) continue;
+      const product = products.get(line.productId);
+      const known =
+        !collectionId &&
+        product?.kind === line.kind &&
+        (line.kind === "UNIQUE" ||
+          (line.kind === "STANDARD" && product.skus.some((sku) => sku.id === line.skuId)) ||
+          (line.kind === "VARIANT" && product.pieces.some((piece) => piece.id === line.pieceId)));
+      if (!known) throw new BadRequestException("این کالا را نمی‌توان سفارش ساخت داد");
+    }
+  }
+
   inputFromStored(item: StoredOrderItem): CreateOrderItemInput {
     const collectionId = item.collectionId ?? undefined;
+    const crafting = item.isCrafted || undefined;
     if (item.pieceId && item.productId) {
-      return { kind: "VARIANT", productId: item.productId, pieceId: item.pieceId, collectionId };
+      return { kind: "VARIANT", productId: item.productId, pieceId: item.pieceId, collectionId, crafting };
     }
     if (item.skuId && item.productId) {
-      return { kind: "STANDARD", productId: item.productId, skuId: item.skuId, quantity: item.quantity, collectionId };
+      return {
+        kind: "STANDARD",
+        productId: item.productId,
+        skuId: item.skuId,
+        quantity: item.quantity,
+        collectionId,
+        crafting,
+      };
     }
     if (item.productId) {
-      return { kind: "UNIQUE", productId: item.productId, collectionId };
+      return { kind: "UNIQUE", productId: item.productId, collectionId, crafting };
     }
     throw new BadRequestException("یکی از کالاهای این سفارش دیگر در فروشگاه نیست");
   }
 
   lineFromStored(item: StoredOrderItem): ExpandedOrderLine {
+    const crafting = item.isCrafted || undefined;
     if (item.pieceId && item.productId) {
-      return { kind: "VARIANT", productId: item.productId, pieceId: item.pieceId };
+      return { kind: "VARIANT", productId: item.productId, pieceId: item.pieceId, crafting };
     }
     if (item.skuId && item.productId) {
-      return { kind: "STANDARD", productId: item.productId, skuId: item.skuId, quantity: item.quantity };
+      return { kind: "STANDARD", productId: item.productId, skuId: item.skuId, quantity: item.quantity, crafting };
     }
     if (item.productId) {
-      return { kind: "UNIQUE", productId: item.productId };
+      return { kind: "UNIQUE", productId: item.productId, crafting };
     }
     throw new BadRequestException("یکی از کالاهای این سفارش دیگر در فروشگاه نیست");
   }
 
+  /** Crafted lines are made after payment, so reserving or releasing them is a no-op. */
   async reserve(tx: Tx, item: CreateOrderItemInput) {
+    if (item.kind !== "COLLECTION" && item.crafting) return;
     if (item.kind === "UNIQUE") {
       const updated = await tx.product.updateMany({
         where: { id: item.productId, kind: "UNIQUE", uniqueAvailable: true, isActive: true },
@@ -191,7 +227,10 @@ export class InventoryService {
     order: { inventoryReleased: boolean; items: StoredOrderItem[] },
   ) {
     if (!order.items.length) return false;
-    return order.items.every((item) => this.itemInStock(snapshot, item, order.inventoryReleased));
+    // Crafted items are made after payment, so only the product's existence matters for them, not shelf stock.
+    return order.items.every((item) =>
+      this.itemInStock(snapshot, item, order.inventoryReleased && !item.isCrafted),
+    );
   }
 
   private itemInStock(snapshot: Map<string, StockProduct>, item: StoredOrderItem, released: boolean) {
@@ -212,10 +251,8 @@ export class InventoryService {
     return released ? product.uniqueAvailable : true;
   }
 
-  async releaseStored(
-    tx: Tx,
-    item: { productId: string | null; skuId: string | null; pieceId: string | null; quantity: number },
-  ) {
+  async releaseStored(tx: Tx, item: StoredOrderItem) {
+    if (item.isCrafted) return;
     if (item.pieceId) {
       await tx.productPiece.updateMany({
         where: { id: item.pieceId },

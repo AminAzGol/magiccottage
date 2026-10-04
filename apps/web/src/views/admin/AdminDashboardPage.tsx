@@ -35,6 +35,7 @@ export function AdminDashboardPage() {
     (order) => order.status === "PENDING_REVIEW" || order.status === "AWAITING_PAYMENT",
   ).length;
   const packing = ledger.filter((order) => order.status === "PACKING" || order.status === "CONFIRMED").length;
+  const crafting = ledger.filter((order) => order.status === "CRAFTING").length;
   const recent = ledger.slice(0, 6);
 
   return (
@@ -59,6 +60,7 @@ export function AdminDashboardPage() {
         </Link>
       </div>
       <p className="admin-section-title">در جریان بسته‌بندی: {packing}</p>
+      <p className="admin-section-title">در حال ساخت: {crafting}</p>
       <h2 className="admin-section-title">سفارش‌های تازه</h2>
       <div className="admin-cards admin-cards--rows">
         {recent.length === 0 ? <p className="admin-empty panel">سفارشی نیست.</p> : null}
@@ -68,6 +70,7 @@ export function AdminDashboardPage() {
               <div className="admin-card-row">
                 <h3 className="admin-card-title">{order.code}</h3>
                 <span className="admin-badge">{ORDER_STATUS_LABELS[order.status as OrderStatus] ?? order.status}</span>
+                {order.isCrafting ? <span className="admin-badge admin-badge--crafting">سفارش ساخت</span> : null}
               </div>
               <p className="admin-card-row">
                 <span>{order.fullName}</span>

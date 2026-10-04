@@ -2,7 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { formatToman } from "@magic-cottage/shared";
+import {
+  CRAFTING_DAYS_SETTING,
+  DEFAULT_CRAFTING_DAYS,
+  MAX_CRAFTING_DAYS,
+  formatToman,
+} from "@magic-cottage/shared";
 import { api, formatApiError } from "../../lib/api";
 import { matchesQuery } from "../../lib/admin-search";
 import { AdminListBar } from "../../components/admin/AdminListBar";
@@ -11,6 +16,7 @@ import { MoneyField } from "../../components/admin/MoneyField";
 import type { ShippingMethod } from "../../lib/types";
 
 type ShippingRow = ShippingMethod & { isActive?: boolean };
+type SiteSetting = { key: string; value: string };
 
 const empty = { name: "", priceToman: 0, estimatedDays: 3, isActive: true };
 
@@ -22,6 +28,30 @@ export function AdminShippingPage() {
   const [query, setQuery] = useState("");
   const list = useQuery({ queryKey: ["admin", "shipping"], queryFn: () => api<ShippingRow[]>("/admin/shipping") });
   const filtered = (list.data ?? []).filter((item) => matchesQuery(query, item.name));
+  const settings = useQuery({
+    queryKey: ["admin", "settings"],
+    queryFn: () => api<SiteSetting[]>("/admin/settings"),
+  });
+  const savedCraftingDays =
+    settings.data?.find((row) => row.key === CRAFTING_DAYS_SETTING)?.value ?? String(DEFAULT_CRAFTING_DAYS);
+  const [craftingDraft, setCraftingDraft] = useState<string | null>(null);
+  const craftingDays = craftingDraft ?? savedCraftingDays;
+
+  const saveCraftingDays = useMutation({
+    mutationFn: () =>
+      api<SiteSetting>("/admin/settings", {
+        method: "PATCH",
+        body: JSON.stringify({ key: CRAFTING_DAYS_SETTING, value: craftingDays.trim() }),
+      }),
+    onSuccess: (saved) => {
+      client.setQueryData<SiteSetting[]>(["admin", "settings"], (prev) => [
+        ...(prev ?? []).filter((row) => row.key !== CRAFTING_DAYS_SETTING),
+        saved,
+      ]);
+      client.invalidateQueries({ queryKey: ["settings", "crafting"] });
+      setCraftingDraft(null);
+    },
+  });
 
   function closeSheet() {
     setSheetOpen(false);
@@ -47,6 +77,43 @@ export function AdminShippingPage() {
 
   return (
     <section className="admin-page">
+      <article className="admin-card admin-card--plain panel">
+        <h2 className="admin-card-title">زمان سفارش ساخت</h2>
+        <p className="field-hint">
+          کالاهای ناموجود را می‌توان سفارش ساخت داد. این عدد به مشتری نشان می‌دهد ساخت چند روز طول می‌کشد؛ زمان ارسال
+          پس از آن حساب می‌شود. سفارش‌های ثبت‌شده زمان خودشان را نگه می‌دارند.
+        </p>
+        <form
+          className="admin-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            saveCraftingDays.mutate();
+          }}
+        >
+          <label className="form-row">
+            روز ساخت
+            <input
+              type="number"
+              min={1}
+              max={MAX_CRAFTING_DAYS}
+              value={craftingDays}
+              disabled={settings.isLoading}
+              onChange={(e) => setCraftingDraft(e.target.value)}
+            />
+          </label>
+          {saveCraftingDays.isError ? (
+            <p className="admin-error">{formatApiError(saveCraftingDays.error, "ذخیره نشد. دوباره تلاش کنید.")}</p>
+          ) : null}
+          <div className="admin-card-actions">
+            <button
+              type="submit"
+              disabled={settings.isLoading || saveCraftingDays.isPending || craftingDays.trim() === savedCraftingDays}
+            >
+              {saveCraftingDays.isPending ? "در حال ذخیره…" : "ذخیره زمان ساخت"}
+            </button>
+          </div>
+        </form>
+      </article>
       <AdminListBar
         title="روش‌های ارسال"
         query={query}

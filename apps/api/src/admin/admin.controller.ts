@@ -12,6 +12,9 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import {
+  CRAFTING_DAYS_SETTING,
+  MAX_CRAFTING_DAYS,
+  formatNumberFa,
   replaceOrderItemsSchema,
   updateOrderSchema,
   updateOrderStatusSchema,
@@ -34,6 +37,7 @@ import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { PrismaService } from "../prisma/prisma.service";
 import { writeProduct } from "../catalog/product-write";
 import { OrdersService } from "../orders/orders.service";
+import { parseCraftingDays } from "../settings/crafting";
 import { flattenAdminProduct, flattenGallery, galleryInclude, syncGallery } from "../catalog/media";
 import {
   articleAdminInclude,
@@ -472,6 +476,9 @@ export class AdminController {
   upsertSetting(
     @Body(new ZodValidationPipe(upsertSiteSettingSchema)) dto: ReturnType<typeof upsertSiteSettingSchema.parse>,
   ) {
+    if (dto.key === CRAFTING_DAYS_SETTING && parseCraftingDays(dto.value) === null) {
+      throw new BadRequestException(`زمان ساخت باید عددی بین ۱ تا ${formatNumberFa(MAX_CRAFTING_DAYS)} روز باشد`);
+    }
     return this.prisma.siteSetting.upsert({
       where: { key: dto.key },
       create: dto,

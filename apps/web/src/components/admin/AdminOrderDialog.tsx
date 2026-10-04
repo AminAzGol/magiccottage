@@ -37,19 +37,29 @@ type DraftItem = { key: string; line: CreateOrderItemInput; label: string };
 
 function storedToInput(item: OrderItem): CreateOrderItemInput | null {
   const collectionId = item.collectionId ?? undefined;
+  // Keep crafted lines crafted, so saving an edit never tries to reserve stock for them.
+  const crafting = item.isCrafted || undefined;
   if (item.pieceId && item.productId) {
-    return { kind: "VARIANT", productId: item.productId, pieceId: item.pieceId, collectionId };
+    return { kind: "VARIANT", productId: item.productId, pieceId: item.pieceId, collectionId, crafting };
   }
   if (item.skuId && item.productId) {
-    return { kind: "STANDARD", productId: item.productId, skuId: item.skuId, quantity: item.quantity, collectionId };
+    return {
+      kind: "STANDARD",
+      productId: item.productId,
+      skuId: item.skuId,
+      quantity: item.quantity,
+      collectionId,
+      crafting,
+    };
   }
-  if (item.productId) return { kind: "UNIQUE", productId: item.productId, collectionId };
+  if (item.productId) return { kind: "UNIQUE", productId: item.productId, collectionId, crafting };
   return null;
 }
 
 function itemLabel(item: OrderItem) {
   const variant = item.pieceName || item.skuLabel;
-  return variant ? `${item.productName} — ${variant}` : item.productName;
+  const label = variant ? `${item.productName} — ${variant}` : item.productName;
+  return item.isCrafted ? `${label} (ساختنی)` : label;
 }
 
 function draftsFromOrder(order: Order): DraftItem[] {
@@ -516,6 +526,11 @@ export function AdminOrderDialog({
             <span className="admin-badge admin-badge--status">
               {ORDER_STATUS_LABELS[status] ?? order.status}
             </span>
+            {order.isCrafting ? (
+              <span className="admin-badge admin-badge--crafting">
+                سفارش ساخت{order.craftingDays ? ` · ${formatNumberFa(order.craftingDays)} روز` : ""}
+              </span>
+            ) : null}
             <span className="admin-order-meta">{formatJalali(order.createdAt)}</span>
             <span className="admin-order-meta">{order.paidAt ? "پرداخت آنلاین شده" : "پرداخت نشده"}</span>
           </div>

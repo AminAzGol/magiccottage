@@ -26,6 +26,35 @@ const FLOW: OrderStatus[] = [
   "DELIVERED",
 ];
 
+const CRAFTING_FLOW: OrderStatus[] = [
+  "AWAITING_PAYMENT",
+  "PENDING_REVIEW",
+  "CONFIRMED",
+  "CRAFTING",
+  "PACKING",
+  "SHIPPED",
+  "DELIVERED",
+];
+
+export function CraftingOrderNote({ order }: { order: Order }) {
+  if (!order.isCrafting) return null;
+  return (
+    <div className="crafting-note" role="note">
+      <strong className="crafting-note-title">سفارش ساخت</strong>
+      <p>
+        کالاهای «سفارش ساخت» پس از پرداخت برایتان ساخته می‌شوند
+        {order.craftingDays ? (
+          <>
+            {" "}
+            و ساخت حدود <strong>{formatNumberFa(order.craftingDays)} روز</strong> طول می‌کشد
+          </>
+        ) : null}
+        . پس از پایان ساخت، همهٔ کالاهای این سفارش با هم بسته‌بندی و ارسال می‌شوند.
+      </p>
+    </div>
+  );
+}
+
 export function orderNeedsPayment(order: Order) {
   return order.status === "AWAITING_PAYMENT" && !order.paidAt && order.canPay !== false;
 }
@@ -90,8 +119,10 @@ export function OrderReceipt({
   const copy =
     mode === "paid"
       ? {
-          title: "پرداخت ثبت شد",
-          intro: "پرداخت با موفقیت انجام شد. سفارش را بررسی می‌کنیم و برای ارسال آماده می‌کنیم.",
+          title: order.isCrafting ? "سفارش ساخت ثبت شد" : "پرداخت ثبت شد",
+          intro: order.isCrafting
+            ? "پرداخت با موفقیت انجام شد. ساخت کالاهای شما را شروع می‌کنیم و پس از آماده شدن ارسال می‌کنیم."
+            : "پرداخت با موفقیت انجام شد. سفارش را بررسی می‌کنیم و برای ارسال آماده می‌کنیم.",
         }
       : mode === "failed"
         ? {
@@ -150,7 +181,8 @@ export function OrderReceipt({
 export function OrderDetails({ order }: { order: Order }) {
   const status = order.status as OrderStatus;
   const cancelled = status === "CANCELLED";
-  const reached = FLOW.indexOf(status);
+  const flow = order.isCrafting ? CRAFTING_FLOW : FLOW;
+  const reached = flow.indexOf(status);
 
   return (
     <div className="order-details">
@@ -165,6 +197,14 @@ export function OrderDetails({ order }: { order: Order }) {
           <dt>تاریخ</dt>
           <dd>{formatJalali(order.createdAt)}</dd>
         </div>
+        {order.isCrafting ? (
+          <div>
+            <dt>نوع سفارش</dt>
+            <dd>
+              <span className="crafting-badge">سفارش ساخت</span>
+            </dd>
+          </div>
+        ) : null}
         <div>
           <dt>وضعیت</dt>
           <dd>{ORDER_STATUS_LABELS[status] ?? order.status}</dd>
@@ -177,21 +217,29 @@ export function OrderDetails({ order }: { order: Order }) {
               : orderNeedsPayment(order)
                 ? "در انتظار پرداخت آنلاین"
                 : status === "AWAITING_PAYMENT"
-                  ? "کالا دیگر موجود نیست"
+                  ? order.isCrafting
+                    ? "کالا دیگر در فروشگاه نیست"
+                    : "کالا دیگر موجود نیست"
                   : "ثبت نشده"}
           </dd>
         </div>
       </dl>
+
+      {cancelled ? null : <CraftingOrderNote order={order} />}
 
       {cancelled ? (
         <p className="notice notice--warn">این سفارش لغو شده است.</p>
       ) : (
         <>
           {orderAwaitingPayment(order) && !orderNeedsPayment(order) ? (
-            <p className="notice notice--warn">یکی از کالاهای این سفارش دیگر در انبار موجود نیست؛ پرداخت ممکن نیست.</p>
+            <p className="notice notice--warn">
+              {order.isCrafting
+                ? "یکی از کالاهای این سفارش دیگر در فروشگاه نیست؛ پرداخت ممکن نیست."
+                : "یکی از کالاهای این سفارش دیگر در انبار موجود نیست؛ پرداخت ممکن نیست."}
+            </p>
           ) : null}
           <ol className="timeline">
-          {FLOW.map((stage, index) => {
+          {flow.map((stage, index) => {
             const state = index < reached ? "done" : index === reached ? "current" : "";
             return (
               <li key={stage} className={`timeline-step ${state}`}>
@@ -215,6 +263,7 @@ export function OrderDetails({ order }: { order: Order }) {
           {order.items.map((line) => (
             <li key={line.id}>
               <span>
+                {line.isCrafted ? <span className="crafting-badge">سفارش ساخت</span> : null}
                 {line.productName}
                 {line.pieceName || line.skuLabel ? <small> — {line.pieceName || line.skuLabel}</small> : null}
                 <small> × {formatNumberFa(line.quantity)}</small>

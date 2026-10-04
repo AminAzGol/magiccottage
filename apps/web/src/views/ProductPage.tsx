@@ -7,12 +7,13 @@ import { ProductPoster } from "../components/ProductPoster";
 import { ProductTile } from "../components/ProductTile";
 import { QtyStepper } from "../components/QtyStepper";
 import { Price, discountPercent } from "../components/Price";
-import { CheckIcon, ExpandIcon } from "../components/Icons";
+import { CheckIcon, CraftIcon, ExpandIcon } from "../components/Icons";
 import { ShopImage } from "../components/ShopImage";
 import { PromoBadge } from "../components/PromoBadge";
 import { MediaLightbox, VideoPoster } from "../components/MediaGallery";
 import { listingMedia, type MediaItem } from "../lib/media";
-import { cartLineKey, useCart, useCartReady } from "../lib/cart";
+import { CRAFTING_MAX_QTY, cartLineKey, isCraftingLine, useCart, useCartReady } from "../lib/cart";
+import { useCraftingDays } from "../lib/crafting";
 import type { ProductCard } from "../lib/types";
 
 function pieceMedia(piece: ProductCard["pieces"][number]): MediaItem | null {
@@ -21,9 +22,43 @@ function pieceMedia(piece: ProductCard["pieces"][number]): MediaItem | null {
   return { id: piece.id, url: piece.imageUrl, alt: piece.name, kind: "IMAGE" };
 }
 
+/** Looping clip of the cottage cat at the potter's wheel; stays on its poster frame for reduced-motion users. */
+function CraftingClip() {
+  const ref = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => {
+      if (reduce.matches) video.pause();
+      else void video.play().catch(() => {});
+    };
+    sync();
+    reduce.addEventListener("change", sync);
+    return () => reduce.removeEventListener("change", sync);
+  }, []);
+
+  return (
+    <video
+      ref={ref}
+      className="crafting-note-clip"
+      src="/crafting-cat.mp4"
+      poster="/crafting-cat.jpg"
+      autoPlay
+      muted
+      loop
+      playsInline
+      preload="metadata"
+      aria-hidden="true"
+    />
+  );
+}
+
 function ProductPurchaseActions({
   size = "md",
   soldOut,
+  crafting,
   showAdded,
   uniqueInCart,
   buyDisabled,
@@ -33,6 +68,7 @@ function ProductPurchaseActions({
 }: {
   size?: "sm" | "md";
   soldOut: boolean;
+  crafting: boolean;
   showAdded: boolean;
   uniqueInCart: boolean;
   buyDisabled: boolean;
@@ -57,7 +93,7 @@ function ProductPurchaseActions({
   return (
     <button
       type="button"
-      className={`wax-seal${soldOut ? " is-sold-out" : ""}${showAdded ? " is-added" : ""}`}
+      className={`wax-seal${soldOut ? " is-sold-out" : ""}${crafting ? " wax-seal--craft" : ""}${showAdded ? " is-added" : ""}`}
       disabled={buyDisabled && !uniqueInCart}
       aria-pressed={uniqueInCart}
       onClick={onAdd}
@@ -79,6 +115,7 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
   const [pickedPieces, setPickedPieces] = useState<string[]>([]);
   const [pieceView, setPieceView] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const craftingDays = useCraftingDays();
 
   useEffect(() => {
     setActiveImage(0);
@@ -113,6 +150,11 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
     product.kind === "VARIANT"
       ? product.pieces.every((piece) => !piece.isAvailable)
       : availableStock < 1;
+  // Sold-out items can still be ordered: the shop crafts them after payment, as a separate, slower order.
+  const craftable =
+    product.kind !== "VARIANT" && soldOut && (product.kind === "UNIQUE" || Boolean(matchedSku));
+  const pickedCrafting = product.pieces.filter((piece) => pickedPieces.includes(piece.id) && !piece.isAvailable);
+  const showCraftingNote = craftable || (product.kind === "VARIANT" && (soldOut || pickedCrafting.length > 0));
   const variantQty = product.kind === "VARIANT" ? pickedPieces.length : 1;
   const priceTimes = Math.max(1, variantQty);
   const shownPrice = product.priceToman * priceTimes;
@@ -125,33 +167,43 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
     timer.current = setTimeout(() => setAdded(false), 1800);
   }
 
-  const uniqueInCart =
-    cartReady &&
-    product.kind === "UNIQUE" &&
-    items.some((line) => line.kind === "UNIQUE" && line.productId === product.id);
+  const uniqueCartLine =
+    cartReady && product.kind === "UNIQUE"
+      ? items.find(
+          (line) => line.kind === "UNIQUE" && line.productId === product.id && isCraftingLine(line) === craftable,
+        )
+      : undefined;
+  const uniqueInCart = Boolean(uniqueCartLine);
   const standardCartLine =
     cartReady && product.kind === "STANDARD" && matchedSku
-      ? items.find((line) => line.kind === "STANDARD" && line.skuId === matchedSku.id)
+      ? items.find(
+          (line) => line.kind === "STANDARD" && line.skuId === matchedSku.id && isCraftingLine(line) === craftable,
+        )
       : undefined;
   const standardCartQty = standardCartLine?.kind === "STANDARD" ? standardCartLine.quantity : 0;
 
   function handleAdd() {
     if (product.kind === "UNIQUE") {
-      if (uniqueInCart) {
-        remove(cartLineKey({ kind: "UNIQUE", productId: product.id }));
+      if (uniqueCartLine) {
+        remove(cartLineKey(uniqueCartLine));
         return;
       }
-      add({ kind: "UNIQUE", productId: product.id });
+      add({ kind: "UNIQUE", productId: product.id, crafting: craftable || undefined });
       return;
     }
     if (product.kind === "STANDARD") {
-      if (!matchedSku || matchedSku.stock < 1) return;
+      if (!matchedSku) return;
+      if (craftable) {
+        add({ kind: "STANDARD", productId: product.id, skuId: matchedSku.id, quantity: 1, crafting: true });
+        return;
+      }
+      if (matchedSku.stock < 1) return;
       add({ kind: "STANDARD", productId: product.id, skuId: matchedSku.id, quantity: 1 });
       return;
     }
-    const chosen = product.pieces.filter((piece) => pickedPieces.includes(piece.id) && piece.isAvailable);
+    const chosen = product.pieces.filter((piece) => pickedPieces.includes(piece.id));
     for (const piece of chosen) {
-      add({ kind: "VARIANT", productId: product.id, pieceId: piece.id });
+      add({ kind: "VARIANT", productId: product.id, pieceId: piece.id, crafting: !piece.isAvailable || undefined });
     }
     if (chosen.length) {
       setPickedPieces([]);
@@ -187,11 +239,16 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
   }, [matchedSku?.id, skuCoverUrl]);
 
   const canAdd =
-    product.kind === "VARIANT" ? pickedPieces.length > 0 : !soldOut && (product.kind !== "STANDARD" || Boolean(matchedSku && matchedSku.stock >= 1));
+    product.kind === "VARIANT"
+      ? pickedPieces.length > 0
+      : craftable || (!soldOut && (product.kind !== "STANDARD" || Boolean(matchedSku && matchedSku.stock >= 1)));
 
-  const buyDisabled = !canAdd || soldOut;
+  const buyDisabled = !canAdd;
   const showAdded = uniqueInCart || (product.kind === "VARIANT" && added);
-  const addLabel = soldOut ? (
+  const sealSoldOut = !canAdd && soldOut && product.kind !== "VARIANT";
+  const craftsSelection =
+    craftable || (pickedPieces.length > 0 && pickedCrafting.length === pickedPieces.length);
+  const addLabel = sealSoldOut ? (
     "ناموجود"
   ) : showAdded ? (
     <>
@@ -199,23 +256,46 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
       افزوده شد
     </>
   ) : product.kind === "VARIANT" ? (
-    "افزودن گونه‌های انتخاب‌شده"
+    pickedPieces.length > 0 && pickedCrafting.length === pickedPieces.length ? (
+      <>
+        <CraftIcon />
+        برام بساز
+      </>
+    ) : (
+      "افزودن گونه‌های انتخاب‌شده"
+    )
+  ) : craftable ? (
+    <>
+      <CraftIcon />
+      برام بساز
+    </>
   ) : (
     "افزودن به سبد"
   );
   const purchaseStepper =
-    product.kind === "STANDARD" && !soldOut && standardCartQty > 0 && matchedSku
+    product.kind === "STANDARD" && (craftable || !soldOut) && standardCartLine && matchedSku
       ? {
           value: standardCartQty,
-          max: Math.max(1, availableStock),
-          label: `تعداد ${product.name}`,
-          onChange: (next: number) =>
-            setCartQty(
-              cartLineKey({ kind: "STANDARD", productId: product.id, skuId: matchedSku.id, quantity: 1 }),
-              next,
-            ),
+          max: craftable ? CRAFTING_MAX_QTY : Math.max(1, availableStock),
+          label: craftable ? `تعداد سفارش ساخت ${product.name}` : `تعداد ${product.name}`,
+          onChange: (next: number) => setCartQty(cartLineKey(standardCartLine), next),
         }
       : null;
+  const craftingNote = showCraftingNote ? (
+    <div className="crafting-note crafting-note--media" role="note">
+      <CraftingClip />
+      <div className="crafting-note-body">
+        <strong className="crafting-note-title">سفارش ساخت</strong>
+        <p>
+          {product.kind === "VARIANT"
+            ? "گونه‌های فروخته‌شده را می‌توانیم برایتان بسازیم."
+            : "این قلم الان در قفسه نیست، اما می‌توانیم آن را برایتان بسازیم."}{" "}
+          ساخت حدود <strong>{formatNumberFa(craftingDays)} روز</strong> طول می‌کشد و پس از آن ارسال می‌شود.
+        </p>
+        <p className="crafting-note-sub">اگر کالای ساختنی در سبد باشد، همهٔ سفارش با هم و پس از ساخت ارسال می‌شود.</p>
+      </div>
+    </div>
+  ) : null;
 
   return (
     <>
@@ -329,7 +409,6 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
                     <button
                       type="button"
                       className="piece-pick"
-                      disabled={!piece.isAvailable}
                       aria-pressed={picked}
                       onClick={() =>
                         setPickedPieces((prev) =>
@@ -339,7 +418,7 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
                     >
                       <span className="piece-copy">
                         <strong>{piece.name}</strong>
-                        <small>{piece.isAvailable ? "موجود" : "فروخته‌شده"}</small>
+                        <small>{piece.isAvailable ? "موجود" : "فروخته‌شده · سفارش ساخت"}</small>
                       </span>
                       <span className={`piece-check${picked ? " is-on" : ""}`} aria-hidden="true">
                         {picked ? <CheckIcon /> : null}
@@ -351,9 +430,12 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
             </ul>
           ) : null}
 
+          {craftingNote}
+
           <div className="buy-row">
             <ProductPurchaseActions
-              soldOut={soldOut}
+              soldOut={sealSoldOut}
+              crafting={craftsSelection}
               showAdded={showAdded}
               uniqueInCart={uniqueInCart}
               buyDisabled={buyDisabled}
@@ -410,7 +492,8 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
         <Price toman={shownPrice} compareAt={shownCompareAt} size="sm" />
         <ProductPurchaseActions
           size="sm"
-          soldOut={soldOut}
+          soldOut={sealSoldOut}
+          crafting={craftsSelection}
           showAdded={showAdded}
           uniqueInCart={uniqueInCart}
           buyDisabled={buyDisabled}

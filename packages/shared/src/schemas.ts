@@ -26,11 +26,15 @@ export const iranianPostalCode = z.preprocess(
   z.string().refine((value) => value === "" || /^\d{10}$/.test(value), "کد پستی باید ۱۰ رقم باشد"),
 );
 
+/** A crafted line is a sold-out item the shop makes after payment; it never reserves stock. */
+const craftingFlag = z.boolean().optional();
+
 export const createOrderItemSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("UNIQUE"),
     productId: z.string().uuid(),
     collectionId: z.string().uuid().optional(),
+    crafting: craftingFlag,
   }),
   z.object({
     kind: z.literal("STANDARD"),
@@ -38,12 +42,14 @@ export const createOrderItemSchema = z.discriminatedUnion("kind", [
     skuId: z.string().uuid(),
     quantity: z.number().int().min(1).max(99),
     collectionId: z.string().uuid().optional(),
+    crafting: craftingFlag,
   }),
   z.object({
     kind: z.literal("VARIANT"),
     productId: z.string().uuid(),
     pieceId: z.string().uuid(),
     collectionId: z.string().uuid().optional(),
+    crafting: craftingFlag,
   }),
   z.object({
     kind: z.literal("COLLECTION"),

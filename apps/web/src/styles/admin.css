@@ -2321,3 +2321,14 @@ button.admin-card-photo {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+.admin-order[data-status="CRAFTING"],
+.admin-order-detail--sheet[data-status="CRAFTING"] {
+  --order-tone: #56697a;
+}
+
+.admin-badge--crafting {
+  background: rgb(86 105 122 / 16%);
+  color: #56697a;
+  font-weight: 700;
+}
