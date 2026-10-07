@@ -588,6 +588,14 @@ export function AdminOrderDialog({
             <span>جمع کالاها</span>
             <strong>{formatToman(order.subtotalToman)}</strong>
           </p>
+          {order.discountToman ? (
+            <p className="admin-order-total">
+              <span>
+                کد تخفیف{order.discountCode ? <> (<bdi dir="ltr">{order.discountCode}</bdi>)</> : null}
+              </span>
+              <strong>−{formatToman(order.discountToman)}</strong>
+            </p>
+          ) : null}
           <p className="admin-order-total">
             <span>مبلغ کل</span>
             <strong>{formatToman(order.totalToman)}</strong>

@@ -21,6 +21,7 @@ import {
   upsertArticleSchema,
   upsertCategorySchema,
   upsertCollectionSchema,
+  upsertDiscountCodeSchema,
   upsertProductSchema,
   upsertPromotionSchema,
   upsertShippingSchema,
@@ -33,6 +34,7 @@ import {
   type UpsertArticleInput,
   type UpsertCategoryInput,
   type UpsertCollectionInput,
+  type UpsertDiscountCodeInput,
   type UpsertProductInput,
   type UpsertPromotionInput,
   type UpsertTagInput,
@@ -46,6 +48,7 @@ import { shelfAdminInclude, writeShelf } from "../catalog/shelf-write";
 import { collectionAdminInclude, writeCollection } from "../catalog/collection-write";
 import { writeTag } from "../catalog/tag-write";
 import { promotionAdminInclude, writePromotion } from "../catalog/promotion-write";
+import { writeDiscountCode } from "../catalog/discount-code-write";
 import { OrdersService } from "../orders/orders.service";
 import { parseCraftingDays } from "../settings/crafting";
 import { flattenAdminProduct, flattenGallery } from "../catalog/media";
@@ -249,6 +252,29 @@ export class AdminController {
   @Delete("promotions/:id")
   deletePromotion(@Param("id") id: string) {
     return this.prisma.promotion.delete({ where: { id } });
+  }
+
+  @Get("discount-codes")
+  discountCodes() {
+    return this.prisma.discountCode.findMany({ orderBy: { createdAt: "desc" } });
+  }
+
+  @Post("discount-codes")
+  createDiscountCode(@Body(new ZodValidationPipe(upsertDiscountCodeSchema)) dto: UpsertDiscountCodeInput) {
+    return writeDiscountCode(this.prisma, dto);
+  }
+
+  @Patch("discount-codes/:id")
+  updateDiscountCode(
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(upsertDiscountCodeSchema)) dto: UpsertDiscountCodeInput,
+  ) {
+    return writeDiscountCode(this.prisma, dto, id);
+  }
+
+  @Delete("discount-codes/:id")
+  deleteDiscountCode(@Param("id") id: string) {
+    return this.prisma.discountCode.delete({ where: { id } });
   }
 
   @Get("settings")

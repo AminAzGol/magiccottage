@@ -3756,3 +3756,43 @@ button.media-video {
   padding-top: 0;
   border-top: 0;
 }
+
+.discount-box {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.discount-box .form-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.discount-box .form-row > input {
+  text-transform: uppercase;
+}
+
+.discount-applied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  color: var(--moss);
+  font-weight: 600;
+}
+
+.discount-remove {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--muted-ink);
+  font: inherit;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.summary-discount dd {
+  color: var(--moss);
+}

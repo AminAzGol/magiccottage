@@ -1,3 +1,5 @@
+import { toLatinDigits } from "./format";
+
 export type PromoInput = {
   title: string;
   percent?: number | null;
@@ -55,4 +57,25 @@ export function isPromotionLive(
   if (promo.startsAt && new Date(promo.startsAt) > now) return false;
   if (promo.endsAt && new Date(promo.endsAt) < now) return false;
   return true;
+}
+
+export type DiscountCodeRule = {
+  percent?: number | null;
+  amountToman?: number | null;
+};
+
+export function normalizeDiscountCode(value: string): string {
+  return toLatinDigits(value).trim().toUpperCase().replace(/\s+/g, "");
+}
+
+/** What a code takes off the items subtotal; never more than the subtotal itself. */
+export function computeCodeDiscount(subtotalToman: number, rule: DiscountCodeRule): number {
+  if (subtotalToman <= 0) return 0;
+  if (rule.percent && rule.percent > 0) {
+    return Math.min(subtotalToman, Math.round((subtotalToman * rule.percent) / 100));
+  }
+  if (rule.amountToman && rule.amountToman > 0) {
+    return Math.min(subtotalToman, rule.amountToman);
+  }
+  return 0;
 }

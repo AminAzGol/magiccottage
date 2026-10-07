@@ -252,6 +252,24 @@ model Promotion {
   @@index([collectionId])
 }
 
+/// A code shoppers type at checkout; it comes off the items subtotal, after promotions.
+model DiscountCode {
+  id               String    @id @default(uuid())
+  code             String    @unique
+  percent          Int?
+  amountToman      Int?
+  minSubtotalToman Int?
+  maxUses          Int?
+  /// Paid orders that used this code; cancelling a paid order gives the use back.
+  usedCount        Int       @default(0)
+  startsAt         DateTime?
+  endsAt           DateTime?
+  isActive         Boolean   @default(true)
+  orders           Order[]
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
 model Article {
   id           String           @id @default(uuid())
   slug         String           @unique
@@ -344,6 +362,11 @@ model Order {
   shippingName       String
   subtotalToman      Int
   shippingToman      Int
+  discountCodeId     String?
+  discountCodeRef    DiscountCode?   @relation(fields: [discountCodeId], references: [id], onDelete: SetNull)
+  /// The code as typed, kept even if the code row is deleted later.
+  discountCode       String?
+  discountToman      Int             @default(0)
   totalToman         Int
   status             OrderStatus     @default(PENDING_REVIEW)
   isCrafting         Boolean         @default(false)
@@ -364,6 +387,7 @@ model Order {
   @@index([createdAt])
   @@index([cancelledAt])
   @@index([isCrafting])
+  @@index([discountCodeId])
 }
 
 model Customer {

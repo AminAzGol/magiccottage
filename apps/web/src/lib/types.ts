@@ -133,6 +133,8 @@ export type Order = {
   shippingName: string;
   subtotalToman: number;
   shippingToman: number;
+  discountCode?: string | null;
+  discountToman?: number;
   totalToman: number;
   status: string;
   isCrafting?: boolean;
@@ -158,6 +160,12 @@ export type Order = {
     quantity: number;
     isCrafted?: boolean;
   }[];
+};
+
+export type DiscountCheck = {
+  code: string;
+  subtotalToman: number;
+  discountToman: number;
 };
 
 export type CustomerProfile = {

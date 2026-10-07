@@ -9,6 +9,7 @@ import {
   citiesOf,
   createOrderSchema,
   digitsOnly,
+  discountCodeField,
   formatNumberFa,
   IRANIAN_PHONE_MESSAGE,
   normalizeIranianMobile,
@@ -16,7 +17,7 @@ import {
   SHOPPER_PAYMENT_RETRY,
   type CreateOrderInput,
 } from "@magic-cottage/shared";
-import { api } from "../lib/api";
+import { api, ApiError, formatApiError } from "../lib/api";
 import { Price } from "../components/Price";
 import { CheckIcon } from "../components/Icons";
 import { SearchSelect } from "../components/SearchSelect";
@@ -35,7 +36,7 @@ import { useCraftingDays } from "../lib/crafting";
 import { useCustomerSession } from "../lib/customer";
 import { identifyPosthogByPhone } from "../lib/posthog";
 import { usePosthogIdentifyPhone } from "../lib/use-posthog-identify";
-import type { CollectionDetail, Order, Paginated, ProductCard, ShippingMethod } from "../lib/types";
+import type { CollectionDetail, DiscountCheck, Order, Paginated, ProductCard, ShippingMethod } from "../lib/types";
 
 type FormValues = Omit<CreateOrderInput, "items" | "shippingMethodId"> & { shippingMethodId: string };
 
@@ -76,6 +77,10 @@ export function CheckoutPage() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [story, setStory] = useState<MediaItem | null>(null);
+  const [codeDraft, setCodeDraft] = useState("");
+  const [codeError, setCodeError] = useState("");
+  const [checkingCode, setCheckingCode] = useState(false);
+  const [discount, setDiscount] = useState<DiscountCheck | null>(null);
   const filledFromProfile = useRef(false);
 
   const form = useForm<FormValues>({
@@ -147,6 +152,11 @@ export function CheckoutPage() {
     filledFromProfile.current = true;
   }, [session.profile, form]);
 
+  // The discount was priced for the cart as it was; any cart change means it must be checked again.
+  useEffect(() => {
+    setDiscount(null);
+  }, [items]);
+
   const byId = new Map((products.data?.items ?? []).map((p) => [p.id, p]));
   const byCollection = new Map((collections.data ?? []).map((c) => [c.id, c]));
   const lines = items
@@ -183,7 +193,8 @@ export function CheckoutPage() {
     .filter((row): row is NonNullable<typeof row> => Boolean(row));
   const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
   const method = shipping.data?.find((s) => s.id === selectedShipping);
-  const total = subtotal + (method?.priceToman ?? 0);
+  const discountToman = discount ? Math.min(discount.discountToman, subtotal) : 0;
+  const total = subtotal - discountToman + (method?.priceToman ?? 0);
   const deliveryDays = method ? craftingDays + method.estimatedDays : null;
 
   async function goToStep(next: number) {
@@ -192,6 +203,35 @@ export function CheckoutPage() {
     if (next > 1 && !(await form.trigger("shippingMethodId"))) return;
     setStep(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function applyCode() {
+    setCodeError("");
+    const parsed = discountCodeField.safeParse(codeDraft);
+    if (!parsed.success) {
+      setCodeError(parsed.error.issues[0]?.message ?? "کد تخفیف معتبر نیست");
+      return;
+    }
+    setCheckingCode(true);
+    try {
+      const checked = await api<DiscountCheck>("/orders/discount-code", {
+        method: "POST",
+        body: JSON.stringify({ code: parsed.data, items }),
+      });
+      setDiscount(checked);
+      setCodeDraft(checked.code);
+    } catch (error) {
+      setDiscount(null);
+      setCodeError(formatApiError(error, "کد تخفیف بررسی نشد؛ دوباره تلاش کنید"));
+    } finally {
+      setCheckingCode(false);
+    }
+  }
+
+  function removeCode() {
+    setDiscount(null);
+    setCodeDraft("");
+    setCodeError("");
   }
 
   async function submit(values: FormValues) {
@@ -205,6 +245,7 @@ export function CheckoutPage() {
       postalCode: values.postalCode?.trim() || "",
       notes: values.notes || undefined,
       items,
+      discountCode: discount?.code,
     };
     const parsed = createOrderSchema.safeParse(payload);
     if (!parsed.success) {
@@ -225,8 +266,9 @@ export function CheckoutPage() {
       }
       queryClient.setQueryData(["order", created.code], created);
       window.location.assign(created.paymentUrl);
-    } catch {
-      setError(SHOPPER_PAYMENT_RETRY);
+    } catch (error) {
+      // A 400 names what to fix (an expired code, a sold-out item); anything else is a payment hiccup.
+      setError(error instanceof ApiError && error.status === 400 ? error.message : SHOPPER_PAYMENT_RETRY);
       setSubmitting(false);
     }
   }
@@ -556,6 +598,57 @@ export function CheckoutPage() {
                 </label>
               </section>
 
+              <section className="review-block">
+                <h2>کد تخفیف</h2>
+                {discount ? (
+                  <p className="discount-applied">
+                    <span>
+                      کد <bdi dir="ltr">{discount.code}</bdi> اعمال شد
+                    </span>
+                    <button type="button" className="discount-remove" onClick={removeCode}>
+                      حذف کد
+                    </button>
+                  </p>
+                ) : (
+                  <div className="discount-box">
+                    <label className="form-row">
+                      <span className="sr-only">کد تخفیف</span>
+                      <input
+                        dir="ltr"
+                        autoComplete="off"
+                        autoCapitalize="characters"
+                        spellCheck={false}
+                        placeholder="CODE"
+                        value={codeDraft}
+                        aria-invalid={Boolean(codeError)}
+                        onChange={(event) => {
+                          setCodeDraft(event.target.value);
+                          setCodeError("");
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key !== "Enter") return;
+                          event.preventDefault();
+                          void applyCode();
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="wax-seal wax-seal--ghost"
+                      onClick={() => void applyCode()}
+                      disabled={checkingCode || !codeDraft.trim()}
+                    >
+                      {checkingCode ? "در حال بررسی…" : "اعمال"}
+                    </button>
+                  </div>
+                )}
+                {codeError ? (
+                  <p className="field-error" role="alert">
+                    {codeError}
+                  </p>
+                ) : null}
+              </section>
+
               <dl className="summary-rows">
                 <div>
                   <dt>جمع کالاها</dt>
@@ -563,6 +656,16 @@ export function CheckoutPage() {
                     <Price toman={subtotal} />
                   </dd>
                 </div>
+                {discountToman > 0 ? (
+                  <div className="summary-discount">
+                    <dt>
+                      کد تخفیف (<bdi dir="ltr">{discount?.code}</bdi>)
+                    </dt>
+                    <dd>
+                      −<Price toman={discountToman} />
+                    </dd>
+                  </div>
+                ) : null}
                 <div>
                   <dt>ارسال {method ? `(${method.name})` : ""}</dt>
                   <dd>{method ? <Price toman={method.priceToman} /> : "انتخاب نشده"}</dd>
@@ -658,6 +761,14 @@ export function CheckoutPage() {
               <Price toman={subtotal} />
             </dd>
           </div>
+          {discountToman > 0 ? (
+            <div className="summary-discount">
+              <dt>کد تخفیف</dt>
+              <dd>
+                −<Price toman={discountToman} />
+              </dd>
+            </div>
+          ) : null}
           <div>
             <dt>ارسال</dt>
             <dd>{method ? <Price toman={method.priceToman} /> : <span className="summary-muted">—</span>}</dd>

@@ -1,5 +1,11 @@
 import { Controller, Get, Post, Body, Query, Param, UseGuards } from "@nestjs/common";
-import { createOrderSchema, orderLookupSchema, verifyPaymentSchema } from "@magic-cottage/shared";
+import {
+  checkDiscountCodeSchema,
+  createOrderSchema,
+  orderLookupSchema,
+  verifyPaymentSchema,
+  type CheckDiscountCodeInput,
+} from "@magic-cottage/shared";
 import { CurrentCustomer, type CustomerToken } from "../common/current-user";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { CustomerAuthGuard, OptionalCustomerAuthGuard } from "../customers/customer-auth.guard";
@@ -23,6 +29,11 @@ export class OrdersController {
     const order = await this.orders.create(payload);
     if (customer) await this.customers.saveContact(customer.sub, payload);
     return order;
+  }
+
+  @Post("discount-code")
+  checkDiscountCode(@Body(new ZodValidationPipe(checkDiscountCodeSchema)) dto: CheckDiscountCodeInput) {
+    return this.orders.checkDiscountCode(dto);
   }
 
   @Post(":code/pay")

@@ -281,6 +281,16 @@ export function OrderDetails({ order }: { order: Order }) {
             <Price toman={order.subtotalToman} />
           </dd>
         </div>
+        {order.discountToman ? (
+          <div className="summary-discount">
+            <dt>
+              کد تخفیف{order.discountCode ? <> (<bdi dir="ltr">{order.discountCode}</bdi>)</> : null}
+            </dt>
+            <dd>
+              −<Price toman={order.discountToman} />
+            </dd>
+          </div>
+        ) : null}
         <div>
           <dt>ارسال ({order.shippingName})</dt>
           <dd>

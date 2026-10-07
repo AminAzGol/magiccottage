@@ -12,6 +12,7 @@ import {
 } from "./constants";
 import { normalizeIranianMobile, toLatinDigits } from "./format";
 import { normalizeSlug, SLUG_PATTERN } from "./slug";
+import { normalizeDiscountCode } from "./pricing";
 
 export const IRANIAN_PHONE_MESSAGE = "شماره موبایل را با ۰۹ یا +۹۸ وارد کنید";
 
@@ -59,6 +60,24 @@ export const createOrderItemSchema = z.discriminatedUnion("kind", [
 
 export type CreateOrderItemInput = z.infer<typeof createOrderItemSchema>;
 
+const DISCOUNT_CODE_HINT = "کد تخفیف فقط حروف لاتین، عدد، خط تیره و زیرخط";
+
+export const discountCodeField = z
+  .string()
+  .transform(normalizeDiscountCode)
+  .pipe(
+    z
+      .string()
+      .min(3, "کد تخفیف دست‌کم ۳ نویسه است")
+      .max(32, "کد تخفیف حداکثر ۳۲ نویسه است")
+      .regex(/^[A-Z0-9_-]+$/, DISCOUNT_CODE_HINT),
+  );
+
+const optionalDiscountCode = z.preprocess(
+  (value) => (typeof value === "string" && !value.trim() ? undefined : value),
+  discountCodeField.optional(),
+);
+
 export const createOrderSchema = z.object({
   fullName: z.string().trim().min(2, "نام را وارد کنید").max(80),
   phone: iranianPhone,
@@ -69,9 +88,17 @@ export const createOrderSchema = z.object({
   notes: z.string().trim().max(500).optional(),
   shippingMethodId: z.string().uuid(),
   items: z.array(createOrderItemSchema).min(1, "سبد خرید خالی است"),
+  discountCode: optionalDiscountCode,
 });
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+
+export const checkDiscountCodeSchema = z.object({
+  code: discountCodeField,
+  items: z.array(createOrderItemSchema).min(1, "سبد خرید خالی است"),
+});
+
+export type CheckDiscountCodeInput = z.infer<typeof checkDiscountCodeSchema>;
 
 export const replaceOrderItemsSchema = z.object({
   items: z.array(createOrderItemSchema).min(1, "سفارش نمی‌تواند خالی باشد"),
@@ -256,6 +283,24 @@ export const upsertPromotionSchema = z.object({
 });
 
 export type UpsertPromotionInput = z.infer<typeof upsertPromotionSchema>;
+
+export const upsertDiscountCodeSchema = z.object({
+  code: discountCodeField,
+  percent: z.number().int().min(1).max(90).nullable().optional(),
+  amountToman: z.number().int().positive().max(INT_MAX, BIG_NUMBER).nullable().optional(),
+  minSubtotalToman: z.number().int().min(0).max(INT_MAX, BIG_NUMBER).nullable().optional(),
+  maxUses: z.number().int().min(1).max(1_000_000, BIG_NUMBER).nullable().optional(),
+  startsAt: z.string().datetime().nullable().optional(),
+  endsAt: z.string().datetime().nullable().optional(),
+  isActive: z.boolean().default(true),
+}).refine((v) => Boolean(v.percent) !== Boolean(v.amountToman), {
+  message: "درصد یا مبلغ تخفیف را وارد کنید",
+}).refine((v) => !v.startsAt || !v.endsAt || new Date(v.endsAt).getTime() > new Date(v.startsAt).getTime(), {
+  path: ["endsAt"],
+  message: "پایان باید بعد از شروع باشد",
+});
+
+export type UpsertDiscountCodeInput = z.infer<typeof upsertDiscountCodeSchema>;
 
 export const upsertSiteSettingSchema = z.object({
   key: z.string().trim().min(1).max(80),

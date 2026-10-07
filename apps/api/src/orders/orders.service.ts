@@ -5,7 +5,14 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { CreateOrderInput, CreateOrderItemInput, UpdateOrderInput, computeSellPrice, persianYear } from "@magic-cottage/shared";
+import {
+  CheckDiscountCodeInput,
+  CreateOrderInput,
+  CreateOrderItemInput,
+  UpdateOrderInput,
+  computeSellPrice,
+  persianYear,
+} from "@magic-cottage/shared";
 import { Prisma } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.service";
 import { InventoryService, type ExpandedCartLine } from "../inventory/inventory.service";
@@ -23,6 +30,7 @@ import {
   type ProductRecord,
   type PromoRow,
 } from "../catalog/present";
+import { applyDiscountCode, repriceOrderDiscount, type AppliedDiscount } from "./discount-codes";
 
 const orderDetail = {
   items: { include: { collection: { select: { id: true, name: true } } } },
@@ -77,6 +85,7 @@ export class OrdersService {
 
     return this.prisma.$transaction(async (tx) => {
       const { orderItems, subtotal } = await this.reserveAndPrice(tx, expanded, products, collections, promos);
+      const discount = await applyDiscountCode(tx, dto.discountCode, subtotal);
       const code = await this.uniqueOrderCode(tx);
 
       return tx.order.create({
@@ -93,7 +102,8 @@ export class OrdersService {
           shippingName: shipping.name,
           subtotalToman: subtotal,
           shippingToman: shipping.priceToman,
-          totalToman: subtotal + shipping.priceToman,
+          ...discount,
+          totalToman: subtotal - discount.discountToman + shipping.priceToman,
           status: "AWAITING_PAYMENT",
           ...crafting,
           items: { create: orderItems },
@@ -101,6 +111,18 @@ export class OrdersService {
         include: orderDetail,
       });
     });
+  }
+
+  /** Prices the cart the same way an order would, so the shopper sees the real discount before paying. */
+  async checkDiscountCode(dto: CheckDiscountCodeInput) {
+    const expanded = await this.inventory.expandLines(this.prisma, dto.items);
+    const [promos, { products, collections }] = await Promise.all([
+      this.prisma.promotion.findMany({ where: { isActive: true } }),
+      this.loadPricing(expanded),
+    ]);
+    const { subtotal } = await this.reserveAndPrice(this.prisma, expanded, products, collections, promos, false);
+    const discount = await applyDiscountCode(this.prisma, dto.code, subtotal);
+    return { code: discount.discountCode, subtotalToman: subtotal, discountToman: discount.discountToman };
   }
 
   /**
@@ -228,6 +250,12 @@ export class OrdersService {
     if (order.paidAt || order.status !== "AWAITING_PAYMENT") {
       throwShopperPaymentRetry();
     }
+    if (order.discountCodeId) {
+      const code = await this.prisma.discountCode.findUnique({ where: { id: order.discountCodeId } });
+      if (code?.maxUses != null && code.usedCount >= code.maxUses) {
+        throw new BadRequestException("ظرفیت کد تخفیف این سفارش تمام شده است");
+      }
+    }
     const payable = await this.present(order);
     if (!payable.canPay) {
       throw new BadRequestException(
@@ -300,6 +328,7 @@ export class OrdersService {
           paymentRefNumber: result.refNumber,
         },
       });
+      if (marked.count > 0) await this.countDiscountUse(order.discountCodeId, 1);
       const paid = await this.requireByCode(code);
       if (marked.count > 0) await this.notifyPlaced(paid);
       return this.present(paid);
@@ -354,6 +383,15 @@ export class OrdersService {
       return { message: error.message || "درخواست پرداخت ناموفق بود" };
     }
     return { message: "درخواست پرداخت ناموفق بود" };
+  }
+
+  /** A code's uses are the paid orders carrying it; cancelling a paid order hands its use back. */
+  private async countDiscountUse(discountCodeId: string | null, delta: 1 | -1, tx: Prisma.TransactionClient = this.prisma) {
+    if (!discountCodeId) return;
+    await tx.discountCode.updateMany({
+      where: { id: discountCodeId, ...(delta < 0 ? { usedCount: { gt: 0 } } : {}) },
+      data: { usedCount: { increment: delta } },
+    });
   }
 
   async lookup(code: string, phone: string) {
@@ -416,6 +454,7 @@ export class OrdersService {
             await this.inventory.releaseStored(tx, item);
           }
         }
+        if (order.paidAt) await this.countDiscountUse(order.discountCodeId, -1, tx);
         return tx.order.update({
           where: { id },
           data: { status: "CANCELLED", inventoryReleased: true, cancelledAt: new Date() },
@@ -428,6 +467,7 @@ export class OrdersService {
             await this.inventory.reserve(tx, this.inventory.lineFromStored(item));
           }
         }
+        if (order.paidAt) await this.countDiscountUse(order.discountCodeId, 1, tx);
         return tx.order.update({
           where: { id },
           data: { status: status as never, inventoryReleased: false, cancelledAt: null },
@@ -477,10 +517,11 @@ export class OrdersService {
             promos,
             willHold,
           );
+          const discount = await repriceOrderDiscount(tx, order, subtotal);
           return tx.order.update({
             where: { id },
             data: {
-              ...this.orderFields(dto, shipping, subtotal),
+              ...this.orderFields(dto, shipping, subtotal, discount),
               ...(await this.craftingFields(expanded, order.craftingDays)),
               inventoryReleased: !willHold,
               items: { create: orderItems },
@@ -503,7 +544,7 @@ export class OrdersService {
         return tx.order.update({
           where: { id },
           data: {
-            ...this.orderFields(dto, shipping, order.subtotalToman),
+            ...this.orderFields(dto, shipping, order.subtotalToman, order),
             inventoryReleased: !willHold,
           },
           include: orderDetail,
@@ -552,6 +593,7 @@ export class OrdersService {
     dto: UpdateOrderInput,
     shipping: { id: string; name: string; priceToman: number },
     subtotal: number,
+    discount: Pick<AppliedDiscount, "discountToman">,
   ) {
     return {
       fullName: dto.fullName,
@@ -565,7 +607,8 @@ export class OrdersService {
       shippingName: shipping.name,
       shippingToman: shipping.priceToman,
       subtotalToman: subtotal,
-      totalToman: subtotal + shipping.priceToman,
+      discountToman: discount.discountToman,
+      totalToman: subtotal - discount.discountToman + shipping.priceToman,
     };
   }
 
@@ -594,12 +637,14 @@ export class OrdersService {
         pricing.collections,
         promos,
       );
+      const { discountToman } = await repriceOrderDiscount(tx, order, subtotal);
       return tx.order.update({
         where: { id },
         data: {
           ...(await this.craftingFields(expanded, order.craftingDays)),
           subtotalToman: subtotal,
-          totalToman: subtotal + order.shippingToman,
+          discountToman,
+          totalToman: subtotal - discountToman + order.shippingToman,
           items: { create: orderItems },
         },
         include: orderDetail,
