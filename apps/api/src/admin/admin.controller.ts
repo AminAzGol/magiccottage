@@ -28,17 +28,27 @@ import {
   upsertTagSchema,
   smsAuditQuerySchema,
   paymentAuditQuerySchema,
+  type PaymentAuditQuery,
+  type SmsAuditQuery,
   type UpsertArticleInput,
+  type UpsertCategoryInput,
+  type UpsertCollectionInput,
   type UpsertProductInput,
   type UpsertPromotionInput,
+  type UpsertTagInput,
 } from "@magic-cottage/shared";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
+import { paginate, searchWhere } from "../common/paginate";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { PrismaService } from "../prisma/prisma.service";
-import { writeProduct } from "../catalog/product-write";
+import { productAdminInclude, writeProduct } from "../catalog/product-write";
+import { shelfAdminInclude, writeShelf } from "../catalog/shelf-write";
+import { collectionAdminInclude, writeCollection } from "../catalog/collection-write";
+import { writeTag } from "../catalog/tag-write";
+import { promotionAdminInclude, writePromotion } from "../catalog/promotion-write";
 import { OrdersService } from "../orders/orders.service";
 import { parseCraftingDays } from "../settings/crafting";
-import { flattenAdminProduct, flattenGallery, galleryInclude, syncGallery } from "../catalog/media";
+import { flattenAdminProduct, flattenGallery } from "../catalog/media";
 import {
   articleAdminInclude,
   articleAdminListInclude,
@@ -46,49 +56,6 @@ import {
   presentAdminArticleList,
   writeArticle,
 } from "../catalog/article";
-import {
-  assertIssues,
-  dedupe,
-  duplicateNameIssue,
-  duplicateSlugIssue,
-  missingIdsIssue,
-  type FieldIssue,
-} from "../catalog/validation";
-
-const productInclude = {
-  origin: true,
-  shelves: true,
-  collections: true,
-  gallery: galleryInclude,
-  tags: true,
-  options: { include: { values: true }, orderBy: { sortOrder: "asc" as const } },
-  skus: { include: { optionValues: true, media: true } },
-  pieces: { include: { media: true }, orderBy: { sortOrder: "asc" as const } },
-};
-
-const collectionInclude = {
-  shelf: true,
-  gallery: galleryInclude,
-  products: { select: { id: true, name: true } },
-};
-
-const shelfInclude = { gallery: galleryInclude };
-
-async function promotionIssues(prisma: PrismaService, dto: UpsertPromotionInput): Promise<FieldIssue[]> {
-  const issues: FieldIssue[] = [];
-  if (dto.startsAt && dto.endsAt && new Date(dto.endsAt).getTime() <= new Date(dto.startsAt).getTime()) {
-    issues.push({ field: "endsAt", message: "پایان باید بعد از شروع باشد" });
-  }
-  if (dto.shelfId) {
-    const shelf = await prisma.shelf.findUnique({ where: { id: dto.shelfId }, select: { id: true } });
-    if (!shelf) issues.push({ field: "shelfId", message: "قفسه پیدا نشد" });
-  }
-  if (dto.collectionId) {
-    const collection = await prisma.collection.findUnique({ where: { id: dto.collectionId }, select: { id: true } });
-    if (!collection) issues.push({ field: "collectionId", message: "مجموعه پیدا نشد" });
-  }
-  return issues;
-}
 
 @Controller("admin")
 @UseGuards(JwtAuthGuard)
@@ -102,7 +69,7 @@ export class AdminController {
   async products() {
     const rows = await this.prisma.product.findMany({
       orderBy: { createdAt: "desc" },
-      include: productInclude,
+      include: productAdminInclude,
     });
     return rows.map(flattenAdminProduct);
   }
@@ -111,7 +78,7 @@ export class AdminController {
   async product(@Param("id") id: string) {
     const row = await this.prisma.product.findUnique({
       where: { id },
-      include: productInclude,
+      include: productAdminInclude,
     });
     if (!row) throw new NotFoundException("کالا پیدا نشد");
     return flattenAdminProduct(row);
@@ -141,67 +108,22 @@ export class AdminController {
   async categories() {
     const rows = await this.prisma.shelf.findMany({
       orderBy: { sortOrder: "asc" },
-      include: shelfInclude,
+      include: shelfAdminInclude,
     });
     return rows.map(flattenGallery);
   }
 
   @Post("categories")
-  async createCategory(
-    @Body(new ZodValidationPipe(upsertCategorySchema)) dto: ReturnType<typeof upsertCategorySchema.parse>,
-  ) {
-    const { mediaIds, ...data } = dto;
-    const row = await this.prisma.$transaction(async (tx) => {
-      const issues: FieldIssue[] = [];
-      const slugIssue = await duplicateSlugIssue(
-        (slug) => tx.shelf.findUnique({ where: { slug }, select: { id: true } }),
-        dto.slug,
-      );
-      if (slugIssue) issues.push(slugIssue);
-      const mediaIssue = await missingIdsIssue(
-        (ids) => tx.media.count({ where: { id: { in: ids } } }),
-        mediaIds,
-        "mediaIds",
-        "یکی از پرونده‌های رسانه پیدا نشد",
-      );
-      if (mediaIssue) issues.push(mediaIssue);
-      assertIssues(issues);
-      const shelf = await tx.shelf.create({ data });
-      await syncGallery(tx, { shelfId: shelf.id }, mediaIds);
-      return tx.shelf.findUniqueOrThrow({ where: { id: shelf.id }, include: shelfInclude });
-    });
-    return flattenGallery(row);
+  async createCategory(@Body(new ZodValidationPipe(upsertCategorySchema)) dto: UpsertCategoryInput) {
+    return flattenGallery(await this.prisma.$transaction((tx) => writeShelf(tx, dto)));
   }
 
   @Patch("categories/:id")
   async updateCategory(
     @Param("id") id: string,
-    @Body(new ZodValidationPipe(upsertCategorySchema)) dto: ReturnType<typeof upsertCategorySchema.parse>,
+    @Body(new ZodValidationPipe(upsertCategorySchema)) dto: UpsertCategoryInput,
   ) {
-    const { mediaIds, ...data } = dto;
-    const row = await this.prisma.$transaction(async (tx) => {
-      const existing = await tx.shelf.findUnique({ where: { id }, select: { id: true } });
-      if (!existing) throw new NotFoundException("قفسه پیدا نشد");
-      const issues: FieldIssue[] = [];
-      const slugIssue = await duplicateSlugIssue(
-        (slug) => tx.shelf.findUnique({ where: { slug }, select: { id: true } }),
-        dto.slug,
-        id,
-      );
-      if (slugIssue) issues.push(slugIssue);
-      const mediaIssue = await missingIdsIssue(
-        (ids) => tx.media.count({ where: { id: { in: ids } } }),
-        mediaIds,
-        "mediaIds",
-        "یکی از پرونده‌های رسانه پیدا نشد",
-      );
-      if (mediaIssue) issues.push(mediaIssue);
-      assertIssues(issues);
-      await tx.shelf.update({ where: { id }, data });
-      await syncGallery(tx, { shelfId: id }, mediaIds);
-      return tx.shelf.findUniqueOrThrow({ where: { id }, include: shelfInclude });
-    });
-    return flattenGallery(row);
+    return flattenGallery(await this.prisma.$transaction((tx) => writeShelf(tx, dto, id)));
   }
 
   @Delete("categories/:id")
@@ -221,98 +143,22 @@ export class AdminController {
   async collections() {
     const rows = await this.prisma.collection.findMany({
       orderBy: { sortOrder: "asc" },
-      include: collectionInclude,
+      include: collectionAdminInclude,
     });
     return rows.map(flattenGallery);
   }
 
   @Post("collections")
-  async createCollection(
-    @Body(new ZodValidationPipe(upsertCollectionSchema)) dto: ReturnType<typeof upsertCollectionSchema.parse>,
-  ) {
-    const { productIds, mediaIds, ...data } = dto;
-    const row = await this.prisma.$transaction(async (tx) => {
-      const uniqueProductIds = dedupe(productIds);
-      const issues: FieldIssue[] = [];
-      const slugIssue = await duplicateSlugIssue(
-        (slug) => tx.collection.findUnique({ where: { slug }, select: { id: true } }),
-        dto.slug,
-      );
-      if (slugIssue) issues.push(slugIssue);
-      const shelf = await tx.shelf.findUnique({ where: { id: dto.shelfId }, select: { id: true } });
-      if (!shelf) issues.push({ field: "shelfId", message: "قفسه پیدا نشد" });
-      const productIssue = await missingIdsIssue(
-        (ids) => tx.product.count({ where: { id: { in: ids } } }),
-        uniqueProductIds,
-        "productIds",
-        "یکی از کالاها پیدا نشد",
-      );
-      if (productIssue) issues.push(productIssue);
-      const mediaIssue = await missingIdsIssue(
-        (ids) => tx.media.count({ where: { id: { in: ids } } }),
-        mediaIds,
-        "mediaIds",
-        "یکی از پرونده‌های رسانه پیدا نشد",
-      );
-      if (mediaIssue) issues.push(mediaIssue);
-      assertIssues(issues);
-      const collection = await tx.collection.create({
-        data: {
-          ...data,
-          products: uniqueProductIds.length ? { connect: uniqueProductIds.map((id) => ({ id })) } : undefined,
-        },
-      });
-      await syncGallery(tx, { collectionId: collection.id }, mediaIds);
-      return tx.collection.findUniqueOrThrow({ where: { id: collection.id }, include: collectionInclude });
-    });
-    return flattenGallery(row);
+  async createCollection(@Body(new ZodValidationPipe(upsertCollectionSchema)) dto: UpsertCollectionInput) {
+    return flattenGallery(await this.prisma.$transaction((tx) => writeCollection(tx, dto)));
   }
 
   @Patch("collections/:id")
   async updateCollection(
     @Param("id") id: string,
-    @Body(new ZodValidationPipe(upsertCollectionSchema)) dto: ReturnType<typeof upsertCollectionSchema.parse>,
+    @Body(new ZodValidationPipe(upsertCollectionSchema)) dto: UpsertCollectionInput,
   ) {
-    const { productIds, mediaIds, ...data } = dto;
-    const row = await this.prisma.$transaction(async (tx) => {
-      const existing = await tx.collection.findUnique({ where: { id }, select: { id: true } });
-      if (!existing) throw new NotFoundException("مجموعه پیدا نشد");
-      const uniqueProductIds = productIds ? dedupe(productIds) : undefined;
-      const issues: FieldIssue[] = [];
-      const slugIssue = await duplicateSlugIssue(
-        (slug) => tx.collection.findUnique({ where: { slug }, select: { id: true } }),
-        dto.slug,
-        id,
-      );
-      if (slugIssue) issues.push(slugIssue);
-      const shelf = await tx.shelf.findUnique({ where: { id: dto.shelfId }, select: { id: true } });
-      if (!shelf) issues.push({ field: "shelfId", message: "قفسه پیدا نشد" });
-      const productIssue = await missingIdsIssue(
-        (ids) => tx.product.count({ where: { id: { in: ids } } }),
-        uniqueProductIds,
-        "productIds",
-        "یکی از کالاها پیدا نشد",
-      );
-      if (productIssue) issues.push(productIssue);
-      const mediaIssue = await missingIdsIssue(
-        (ids) => tx.media.count({ where: { id: { in: ids } } }),
-        mediaIds,
-        "mediaIds",
-        "یکی از پرونده‌های رسانه پیدا نشد",
-      );
-      if (mediaIssue) issues.push(mediaIssue);
-      assertIssues(issues);
-      await tx.collection.update({
-        where: { id },
-        data: {
-          ...data,
-          products: uniqueProductIds ? { set: uniqueProductIds.map((productId) => ({ id: productId })) } : undefined,
-        },
-      });
-      await syncGallery(tx, { collectionId: id }, mediaIds);
-      return tx.collection.findUniqueOrThrow({ where: { id }, include: collectionInclude });
-    });
-    return flattenGallery(row);
+    return flattenGallery(await this.prisma.$transaction((tx) => writeCollection(tx, dto, id)));
   }
 
   @Delete("collections/:id")
@@ -365,44 +211,13 @@ export class AdminController {
   }
 
   @Post("tags")
-  async createTag(@Body(new ZodValidationPipe(upsertTagSchema)) dto: ReturnType<typeof upsertTagSchema.parse>) {
-    const issues: FieldIssue[] = [];
-    const slugIssue = await duplicateSlugIssue(
-      (slug) => this.prisma.tag.findUnique({ where: { slug }, select: { id: true } }),
-      dto.slug,
-    );
-    if (slugIssue) issues.push(slugIssue);
-    const nameIssue = await duplicateNameIssue(
-      (name) => this.prisma.tag.findFirst({ where: { name }, select: { id: true } }),
-      dto.name,
-    );
-    if (nameIssue) issues.push(nameIssue);
-    assertIssues(issues);
-    return this.prisma.tag.create({ data: dto });
+  createTag(@Body(new ZodValidationPipe(upsertTagSchema)) dto: UpsertTagInput) {
+    return writeTag(this.prisma, dto);
   }
 
   @Patch("tags/:id")
-  async updateTag(
-    @Param("id") id: string,
-    @Body(new ZodValidationPipe(upsertTagSchema)) dto: ReturnType<typeof upsertTagSchema.parse>,
-  ) {
-    const existing = await this.prisma.tag.findUnique({ where: { id }, select: { id: true } });
-    if (!existing) throw new NotFoundException("برچسب پیدا نشد");
-    const issues: FieldIssue[] = [];
-    const slugIssue = await duplicateSlugIssue(
-      (slug) => this.prisma.tag.findUnique({ where: { slug }, select: { id: true } }),
-      dto.slug,
-      id,
-    );
-    if (slugIssue) issues.push(slugIssue);
-    const nameIssue = await duplicateNameIssue(
-      (name) => this.prisma.tag.findFirst({ where: { name }, select: { id: true } }),
-      dto.name,
-      id,
-    );
-    if (nameIssue) issues.push(nameIssue);
-    assertIssues(issues);
-    return this.prisma.tag.update({ where: { id }, data: dto });
+  updateTag(@Param("id") id: string, @Body(new ZodValidationPipe(upsertTagSchema)) dto: UpsertTagInput) {
+    return writeTag(this.prisma, dto, id);
   }
 
   @Delete("tags/:id")
@@ -414,52 +229,21 @@ export class AdminController {
   promotions() {
     return this.prisma.promotion.findMany({
       orderBy: { createdAt: "desc" },
-      include: { shelf: true, collection: true },
+      include: promotionAdminInclude,
     });
   }
 
   @Post("promotions")
-  async createPromotion(
-    @Body(new ZodValidationPipe(upsertPromotionSchema)) dto: UpsertPromotionInput,
-  ) {
-    assertIssues(await promotionIssues(this.prisma, dto));
-    return this.prisma.promotion.create({
-      data: {
-        title: dto.title,
-        percent: dto.percent ?? null,
-        amountToman: dto.amountToman ?? null,
-        startsAt: dto.startsAt ? new Date(dto.startsAt) : null,
-        endsAt: dto.endsAt ? new Date(dto.endsAt) : null,
-        isActive: dto.isActive,
-        shelfId: dto.shelfId ?? null,
-        collectionId: dto.collectionId ?? null,
-      },
-      include: { shelf: true, collection: true },
-    });
+  createPromotion(@Body(new ZodValidationPipe(upsertPromotionSchema)) dto: UpsertPromotionInput) {
+    return writePromotion(this.prisma, dto);
   }
 
   @Patch("promotions/:id")
-  async updatePromotion(
+  updatePromotion(
     @Param("id") id: string,
     @Body(new ZodValidationPipe(upsertPromotionSchema)) dto: UpsertPromotionInput,
   ) {
-    const existing = await this.prisma.promotion.findUnique({ where: { id }, select: { id: true } });
-    if (!existing) throw new NotFoundException("پروموشن پیدا نشد");
-    assertIssues(await promotionIssues(this.prisma, dto));
-    return this.prisma.promotion.update({
-      where: { id },
-      data: {
-        title: dto.title,
-        percent: dto.percent ?? null,
-        amountToman: dto.amountToman ?? null,
-        startsAt: dto.startsAt ? new Date(dto.startsAt) : null,
-        endsAt: dto.endsAt ? new Date(dto.endsAt) : null,
-        isActive: dto.isActive,
-        shelfId: dto.shelfId ?? null,
-        collectionId: dto.collectionId ?? null,
-      },
-      include: { shelf: true, collection: true },
-    });
+    return writePromotion(this.prisma, dto, id);
   }
 
   @Delete("promotions/:id")
@@ -514,73 +298,29 @@ export class AdminController {
   }
 
   @Get("sms-audits")
-  async smsAudits(@Query(new ZodValidationPipe(smsAuditQuerySchema)) query: ReturnType<typeof smsAuditQuerySchema.parse>) {
-    const needle = query.q?.trim();
+  smsAudits(@Query(new ZodValidationPipe(smsAuditQuerySchema)) query: SmsAuditQuery) {
     const where = {
       ...(query.status ? { status: query.status } : {}),
-      ...(needle
-        ? {
-            OR: [
-              { receptor: { contains: needle } },
-              { error: { contains: needle } },
-              { idempotencyKey: { contains: needle } },
-            ],
-          }
-        : {}),
+      ...searchWhere(["receptor", "error", "idempotencyKey"], query.q),
     };
-    const [items, total] = await Promise.all([
-      this.prisma.smsAudit.findMany({
-        where,
-        orderBy: { createdAt: "desc" },
-        skip: (query.page - 1) * query.pageSize,
-        take: query.pageSize,
-      }),
-      this.prisma.smsAudit.count({ where }),
-    ]);
-    return {
-      items,
-      total,
-      page: query.page,
-      pageSize: query.pageSize,
-      pageCount: Math.max(1, Math.ceil(total / query.pageSize)),
-    };
+    return paginate(
+      query,
+      (page) => this.prisma.smsAudit.findMany({ where, orderBy: { createdAt: "desc" }, ...page }),
+      () => this.prisma.smsAudit.count({ where }),
+    );
   }
 
   @Get("payment-audits")
-  async paymentAudits(
-    @Query(new ZodValidationPipe(paymentAuditQuerySchema)) query: ReturnType<typeof paymentAuditQuerySchema.parse>,
-  ) {
-    const needle = query.q?.trim();
+  paymentAudits(@Query(new ZodValidationPipe(paymentAuditQuerySchema)) query: PaymentAuditQuery) {
     const where = {
       ...(query.status ? { status: query.status } : {}),
-      ...(needle
-        ? {
-            OR: [
-              { orderCode: { contains: needle } },
-              { phone: { contains: needle } },
-              { trackId: { contains: needle } },
-              { refNumber: { contains: needle } },
-              { error: { contains: needle } },
-            ],
-          }
-        : {}),
+      ...searchWhere(["orderCode", "phone", "trackId", "refNumber", "error"], query.q),
     };
-    const [items, total] = await Promise.all([
-      this.prisma.paymentAudit.findMany({
-        where,
-        orderBy: { createdAt: "desc" },
-        skip: (query.page - 1) * query.pageSize,
-        take: query.pageSize,
-      }),
-      this.prisma.paymentAudit.count({ where }),
-    ]);
-    return {
-      items,
-      total,
-      page: query.page,
-      pageSize: query.pageSize,
-      pageCount: Math.max(1, Math.ceil(total / query.pageSize)),
-    };
+    return paginate(
+      query,
+      (page) => this.prisma.paymentAudit.findMany({ where, orderBy: { createdAt: "desc" }, ...page }),
+      () => this.prisma.paymentAudit.count({ where }),
+    );
   }
 
   @Get("orders")

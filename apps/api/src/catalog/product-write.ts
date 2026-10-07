@@ -13,7 +13,7 @@ import {
 
 type Tx = PrismaClient | Prisma.TransactionClient;
 
-const productWriteInclude = {
+export const productAdminInclude = {
   origin: true,
   shelves: true,
   collections: true,
@@ -277,6 +277,6 @@ export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?:
 
   return tx.product.findUniqueOrThrow({
     where: { id: product.id },
-    include: productWriteInclude,
+    include: productAdminInclude,
   });
 }
