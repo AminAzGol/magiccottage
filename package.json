@@ -22,5 +22,9 @@
     "db:seed": "npm run prisma:seed -w @magic-cottage/api",
     "db:studio": "npm run prisma:studio -w @magic-cottage/api",
     "prepare": "npm run build -w @magic-cottage/shared --if-present"
+  },
+  "overrides": {
+    "mysql2": "^3.24.5",
+    "deepmerge-ts": "^8.0.2"
   }
 }
