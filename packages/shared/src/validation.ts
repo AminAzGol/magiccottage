@@ -58,6 +58,11 @@ export const FIELD_LABELS_FA: Record<string, string> = {
   notes: "یادداشت",
   shippingMethodId: "روش ارسال",
   items: "اقلام سفارش",
+  code: "کد",
+  discountCode: "کد تخفیف",
+  maxDiscountToman: "سقف تخفیف",
+  minSubtotalToman: "حداقل خرید",
+  usageLimit: "سقف استفاده",
 };
 
 type ZodIssueLike = {

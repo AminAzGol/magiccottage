@@ -2415,6 +2415,21 @@ h3 {
   color: var(--muted-ink);
 }
 
+.discount-code-row {
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.discount-code-row > input {
+  flex: 1;
+  min-width: 0;
+  text-transform: uppercase;
+}
+
+.discount-code-row > .wax-seal {
+  flex: none;
+}
+
 .review-address {
   margin: 0;
   color: var(--ink);

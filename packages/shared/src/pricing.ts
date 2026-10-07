@@ -1,3 +1,5 @@
+import { toLatinDigits } from "./format";
+
 export type PromoInput = {
   title: string;
   percent?: number | null;
@@ -55,4 +57,27 @@ export function isPromotionLive(
   if (promo.startsAt && new Date(promo.startsAt) > now) return false;
   if (promo.endsAt && new Date(promo.endsAt) < now) return false;
   return true;
+}
+
+export type DiscountCodeRule = {
+  percent?: number | null;
+  amountToman?: number | null;
+  maxDiscountToman?: number | null;
+};
+
+/** Toman taken off the items subtotal; never more than the subtotal itself. */
+export function computeCodeDiscount(subtotalToman: number, rule: DiscountCodeRule): number {
+  let discount = 0;
+  if (rule.percent && rule.percent > 0) {
+    discount = Math.round((subtotalToman * rule.percent) / 100);
+    if (rule.maxDiscountToman && rule.maxDiscountToman > 0) discount = Math.min(discount, rule.maxDiscountToman);
+  } else if (rule.amountToman && rule.amountToman > 0) {
+    discount = rule.amountToman;
+  }
+  return Math.max(0, Math.min(discount, subtotalToman));
+}
+
+/** Codes are matched case-insensitively and may be typed with Persian digits. */
+export function normalizeDiscountCode(value: string): string {
+  return toLatinDigits(value).trim().toUpperCase();
 }

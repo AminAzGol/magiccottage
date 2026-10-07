@@ -15,6 +15,7 @@ const links = [
   { href: "/admin/articles", label: "مقالات" },
   { href: "/admin/media", label: "رسانه" },
   { href: "/admin/promotions", label: "پروموشن‌ها" },
+  { href: "/admin/discounts", label: "کدهای تخفیف" },
   { href: "/admin/tags", label: "برچسب‌ها" },
   { href: "/admin/shipping", label: "ارسال" },
   { href: "/admin/orders", label: "سفارش‌ها" },

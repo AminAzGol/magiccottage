@@ -252,6 +252,25 @@ model Promotion {
   @@index([collectionId])
 }
 
+model DiscountCode {
+  id               String    @id @default(uuid())
+  code             String    @unique
+  percent          Int?
+  amountToman      Int?
+  /// Upper bound for a percent code's discount.
+  maxDiscountToman Int?
+  minSubtotalToman Int       @default(0)
+  startsAt         DateTime?
+  endsAt           DateTime?
+  usageLimit       Int?
+  /// Orders holding this code; cancelled orders give their use back.
+  usedCount        Int       @default(0)
+  isActive         Boolean   @default(true)
+  orders           Order[]
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
 model Article {
   id           String           @id @default(uuid())
   slug         String           @unique
@@ -343,6 +362,11 @@ model Order {
   shippingMethod     ShippingMethod? @relation(fields: [shippingMethodId], references: [id], onDelete: SetNull)
   shippingName       String
   subtotalToman      Int
+  discountToman      Int             @default(0)
+  discountCodeId     String?
+  discount           DiscountCode?   @relation(fields: [discountCodeId], references: [id], onDelete: SetNull)
+  /// The code as entered, kept after the code itself is deleted.
+  discountCode       String?
   shippingToman      Int
   totalToman         Int
   status             OrderStatus     @default(PENDING_REVIEW)
@@ -364,6 +388,7 @@ model Order {
   @@index([createdAt])
   @@index([cancelledAt])
   @@index([isCrafting])
+  @@index([discountCodeId])
 }
 
 model Customer {

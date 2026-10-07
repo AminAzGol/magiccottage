@@ -21,6 +21,7 @@ import {
   upsertArticleSchema,
   upsertCategorySchema,
   upsertCollectionSchema,
+  upsertDiscountCodeSchema,
   upsertProductSchema,
   upsertPromotionSchema,
   upsertShippingSchema,
@@ -29,6 +30,7 @@ import {
   smsAuditQuerySchema,
   paymentAuditQuerySchema,
   type UpsertArticleInput,
+  type UpsertDiscountCodeInput,
   type UpsertProductInput,
   type UpsertPromotionInput,
 } from "@magic-cottage/shared";
@@ -88,6 +90,20 @@ async function promotionIssues(prisma: PrismaService, dto: UpsertPromotionInput)
     if (!collection) issues.push({ field: "collectionId", message: "مجموعه پیدا نشد" });
   }
   return issues;
+}
+
+function discountCodeData(dto: UpsertDiscountCodeInput) {
+  return {
+    code: dto.code,
+    percent: dto.percent ?? null,
+    amountToman: dto.amountToman ?? null,
+    maxDiscountToman: dto.percent ? (dto.maxDiscountToman ?? null) : null,
+    minSubtotalToman: dto.minSubtotalToman,
+    startsAt: dto.startsAt ? new Date(dto.startsAt) : null,
+    endsAt: dto.endsAt ? new Date(dto.endsAt) : null,
+    usageLimit: dto.usageLimit ?? null,
+    isActive: dto.isActive,
+  };
 }
 
 @Controller("admin")
@@ -465,6 +481,44 @@ export class AdminController {
   @Delete("promotions/:id")
   deletePromotion(@Param("id") id: string) {
     return this.prisma.promotion.delete({ where: { id } });
+  }
+
+  @Get("discount-codes")
+  discountCodes() {
+    return this.prisma.discountCode.findMany({ orderBy: { createdAt: "desc" } });
+  }
+
+  @Post("discount-codes")
+  async createDiscountCode(
+    @Body(new ZodValidationPipe(upsertDiscountCodeSchema)) dto: UpsertDiscountCodeInput,
+  ) {
+    const codeIssue = await duplicateNameIssue(
+      (code) => this.prisma.discountCode.findUnique({ where: { code }, select: { id: true } }),
+      dto.code,
+    );
+    if (codeIssue) assertIssues([{ field: "code", message: "این کد قبلاً ساخته شده" }]);
+    return this.prisma.discountCode.create({ data: discountCodeData(dto) });
+  }
+
+  @Patch("discount-codes/:id")
+  async updateDiscountCode(
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(upsertDiscountCodeSchema)) dto: UpsertDiscountCodeInput,
+  ) {
+    const existing = await this.prisma.discountCode.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) throw new NotFoundException("کد تخفیف پیدا نشد");
+    const codeIssue = await duplicateNameIssue(
+      (code) => this.prisma.discountCode.findUnique({ where: { code }, select: { id: true } }),
+      dto.code,
+      id,
+    );
+    if (codeIssue) assertIssues([{ field: "code", message: "این کد قبلاً ساخته شده" }]);
+    return this.prisma.discountCode.update({ where: { id }, data: discountCodeData(dto) });
+  }
+
+  @Delete("discount-codes/:id")
+  deleteDiscountCode(@Param("id") id: string) {
+    return this.prisma.discountCode.delete({ where: { id } });
   }
 
   @Get("settings")

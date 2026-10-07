@@ -1,0 +1,27 @@
+timestamp,file name,file size
+2026-10-07T17:11:14Z,"README.md",1254
+2026-10-07T17:11:14Z,"apps/api/prisma/schema.prisma",15553
+2026-10-07T17:11:14Z,"apps/web/src/views/admin/AdminPromotionsPage.tsx",13504
+2026-10-07T17:11:14Z,"packages/shared/src/pricing.ts",1755
+2026-10-07T17:11:21Z,"apps/api/src/orders/orders.service.ts",21513
+2026-10-07T17:11:21Z,"apps/api/src/orders/orders.controller.ts",1990
+2026-10-07T17:11:21Z,"packages/shared/src/schemas.ts",17939
+2026-10-07T17:11:21Z,"packages/shared/src/index.ts",215
+2026-10-07T17:11:37Z,"apps/api/src/admin/admin.controller.ts",20985
+2026-10-07T17:11:48Z,"apps/web/src/views/CheckoutPage.tsx",26680
+2026-10-07T17:12:06Z,"apps/web/src/lib/types.ts",5269
+2026-10-07T17:12:06Z,"apps/web/src/views/admin/AdminLayout.tsx",3547
+2026-10-07T17:12:06Z,"apps/web/src/app/admin/(desk)/promotions/page.tsx",125
+2026-10-07T17:12:06Z,"apps/api/src/catalog/validation.ts",1859
+2026-10-07T17:12:06Z,"apps/api/src/orders/orders.module.ts",538
+2026-10-07T17:12:06Z,"apps/api/src/app.module.ts",1391
+2026-10-07T17:12:06Z,"apps/api/prisma/migrations/20261004130000_crafted_order_items/migration.sql",282
+2026-10-07T17:12:06Z,"apps/api/src/common/zod-validation.pipe.ts",608
+2026-10-07T17:12:10Z,"apps/web/src/components/OrderDetails.tsx",10175
+2026-10-07T17:12:10Z,"apps/web/src/components/admin/AdminOrderDialog.tsx",22090
+2026-10-07T17:12:10Z,"packages/shared/src/validation.ts",6431
+2026-10-07T17:12:50Z,"apps/api/package.json",1579
+2026-10-07T17:12:54Z,"packages/shared/src/format.ts",2783
+2026-10-07T17:14:27Z,"apps/web/src/lib/api.ts",5185
+2026-10-07T17:14:33Z,"apps/web/src/styles/app.css",68173
+2026-10-07T17:15:18Z,"apps/web/src/components/admin/MoneyField.tsx",1012
