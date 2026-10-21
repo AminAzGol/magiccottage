@@ -485,7 +485,7 @@ export function CheckoutPage() {
                             : `تحویل تا ${formatNumberFa(option.estimatedDays)} روز کاری`}
                         </small>
                       </span>
-                      <Price toman={option.priceToman} size="sm" />
+                      <Price toman={option.priceToman} size="sm" zeroAsFree />
                     </label>
                   ))
                 )}
@@ -565,7 +565,7 @@ export function CheckoutPage() {
                 </div>
                 <div>
                   <dt>ارسال {method ? `(${method.name})` : ""}</dt>
-                  <dd>{method ? <Price toman={method.priceToman} /> : "انتخاب نشده"}</dd>
+                  <dd>{method ? <Price toman={method.priceToman} zeroAsFree /> : "انتخاب نشده"}</dd>
                 </div>
               </dl>
               <p className="summary-total">
@@ -660,7 +660,7 @@ export function CheckoutPage() {
           </div>
           <div>
             <dt>ارسال</dt>
-            <dd>{method ? <Price toman={method.priceToman} /> : <span className="summary-muted">—</span>}</dd>
+            <dd>{method ? <Price toman={method.priceToman} zeroAsFree /> : <span className="summary-muted">—</span>}</dd>
           </div>
         </dl>
         <p className="summary-total">

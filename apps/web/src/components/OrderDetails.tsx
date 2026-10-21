@@ -284,7 +284,7 @@ export function OrderDetails({ order }: { order: Order }) {
         <div>
           <dt>ارسال ({order.shippingName})</dt>
           <dd>
-            <Price toman={order.shippingToman} />
+            <Price toman={order.shippingToman} zeroAsFree />
           </dd>
         </div>
       </dl>
