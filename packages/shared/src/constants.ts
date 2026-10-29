@@ -24,7 +24,7 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 
 /** Site setting holding how many days crafting a sold-out item takes before it can ship. */
 export const CRAFTING_DAYS_SETTING = "crafting.days";
-export const DEFAULT_CRAFTING_DAYS = 10;
+export const DEFAULT_CRAFTING_DAYS = 30;
 export const MAX_CRAFTING_DAYS = 180;
 
 export const PRODUCT_SORTS = ["newest", "price-asc", "price-desc", "name"] as const;
