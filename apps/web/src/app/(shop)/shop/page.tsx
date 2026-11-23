@@ -1,9 +1,11 @@
 import { ShopPage } from "@/views/ShopPage";
 import { getCategories, getCollections, getProducts, getTags, shopProductQuery } from "@/lib/catalog";
 import { redirectCanonicalShop } from "@/lib/canonical-slug";
+import { canonicalMetadata } from "@/lib/seo";
 import { parseShopSearch } from "@/lib/shop-query";
 
 export const dynamic = "force-dynamic";
+export const metadata = canonicalMetadata("/shop");
 
 export default async function Page({
   searchParams,
