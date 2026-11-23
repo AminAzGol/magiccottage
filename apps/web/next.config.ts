@@ -89,6 +89,16 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   agentRules: false,
   transpilePackages: ["@magic-cottage/shared"],
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "(?:www\\.)?magiccottage\\.ir" }],
+        destination: "https://magiccotage.ir/:path*",
+        permanent: true,
+      },
+    ];
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     qualities: [75, 80],
