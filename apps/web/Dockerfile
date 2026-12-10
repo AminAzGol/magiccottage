@@ -4,11 +4,10 @@
 
 FROM node:22-bookworm-slim AS base
 WORKDIR /app
-ENV npm_config_registry=https://npm.magiccotage.ir
 
 # --- Install all dependencies (compile + tooling) ---
 FROM base AS deps
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json .npmrc ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/web/package.json apps/web/
 COPY apps/api/package.json apps/api/
@@ -27,7 +26,7 @@ RUN npm run build -w @magic-cottage/web
 
 # --- Production node_modules only ---
 FROM base AS prod-deps
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json .npmrc ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/web/package.json apps/web/
 COPY apps/api/package.json apps/api/
