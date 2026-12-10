@@ -1,9 +1,12 @@
 # Build from repository root:
 #   docker build -f apps/api/Dockerfile -t magic-cottage-api .
+# Deploy target (optional): --target runner
+
 FROM node:22-bookworm-slim AS base
 WORKDIR /app
 ENV npm_config_registry=https://npm.magiccotage.ir
 
+# --- Install all dependencies (compile + tooling) ---
 FROM base AS deps
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
@@ -11,28 +14,41 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 RUN npm ci
 
-FROM deps AS build
+# --- Build workspace packages ---
+FROM deps AS build-shared
 COPY packages/shared packages/shared
+RUN npm run build -w @magic-cottage/shared
+
+FROM build-shared AS build
 COPY apps/api apps/api
 # Prisma generate only; migrate runs at container start via DATABASE_URL.
 ENV DATABASE_URL="postgresql://cottage:cottage@localhost:5432/magic_cottage"
-RUN npm run build:api
+RUN npm run build -w @magic-cottage/api
 
-FROM base AS runner
-ENV NODE_ENV=production
-WORKDIR /app
-
+# --- Production node_modules only (no Nest/tsc dev stack) ---
+FROM base AS prod-deps
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 RUN npm ci --omit=dev && npm install --no-save prisma@7.10.0
 
-COPY --from=build /app/packages/shared/dist packages/shared/dist
-COPY --from=build /app/apps/api/dist apps/api/dist
-COPY --from=build /app/apps/api/prisma apps/api/prisma
-COPY --from=build /app/apps/api/prisma.config.ts apps/api/prisma.config.ts
-COPY --from=build /app/apps/api/src/generated apps/api/src/generated
+# --- Minimal runtime image ---
+FROM base AS runner
+ENV NODE_ENV=production
+
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=prod-deps /app/package.json ./package.json
+COPY --from=prod-deps /app/package-lock.json ./package-lock.json
+COPY --from=prod-deps /app/packages/shared/package.json ./packages/shared/package.json
+COPY --from=prod-deps /app/apps/api/package.json ./apps/api/package.json
+COPY --from=prod-deps /app/apps/web/package.json ./apps/web/package.json
+
+COPY --from=build /app/packages/shared/dist ./packages/shared/dist
+COPY --from=build /app/apps/api/dist ./apps/api/dist
+COPY --from=build /app/apps/api/prisma ./apps/api/prisma
+COPY --from=build /app/apps/api/prisma.config.ts ./apps/api/prisma.config.ts
+COPY --from=build /app/apps/api/src/generated ./apps/api/src/generated
 
 WORKDIR /app/apps/api
 EXPOSE 3000
