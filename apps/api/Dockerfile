@@ -11,7 +11,8 @@ COPY package.json package-lock.json .npmrc ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
-RUN npm ci
+# Root "prepare" builds shared; sources are copied in build-shared below.
+RUN npm ci --ignore-scripts
 
 # --- Build workspace packages ---
 FROM deps AS build-shared
@@ -30,7 +31,7 @@ COPY package.json package-lock.json .npmrc ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
-RUN npm ci --omit=dev && npm install --no-save prisma@7.10.0
+RUN npm ci --omit=dev --ignore-scripts && npm install --no-save prisma@7.10.0
 
 # --- Minimal runtime image ---
 FROM base AS runner
