@@ -1,0 +1,14 @@
+node_modules
+**/node_modules
+.git
+.cursor
+**/.next
+**/dist
+apps/api/uploads
+**/*.md
+!README.md
+.env
+.env.*
+!.env.example
+**/agent-tools
+terminals
