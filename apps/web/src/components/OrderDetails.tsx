@@ -79,7 +79,10 @@ export function OrderPayButton({
     setPayError("");
     setPaying(true);
     try {
-      const started = await api<Order>(`/orders/${order.code}/pay`, { method: "POST" });
+      const started = await api<Order>(`/orders/${order.code}/pay`, {
+        method: "POST",
+        body: JSON.stringify({ paymentMethod: "zibal" }),
+      });
       if (!started.paymentUrl) throw new Error("missing-url");
       window.location.assign(started.paymentUrl);
     } catch (error) {

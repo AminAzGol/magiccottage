@@ -107,6 +107,19 @@ export const PAYMENT_AUDIT_STATUS_LABELS: Record<PaymentAuditStatus, string> = {
 
 export const SHOPPER_PAYMENT_RETRY = "پرداخت الان ممکن نشد. لطفاً چند دقیقه دیگر دوباره تلاش کنید.";
 
+export const PAYMENT_METHODS = ["zibal", "torobpay"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  zibal: "درگاه بانکی (زیبال)",
+  torobpay: "پرداخت اقساطی ترب‌پی",
+};
+
+export const PAYMENT_PROVIDER_LABELS: Record<string, string> = {
+  zibal: "زیبال",
+  torobpay: "ترب‌پی",
+};
+
 export const ADMIN_NOTIFICATION_KINDS = ["ORDER_DIGEST"] as const;
 export type AdminNotificationKind = (typeof ADMIN_NOTIFICATION_KINDS)[number];
 

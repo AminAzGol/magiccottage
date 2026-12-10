@@ -5,13 +5,26 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { CreateOrderInput, CreateOrderItemInput, UpdateOrderInput, computeSellPrice, persianYear } from "@magic-cottage/shared";
+import {
+  CreateOrderInput,
+  CreateOrderItemInput,
+  PaymentMethod,
+  UpdateOrderInput,
+  computeSellPrice,
+  persianYear,
+} from "@magic-cottage/shared";
 import { Prisma } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.service";
 import { InventoryService, type ExpandedCartLine } from "../inventory/inventory.service";
 import { ZibalService } from "../payments/zibal.service";
+import { TorobPayService } from "../payments/torobpay.service";
+import { parseTorobMerchantTransactionId } from "../payments/torobpay-cart";
 import { PaymentAuditService } from "../payments/payment-audit.service";
-import { throwShopperPaymentRetry, ZibalProviderError } from "../payments/payment-errors";
+import {
+  throwShopperPaymentRetry,
+  TorobPayProviderError,
+  ZibalProviderError,
+} from "../payments/payment-errors";
 import { orderPlacedTokens } from "../sms/lookup-tokens";
 import { SMS_TEMPLATES } from "../sms/sms.constants";
 import { SmsService } from "../sms/sms.service";
@@ -42,6 +55,7 @@ export class OrdersService {
     private readonly inventory: InventoryService,
     private readonly sms: SmsService,
     private readonly zibal: ZibalService,
+    private readonly torobPay: TorobPayService,
     private readonly paymentAudits: PaymentAuditService,
   ) {}
 
@@ -49,7 +63,8 @@ export class OrdersService {
     for (let attempt = 0; attempt < 8; attempt++) {
       try {
         const placed = await this.placeOrder(dto);
-        return this.present(await this.beginPayment(placed));
+        const method = this.resolvePaymentMethod(dto.paymentMethod);
+        return this.present(await this.beginPayment(placed, method));
       } catch (error) {
         const code = (error as { code?: string }).code;
         if (code === "P2002") continue;
@@ -223,7 +238,7 @@ export class OrdersService {
     };
   }
 
-  async startPayment(code: string) {
+  async startPayment(code: string, paymentMethod?: PaymentMethod) {
     const order = await this.requireByCode(code);
     if (order.paidAt || order.status !== "AWAITING_PAYMENT") {
       throwShopperPaymentRetry();
@@ -236,14 +251,61 @@ export class OrdersService {
           : "یکی از کالاهای این سفارش دیگر در انبار موجود نیست",
       );
     }
-    return this.present(await this.beginPayment(order));
+    const method = this.resolvePaymentMethod(paymentMethod ?? "zibal");
+    return this.present(await this.beginPayment(order, method));
   }
 
-  async settlePayment(code: string, trackId: string, success = true) {
+  async settlePayment(code: string, trackId: string, success = true, providerHint?: PaymentMethod) {
     const order = await this.requireByCode(code);
     const audit =
       (await this.paymentAudits.findByTrackId(trackId)) ?? (await this.paymentAudits.findOpenForOrder(order.id));
+    const provider = providerHint ?? (audit?.provider as PaymentMethod | undefined) ?? "zibal";
+    if (provider === "torobpay") {
+      return this.settleTorobPayment(code, order, audit, trackId, success);
+    }
+    return this.settleZibalPayment(code, order, audit, trackId, success);
+  }
 
+  async buildTorobPayRedirect(code: string, body: { transactionId?: string; state?: string }) {
+    const transactionId = body.transactionId?.trim() ?? "";
+    const ok = body.state === "OK";
+    const origin = this.torobPay.shopOrigin();
+    const fallback = `${origin}/order/${encodeURIComponent(code)}/callback?provider=torobpay&success=${ok ? "1" : "0"}`;
+    if (!transactionId) return fallback;
+    try {
+      return await this.resolveTorobPayRedirect(code, transactionId, ok);
+    } catch {
+      return fallback;
+    }
+  }
+
+  private async resolveTorobPayRedirect(code: string, transactionId: string, ok: boolean) {
+    const order = await this.requireByCode(code);
+    const auditId = parseTorobMerchantTransactionId(transactionId, order.code);
+    const origin = this.torobPay.shopOrigin();
+    if (!auditId) {
+      return `${origin}/order/${encodeURIComponent(code)}/callback?provider=torobpay&success=${ok ? "1" : "0"}`;
+    }
+    const audit = await this.paymentAudits.findById(auditId);
+    if (!audit || audit.orderId !== order.id || audit.provider !== "torobpay") {
+      return `${origin}/order/${encodeURIComponent(code)}/callback?provider=torobpay&success=${ok ? "1" : "0"}`;
+    }
+    const token = audit.trackId ?? "";
+    const qs = new URLSearchParams({
+      provider: "torobpay",
+      success: ok ? "1" : "0",
+    });
+    if (token) qs.set("trackId", token);
+    return `${origin}/order/${encodeURIComponent(code)}/callback?${qs.toString()}`;
+  }
+
+  private async settleZibalPayment(
+    code: string,
+    order: OrderRecord,
+    audit: Awaited<ReturnType<PaymentAuditService["findByTrackId"]>>,
+    trackId: string,
+    success: boolean,
+  ) {
     if (!success) {
       if (audit && audit.status !== "PAID") {
         await this.paymentAudits.markCancelled(audit.id, { trackId });
@@ -318,8 +380,99 @@ export class OrdersService {
     }
   }
 
-  private async beginPayment(order: { id: string; code: string; phone: string; totalToman: number }) {
-    const audit = await this.paymentAudits.start(order);
+  private async settleTorobPayment(
+    code: string,
+    order: OrderRecord,
+    audit: Awaited<ReturnType<PaymentAuditService["findByTrackId"]>>,
+    paymentToken: string,
+    success: boolean,
+  ) {
+    if (!success) {
+      if (paymentToken) {
+        try {
+          await this.torobPay.revert(paymentToken);
+        } catch {
+          /* ignore revert errors on user-cancel */
+        }
+      }
+      if (audit && audit.status !== "PAID") {
+        await this.paymentAudits.markCancelled(audit.id, { trackId: paymentToken });
+      }
+      return this.present(order);
+    }
+
+    if (order.paidAt) {
+      if (audit && audit.status !== "PAID") {
+        await this.paymentAudits.markPaid(audit.id, { trackId: paymentToken, refNumber: order.paymentRefNumber });
+      }
+      return this.present(order);
+    }
+    if (order.status !== "AWAITING_PAYMENT") {
+      if (audit) {
+        await this.paymentAudits.markFailed(audit.id, {
+          error: "سفارش در وضعیت قابل تایید نیست",
+          trackId: paymentToken,
+        });
+      }
+      throwShopperPaymentRetry();
+    }
+    if (!order.paymentTrackId || order.paymentTrackId !== paymentToken) {
+      if (audit) {
+        await this.paymentAudits.markFailed(audit.id, {
+          error: "توکن پرداخت با این سفارش هم‌خوانی ندارد",
+          trackId: paymentToken,
+        });
+      }
+      throwShopperPaymentRetry();
+    }
+
+    try {
+      const verified = await this.torobPay.verify(paymentToken);
+      const settled = await this.torobPay.settle(paymentToken);
+      const refNumber = settled.transactionId ?? verified.transactionId;
+      if (audit) {
+        await this.paymentAudits.markPaid(audit.id, {
+          trackId: paymentToken,
+          refNumber,
+        });
+      }
+      const marked = await this.prisma.order.updateMany({
+        where: { id: order.id, paidAt: null },
+        data: {
+          status: "PENDING_REVIEW",
+          paidAt: new Date(),
+          paymentRefNumber: refNumber,
+        },
+      });
+      const paid = await this.requireByCode(code);
+      if (marked.count > 0) await this.notifyPlaced(paid);
+      return this.present(paid);
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      try {
+        await this.torobPay.revert(paymentToken);
+      } catch {
+        /* best effort */
+      }
+      const detail = this.paymentFailure(error);
+      if (audit) {
+        await this.paymentAudits.markFailed(audit.id, {
+          error: detail.message,
+          trackId: paymentToken,
+          providerResult: detail.result,
+        });
+      }
+      throwShopperPaymentRetry();
+    }
+  }
+
+  private async beginPayment(order: OrderRecord, method: PaymentMethod) {
+    if (method === "torobpay") return this.beginTorobPayment(order);
+    return this.beginZibalPayment(order);
+  }
+
+  private async beginZibalPayment(order: OrderRecord) {
+    const audit = await this.paymentAudits.start(order, "zibal");
     try {
       const requested = await this.zibal.requestPayment({
         amountRial: order.totalToman * 10,
@@ -346,9 +499,69 @@ export class OrdersService {
     }
   }
 
+  private async beginTorobPayment(order: OrderRecord) {
+    const eligibility = await this.torobPay.checkEligibility(order.totalToman * 10);
+    if (!eligibility.eligible) {
+      throw new BadRequestException("پرداخت اقساطی ترب‌پی برای این مبلغ در دسترس نیست");
+    }
+    const audit = await this.paymentAudits.start(order, "torobpay");
+    const transactionId = `${order.code}-${audit.id}`;
+    try {
+      const requested = await this.torobPay.requestPayment({
+        order: {
+          code: order.code,
+          phone: order.phone,
+          fullName: order.fullName,
+          province: order.province,
+          city: order.city,
+          addressLine: order.addressLine,
+          postalCode: order.postalCode,
+          subtotalToman: order.subtotalToman,
+          shippingToman: order.shippingToman,
+          totalToman: order.totalToman,
+          items: order.items.map((item) => ({
+            id: item.id,
+            productName: item.productName,
+            skuLabel: item.skuLabel,
+            pieceName: item.pieceName,
+            quantity: item.quantity,
+            lineTotalToman: item.lineTotalToman,
+          })),
+        },
+        transactionId,
+      });
+      await this.paymentAudits.markRequested(audit.id, requested.paymentToken);
+      const updated = await this.prisma.order.update({
+        where: { id: order.id },
+        data: { paymentTrackId: requested.paymentToken },
+        include: orderDetail,
+      });
+      return { ...updated, paymentUrl: requested.paymentPageUrl };
+    } catch (error) {
+      const detail = this.paymentFailure(error);
+      await this.paymentAudits.markFailed(audit.id, {
+        error: detail.message,
+        providerResult: detail.result,
+      });
+      throwShopperPaymentRetry();
+    }
+  }
+
+  private resolvePaymentMethod(method: PaymentMethod) {
+    if (method === "torobpay") {
+      if (!this.torobPay.enabled()) {
+        throw new BadRequestException("پرداخت اقساطی ترب‌پی در حال حاضر فعال نیست");
+      }
+    }
+    return method;
+  }
+
   private paymentFailure(error: unknown) {
     if (error instanceof ZibalProviderError) {
       return { message: error.message, result: error.result, providerStatus: error.providerStatus };
+    }
+    if (error instanceof TorobPayProviderError) {
+      return { message: error.message, result: error.code };
     }
     if (error instanceof Error) {
       return { message: error.message || "درخواست پرداخت ناموفق بود" };
@@ -407,6 +620,22 @@ export class OrdersService {
   }
 
   async updateStatus(id: string, status: Prisma.OrderUpdateInput["status"]) {
+    const orderBefore = await this.prisma.order.findUnique({ where: { id } });
+    if (!orderBefore) throw new NotFoundException("سفارش پیدا نشد");
+    if (status === "CANCELLED" && orderBefore.paidAt) {
+      const torobPaid = await this.prisma.paymentAudit.findFirst({
+        where: { orderId: id, status: "PAID", provider: "torobpay" },
+        orderBy: { createdAt: "desc" },
+      });
+      if (torobPaid?.trackId) {
+        try {
+          await this.torobPay.cancel(torobPaid.trackId);
+        } catch {
+          /* admin cancel proceeds even if Torob window expired */
+        }
+      }
+    }
+
     return this.prisma.$transaction(async (tx) => {
       const order = await tx.order.findUnique({ where: { id }, include: { items: true } });
       if (!order) throw new NotFoundException("سفارش پیدا نشد");

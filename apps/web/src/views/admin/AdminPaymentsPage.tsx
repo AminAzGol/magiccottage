@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   PAYMENT_AUDIT_STATUSES,
   PAYMENT_AUDIT_STATUS_LABELS,
+  PAYMENT_PROVIDER_LABELS,
   formatJalali,
   formatNumberFa,
   formatToman,
@@ -79,6 +80,7 @@ export function AdminPaymentsPage() {
                 <span className="admin-pay-amount">{formatToman(row.amountToman)}</span>
               </div>
               <p className="admin-pay-meta">
+                <span>{PAYMENT_PROVIDER_LABELS[row.provider] ?? row.provider}</span>
                 <span dir="ltr">{row.phone}</span>
                 {row.trackId ? (
                   <span>

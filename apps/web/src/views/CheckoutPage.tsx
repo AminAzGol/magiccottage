@@ -13,8 +13,10 @@ import {
   IRANIAN_PHONE_MESSAGE,
   normalizeIranianMobile,
   sanitizePhoneInput,
+  PAYMENT_METHOD_LABELS,
   SHOPPER_PAYMENT_RETRY,
   type CreateOrderInput,
+  type PaymentMethod,
 } from "@magic-cottage/shared";
 import { api } from "../lib/api";
 import { Price } from "../components/Price";
@@ -75,6 +77,7 @@ export function CheckoutPage() {
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("zibal");
   const [story, setStory] = useState<MediaItem | null>(null);
   const filledFromProfile = useRef(false);
 
@@ -186,6 +189,29 @@ export function CheckoutPage() {
   const total = subtotal + (method?.priceToman ?? 0);
   const deliveryDays = method ? craftingDays + method.estimatedDays : null;
 
+  const torobPay = useQuery({
+    queryKey: ["torobpay-eligible", total],
+    queryFn: () =>
+      api<{ enabled: boolean; eligible: boolean; messageTitle: string; description: string }>(
+        `/payments/torobpay/eligible?amountRial=${total * 10}`,
+      ),
+    enabled: total > 0 && step === 2,
+    staleTime: 60_000,
+  });
+  const torobPayOffer =
+    torobPay.data?.enabled && torobPay.data.eligible
+      ? {
+          title: torobPay.data.messageTitle || PAYMENT_METHOD_LABELS.torobpay,
+          description: torobPay.data.description,
+        }
+      : null;
+
+  useEffect(() => {
+    if (paymentMethod === "torobpay" && torobPay.data && !torobPay.data.eligible) {
+      setPaymentMethod("zibal");
+    }
+  }, [paymentMethod, torobPay.data]);
+
   async function goToStep(next: number) {
     setError("");
     if (next > 0 && !(await form.trigger(ADDRESS_FIELDS))) return;
@@ -205,6 +231,7 @@ export function CheckoutPage() {
       postalCode: values.postalCode?.trim() || "",
       notes: values.notes || undefined,
       items,
+      paymentMethod,
     };
     const parsed = createOrderSchema.safeParse(payload);
     if (!parsed.success) {
@@ -604,7 +631,35 @@ export function CheckoutPage() {
                   </label>
                 </section>
               ) : null}
-              <p className="pay-note">پس از ثبت، برای پرداخت به درگاه آنلاین منتقل می‌شوید.</p>
+              <fieldset className="pay-methods">
+                <legend>روش پرداخت</legend>
+                <label className="pay-method">
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    checked={paymentMethod === "zibal"}
+                    onChange={() => setPaymentMethod("zibal")}
+                  />
+                  <span>{PAYMENT_METHOD_LABELS.zibal}</span>
+                </label>
+                {torobPayOffer ? (
+                  <label className="pay-method">
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      checked={paymentMethod === "torobpay"}
+                      onChange={() => setPaymentMethod("torobpay")}
+                    />
+                    <span>
+                      {torobPayOffer.title}
+                      {torobPayOffer.description ? (
+                        <small className="pay-method-desc">{torobPayOffer.description}</small>
+                      ) : null}
+                    </span>
+                  </label>
+                ) : null}
+              </fieldset>
+              <p className="pay-note">پس از ثبت، برای پرداخت به درگاه انتخاب‌شده منتقل می‌شوید.</p>
               {error ? (
                 <p className="field-error" role="alert">
                   {error}
@@ -615,7 +670,7 @@ export function CheckoutPage() {
                   بازگشت
                 </button>
                 <button type="submit" className="wax-seal" disabled={submitting || (crafting && !craftingAck)}>
-                  {submitting ? "در حال انتقال به درگاه…" : "پرداخت آنلاین"}
+                  {submitting ? "در حال انتقال به درگاه…" : "ثبت و پرداخت"}
                 </button>
               </div>
             </>

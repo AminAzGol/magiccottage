@@ -1,5 +1,21 @@
-import { Controller, Get, Post, Body, Query, Param, UseGuards } from "@nestjs/common";
-import { createOrderSchema, orderLookupSchema, verifyPaymentSchema } from "@magic-cottage/shared";
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  Param,
+  Post,
+  Query,
+  Res,
+  UseGuards,
+} from "@nestjs/common";
+import type { Response } from "express";
+import {
+  createOrderSchema,
+  orderLookupSchema,
+  startPaymentSchema,
+  verifyPaymentSchema,
+} from "@magic-cottage/shared";
 import { CurrentCustomer, type CustomerToken } from "../common/current-user";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { CustomerAuthGuard, OptionalCustomerAuthGuard } from "../customers/customer-auth.guard";
@@ -26,8 +42,11 @@ export class OrdersController {
   }
 
   @Post(":code/pay")
-  startPayment(@Param("code") code: string) {
-    return this.orders.startPayment(code);
+  startPayment(
+    @Param("code") code: string,
+    @Body(new ZodValidationPipe(startPaymentSchema)) dto: ReturnType<typeof startPaymentSchema.parse>,
+  ) {
+    return this.orders.startPayment(code, dto.paymentMethod);
   }
 
   @Post(":code/verify-payment")
@@ -35,7 +54,18 @@ export class OrdersController {
     @Param("code") code: string,
     @Body(new ZodValidationPipe(verifyPaymentSchema)) dto: ReturnType<typeof verifyPaymentSchema.parse>,
   ) {
-    return this.orders.settlePayment(code, dto.trackId, dto.success);
+    return this.orders.settlePayment(code, dto.trackId, dto.success, dto.provider);
+  }
+
+  @Post(":code/torobpay/callback")
+  @Header("X-Robots-Tag", "noindex, nofollow")
+  async torobPayCallback(
+    @Param("code") code: string,
+    @Body() body: { transactionId?: string; state?: string; amount?: string },
+    @Res() res: Response,
+  ) {
+    const target = await this.orders.buildTorobPayRedirect(code, body);
+    res.redirect(303, target);
   }
 
   @Get("lookup")

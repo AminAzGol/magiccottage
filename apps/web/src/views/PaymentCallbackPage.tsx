@@ -25,6 +25,9 @@ export function PaymentCallbackPage() {
 
     const trackId = search.get("trackId")?.trim() ?? "";
     const success = search.get("success") === "1";
+    const provider = search.get("provider");
+    const providerParam =
+      provider === "torobpay" || provider === "zibal" ? { provider } : {};
 
     (async () => {
       const show = (next: Order, unpaidNotice?: string) => {
@@ -36,7 +39,7 @@ export function PaymentCallbackPage() {
         if (trackId) {
           const settled = await api<Order>(`/orders/${code}/verify-payment`, {
             method: "POST",
-            body: JSON.stringify({ trackId, success }),
+            body: JSON.stringify({ trackId, success, ...providerParam }),
           });
           show(settled, success ? SHOPPER_PAYMENT_RETRY : "پرداخت کامل نشد یا لغو شد.");
           return;

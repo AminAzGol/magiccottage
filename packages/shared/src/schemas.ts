@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PAYMENT_METHODS } from "./constants";
 import {
   ARTICLE_MEDIA_SIDES,
   ARTICLE_SECTION_LAYOUTS,
@@ -69,6 +70,7 @@ export const createOrderSchema = z.object({
   notes: z.string().trim().max(500).optional(),
   shippingMethodId: z.string().uuid(),
   items: z.array(createOrderItemSchema).min(1, "سبد خرید خالی است"),
+  paymentMethod: z.enum(PAYMENT_METHODS).optional().default("zibal"),
 });
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
@@ -84,8 +86,15 @@ export const orderLookupSchema = z.object({
   phone: iranianPhone,
 });
 
+export const startPaymentSchema = z.object({
+  paymentMethod: z.enum(PAYMENT_METHODS).optional().default("zibal"),
+});
+
+export type StartPaymentInput = z.infer<typeof startPaymentSchema>;
+
 export const verifyPaymentSchema = z.object({
   trackId: z.string().trim().min(1, "شناسه پیگیری پرداخت نامعتبر است"),
+  provider: z.enum(PAYMENT_METHODS).optional(),
   success: z.preprocess((value) => {
     if (value === undefined || value === null || value === "") return true;
     if (value === true || value === "true" || value === "1" || value === 1) return true;

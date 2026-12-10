@@ -1977,6 +1977,40 @@ h3 {
   flex: 1;
 }
 
+.pay-methods {
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.pay-methods legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.pay-method {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border: 1px solid rgb(122 88 44 / 35%);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.pay-method span {
+  display: grid;
+  gap: 4px;
+  line-height: 1.6;
+}
+
+.pay-method-desc {
+  color: var(--muted-ink);
+  font-size: 0.85rem;
+}
+
 .pay-note {
   max-width: 62ch;
   margin: 16px 0 0;
