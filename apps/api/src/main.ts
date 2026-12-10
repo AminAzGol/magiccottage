@@ -1,3 +1,4 @@
+import { RequestMethod } from "@nestjs/common";
 import { HttpAdapterHost, NestFactory } from "@nestjs/core";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { join } from "path";
@@ -11,7 +12,9 @@ async function bootstrap() {
     maxAge: 7 * 24 * 60 * 60 * 1000,
     etag: true,
   });
-  app.setGlobalPrefix("api");
+  app.setGlobalPrefix("api", {
+    exclude: [{ path: "torob_api/v3/products", method: RequestMethod.POST }],
+  });
   app.useGlobalFilters(new PrismaExceptionFilter(app.get(HttpAdapterHost).httpAdapter));
   app.enableCors({
     origin: ["http://localhost:5173", "http://127.0.0.1:5173"],

@@ -11,6 +11,7 @@ import {
   Query,
   UseGuards,
 } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import {
   CRAFTING_DAYS_SETTING,
   MAX_CRAFTING_DAYS,
@@ -39,6 +40,9 @@ import { writeProduct } from "../catalog/product-write";
 import { OrdersService } from "../orders/orders.service";
 import { parseCraftingDays } from "../settings/crafting";
 import { flattenAdminProduct, flattenGallery, galleryInclude, syncGallery } from "../catalog/media";
+import { TorobWebhookService } from "../torob/torob.webhook";
+import { productPageUrl } from "../torob/torob.mapper";
+import { DEFAULT_TOROB_SITE_ORIGIN } from "../torob/torob.constants";
 import {
   articleAdminInclude,
   articleAdminListInclude,
@@ -96,7 +100,17 @@ export class AdminController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly orders: OrdersService,
+    private readonly torobWebhook: TorobWebhookService,
+    private readonly config: ConfigService,
   ) {}
+
+  private torobSiteOrigin() {
+    return (
+      this.config.get<string>("TOROB_SITE_ORIGIN")?.trim() ||
+      this.config.get<string>("SHOP_ORIGIN")?.trim() ||
+      DEFAULT_TOROB_SITE_ORIGIN
+    ).replace(/\/$/, "");
+  }
 
   @Get("products")
   async products() {
@@ -118,23 +132,43 @@ export class AdminController {
   }
 
   @Post("products")
-  createProduct(
+  async createProduct(
     @Body(new ZodValidationPipe(upsertProductSchema)) dto: UpsertProductInput,
   ) {
-    return this.prisma.$transaction(async (tx) => flattenAdminProduct(await writeProduct(tx, dto)));
+    const product = await this.prisma.$transaction(async (tx) =>
+      flattenAdminProduct(await writeProduct(tx, dto)),
+    );
+    this.torobWebhook.notifyProducts([product.id]);
+    return product;
   }
 
   @Patch("products/:id")
-  updateProduct(
+  async updateProduct(
     @Param("id") id: string,
     @Body(new ZodValidationPipe(upsertProductSchema)) dto: UpsertProductInput,
   ) {
-    return this.prisma.$transaction(async (tx) => flattenAdminProduct(await writeProduct(tx, dto, id)));
+    const product = await this.prisma.$transaction(async (tx) =>
+      flattenAdminProduct(await writeProduct(tx, dto, id)),
+    );
+    this.torobWebhook.notifyProducts([product.id]);
+    return product;
   }
 
   @Delete("products/:id")
-  deleteProduct(@Param("id") id: string) {
-    return this.prisma.product.delete({ where: { id } });
+  async deleteProduct(@Param("id") id: string) {
+    const existing = await this.prisma.product.findUnique({
+      where: { id },
+      select: { id: true, slug: true },
+    });
+    if (!existing) throw new NotFoundException("کالا پیدا نشد");
+    const deleted = await this.prisma.product.delete({ where: { id } });
+    this.torobWebhook.notifyItems([
+      {
+        page_unique: existing.id,
+        page_url: productPageUrl(this.torobSiteOrigin(), existing.slug),
+      },
+    ]);
+    return deleted;
   }
 
   @Get("categories")

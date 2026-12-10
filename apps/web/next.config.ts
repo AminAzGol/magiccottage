@@ -127,6 +127,10 @@ const nextConfig: NextConfig = {
         source: "/stump.webp",
         headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
       },
+      {
+        source: "/torob_api/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
     ];
   },
   async rewrites() {
@@ -134,6 +138,7 @@ const nextConfig: NextConfig = {
     const uploadsOrigin = (envValue("UPLOADS_ORIGIN") || apiOrigin).replace(/\/$/, "");
     return [
       { source: "/api/:path*", destination: `${apiOrigin}/api/:path*` },
+      { source: "/torob_api/:path*", destination: `${apiOrigin}/torob_api/:path*` },
       { source: "/uploads/:path*", destination: `${uploadsOrigin}/uploads/:path*` },
     ];
   },

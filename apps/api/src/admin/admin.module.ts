@@ -9,11 +9,13 @@ import { JwtAuthGuard } from "../common/jwt-auth.guard";
 import { OrdersModule } from "../orders/orders.module";
 import { NotificationsModule } from "../notifications/notifications.module";
 import { NotificationsController } from "../notifications/notifications.controller";
+import { TorobModule } from "../torob/torob.module";
 
 @Module({
   imports: [
     OrdersModule,
     NotificationsModule,
+    TorobModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
