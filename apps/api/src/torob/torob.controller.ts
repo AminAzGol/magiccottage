@@ -1,4 +1,4 @@
-import { Body, Controller, Header, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Header, HttpCode, Post, UseGuards } from "@nestjs/common";
 import { TorobAuthGuard } from "./torob.guard";
 import { TorobService } from "./torob.service";
 
@@ -8,6 +8,7 @@ export class TorobController {
   constructor(private readonly torob: TorobService) {}
 
   @Post("products")
+  @HttpCode(200)
   @Header("Cache-Control", "no-store")
   @Header("X-Robots-Tag", "noindex, nofollow")
   products(@Body() body: unknown) {
