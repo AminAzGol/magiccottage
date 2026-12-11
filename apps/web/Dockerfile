@@ -68,6 +68,10 @@ COPY --from=prod-deps /app/apps/web/node_modules ./apps/web/node_modules
 COPY --from=build /app/packages/shared/dist ./packages/shared/dist
 COPY --from=build /app/apps/web/.next ./apps/web/.next
 COPY --from=build /app/apps/web/public ./apps/web/public
+# next start loads images.remotePatterns from this file. Redirects and rewrites
+# are baked into .next at build time, but the image optimizer is not. Without
+# the config, /_next/image answers 400 "url" parameter is not allowed.
+COPY --from=build /app/apps/web/next.config.ts ./apps/web/next.config.ts
 
 WORKDIR /app/apps/web
 EXPOSE 5173
