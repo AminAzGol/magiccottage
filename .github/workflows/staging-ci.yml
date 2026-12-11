@@ -1,0 +1,170 @@
+# Staging only. Production auto-deploys from master; do not retarget this workflow at master.
+name: Staging CI & Deploy
+
+on:
+  push:
+    branches: [cursor/oauth-magic-cottage-df06]
+  workflow_dispatch:
+    inputs:
+      build_api:
+        description: Build and push the API image
+        type: boolean
+        default: true
+      build_web:
+        description: Build and push the Web image
+        type: boolean
+        default: true
+
+concurrency:
+  group: staging-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+  # An explicit permissions block drops the default token scopes.
+  # type=gha cache export writes the Actions cache and fails the build without this.
+  actions: write
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.resolve.outputs.api }}
+      web: ${{ steps.resolve.outputs.web }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Filter changed paths
+        if: github.event_name == 'push'
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            api:
+              - 'apps/api/**'
+              - 'packages/shared/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.npmrc'
+              - '.github/workflows/staging-ci.yml'
+            web:
+              - 'apps/web/**'
+              - 'packages/shared/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.npmrc'
+              - '.github/workflows/staging-ci.yml'
+
+      - name: Resolve build flags
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_API: ${{ inputs.build_api }}
+          INPUT_WEB: ${{ inputs.build_web }}
+          FILTER_API: ${{ steps.filter.outputs.api }}
+          FILTER_WEB: ${{ steps.filter.outputs.web }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "api=${INPUT_API}" >> "$GITHUB_OUTPUT"
+            echo "web=${INPUT_WEB}" >> "$GITHUB_OUTPUT"
+          else
+            echo "api=${FILTER_API}" >> "$GITHUB_OUTPUT"
+            echo "web=${FILTER_WEB}" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-api:
+    name: Build API image
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./apps/api/Dockerfile
+          target: runner
+          push: true
+          tags: |
+            ghcr.io/aminazgol/magiccottage-api:staging
+            ghcr.io/aminazgol/magiccottage-api:sha-${{ github.sha }}
+          build-args: |
+            NPM_CONFIG_REGISTRY=https://registry.npmjs.org
+          cache-from: type=gha,scope=staging-api
+          cache-to: type=gha,mode=max,scope=staging-api
+
+      - name: Trigger Dokploy staging API deploy
+        env:
+          WEBHOOK_URL: ${{ secrets.DOKPLOY_STAGING_API_WEBHOOK }}
+        run: |
+          if [ -n "$WEBHOOK_URL" ]; then
+            curl -fsS -X POST "$WEBHOOK_URL"
+          else
+            echo "DOKPLOY_STAGING_API_WEBHOOK is not set; skipping Dokploy staging API deploy."
+          fi
+
+  build-web:
+    name: Build Web image
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./apps/web/Dockerfile
+          target: runner
+          push: true
+          tags: |
+            ghcr.io/aminazgol/magiccottage-web:staging
+            ghcr.io/aminazgol/magiccottage-web:sha-${{ github.sha }}
+          build-args: |
+            NPM_CONFIG_REGISTRY=https://registry.npmjs.org
+            API_ORIGIN=https://api-staging.magiccottage.ir
+            NEXT_PUBLIC_SITE_URL=https://staging.magiccottage.ir
+            NEXT_PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com
+            NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=${{ secrets.STAGING_POSTHOG_PROJECT_TOKEN }}
+          cache-from: type=gha,scope=staging-web
+          cache-to: type=gha,mode=max,scope=staging-web
+
+      - name: Trigger Dokploy staging Web deploy
+        env:
+          WEBHOOK_URL: ${{ secrets.DOKPLOY_STAGING_WEB_WEBHOOK }}
+        run: |
+          if [ -n "$WEBHOOK_URL" ]; then
+            curl -fsS -X POST "$WEBHOOK_URL"
+          else
+            echo "DOKPLOY_STAGING_WEB_WEBHOOK is not set; skipping Dokploy staging Web deploy."
+          fi
