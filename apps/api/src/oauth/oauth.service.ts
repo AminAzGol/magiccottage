@@ -21,6 +21,7 @@ import {
 import { isPkceChallenge, pkceMatches, randomToken, sha256 } from "./oauth.crypto";
 import { OauthProtocolError, RefreshReuseError } from "./oauth.errors";
 import { parseScopeList } from "./oauth.scopes";
+import { dynamicRegistrationResponse, parseDynamicRegistration } from "./oauth.registration";
 
 type ClientRecord = {
   id: string;
@@ -133,6 +134,33 @@ export class OauthService {
       ip: actor.ip,
     });
     return { ...presentClient(row), clientSecret: secret };
+  }
+
+  async registerDynamicClient(body: unknown, ip: string) {
+    const parsed = parseDynamicRegistration(body);
+    const secret = parsed.isConfidential ? `${CLIENT_SECRET_PREFIX}${randomToken(32)}` : null;
+    const secretHash = secret ? await argon2.hash(secret) : null;
+    const clientId = `${CLIENT_ID_PREFIX}${randomToken(18)}`;
+    const row = await this.prisma.oauthClient.create({
+      data: {
+        clientId,
+        name: parsed.name,
+        secretHash,
+        redirectUris: parsed.redirectUris,
+        grantTypes: parsed.grantTypes,
+        scopes: parsed.scopes,
+        isConfidential: parsed.isConfidential,
+      },
+    });
+    await this.audit({
+      action: "oauth.client.register",
+      method: "POST",
+      path: "/oauth/register",
+      clientId,
+      statusCode: 201,
+      ip,
+    });
+    return dynamicRegistrationResponse(row, secret, parsed.tokenEndpointAuthMethod);
   }
 
   async listClients() {

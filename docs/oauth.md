@@ -10,9 +10,14 @@ Magic Cottage is an OAuth 2.0 authorization server so an external assistant can 
 | Token exchange and refresh | `POST /oauth/token` |
 | Revocation | `POST /oauth/revoke` |
 | Metadata | `GET /.well-known/oauth-authorization-server` |
+| Protected resource metadata | `GET /.well-known/oauth-protected-resource` and `GET /.well-known/oauth-protected-resource/mcp` |
+| Dynamic client registration | `POST /oauth/register` |
+| Remote MCP | `POST /mcp` (stateless Streamable HTTP) |
 | Client registration | `POST /api/admin/oauth/clients` (admin session) |
 
-The API prefix `/api` does not apply to the protocol routes. Set `OAUTH_ISSUER` to the public origin of this server (for local development, `http://localhost:3000`). The shop also proxies `/oauth/*` and the metadata path to the API.
+The API prefix `/api` does not apply to the protocol routes. Set `OAUTH_ISSUER` to the public origin of this server (for local development, `http://localhost:3000`). The shop proxies `/oauth/*`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource` (including the `/mcp` suffix), and `/mcp` to the API.
+
+No extra database migration is required. Dynamic clients use the existing `OauthClient` model (`secretHash` empty and `isConfidential` false for public PKCE clients).
 
 ## Migrate and register
 
@@ -75,7 +80,52 @@ Protected routes are the existing admin APIs:
 - `/api/admin/categories`, collections, tags, origins — read with `products:read` or `products:write`; changes need `store:manage`
 - settings, shipping, promotions, notifications — `store:manage`
 
-The public catalog (`/api/products`, `/api/articles`) stays open and does not accept a bearer token as extra authority. Client registration and revocation stay on the admin session only.
+The public catalog (`/api/products`, `/api/articles`) stays open and does not accept a bearer token as extra authority. Admin registration and revocation stay on the admin session. `POST /oauth/register` is the public Dynamic Client Registration endpoint (RFC 7591) used by remote MCP clients.
+
+## Dynamic client registration
+
+`POST /oauth/register` with `Content-Type: application/json`. The authorization server metadata advertises `registration_endpoint`.
+
+Public PKCE clients send `token_endpoint_auth_method: "none"` (this is also the default when the field is omitted). Confidential clients send `client_secret_basic` or `client_secret_post` and receive `client_secret` once. Redirect URIs follow the same rules as admin registration: `https`, or `http` only for `localhost`, `127.0.0.1`, and `::1`. When `scope` is omitted the client may later request any shop scope; the admin still approves the scopes on the consent screen. Unknown scopes, unsupported grants, and non-`code` response types are rejected. Registration is rate limited per IP.
+
+Dynamically registered clients use the same login and consent pages as admin-registered clients. The page shows the `client_name` and the Persian label for each requested scope.
+
+## Protected resource and the resource parameter
+
+`GET /.well-known/oauth-protected-resource` and `GET /.well-known/oauth-protected-resource/mcp` return:
+
+```json
+{
+  "resource": "<issuer>/mcp",
+  "authorization_servers": ["<issuer>"],
+  "scopes_supported": ["articles:read", "articles:write", "products:read", "products:write", "orders:read", "orders:write", "store:manage"],
+  "bearer_methods_supported": ["header"]
+}
+```
+
+`/oauth/authorize` and `/oauth/token` accept an optional RFC 8707 `resource`. When it is present it must be the issuer or `<issuer>/mcp`. A mismatch returns `invalid_target` and does not consume an authorization code. Omitting `resource` keeps the previous behavior.
+
+## Remote MCP
+
+`POST <issuer>/mcp` is a stateless Streamable HTTP endpoint (JSON-RPC 2.0). `GET` and `DELETE` answer `405` once the caller has a valid access token; there is no server-side session. A missing or invalid bearer token on any of these methods returns `401` with:
+
+```
+WWW-Authenticate: Bearer resource_metadata="<issuer>/.well-known/oauth-protected-resource"
+```
+
+Tool calls without the tool's scope return `403` with `WWW-Authenticate: Bearer error="insufficient_scope", scope="<scope>", resource_metadata="<issuer>/.well-known/oauth-protected-resource"`. The tools call the same article, product, order, and settings operations as the admin API:
+
+| Scope | Tools |
+| --- | --- |
+| `articles:read` | `list_articles`, `get_article` |
+| `articles:write` | `create_article`, `update_article`, `delete_article` |
+| `products:read` | `list_products`, `get_product`, `list_categories` |
+| `products:write` | `create_product`, `update_product`, `delete_product` |
+| `orders:read` | `list_orders`, `get_order` |
+| `orders:write` | `update_order_status` |
+| `store:manage` | `get_store_summary` |
+
+`initialize`, `ping`, and `tools/list` need a valid token and do not require a particular scope. `tools/list` advertises every tool; calling one the token cannot use is what returns `403`. CORS on `/mcp` and `/.well-known/*` allows any origin and exposes `WWW-Authenticate`. The storefront origins keep credentialed CORS on the rest of the API.
 
 OAuth write requests are stored in `OauthAuditLog` (product uploads, article writes, order and store updates, plus token issue, refresh, and revoke). The admin page lists recent entries. Token and authorize endpoints are rate limited per IP.
 
@@ -85,4 +135,4 @@ OAuth write requests are stored in `OauthAuditLog` (product uploads, article wri
 npm test -w @magic-cottage/api
 ```
 
-The suite covers the code + PKCE exchange, refresh rotation and reuse detection, revocation, and scope checks on the admin APIs. It needs `apps/api/.env` with `DATABASE_URL` and `JWT_SECRET`, and a migrated database.
+The suite covers the code + PKCE exchange, refresh rotation and reuse detection, revocation, scope checks on the admin APIs, dynamic client registration, protected-resource metadata, the `resource` parameter, and MCP `initialize` / `tools/list` / `tools/call` with scope checks. It needs `apps/api/.env` with `DATABASE_URL` and `JWT_SECRET`, and a migrated database.

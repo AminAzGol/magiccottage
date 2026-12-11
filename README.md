@@ -36,7 +36,9 @@ npm run dev:web
 
 ## OAuth برای دستیار خارجی
 
-سرور مجوز روی همان API است: `/oauth/authorize`، `/oauth/token`، `/oauth/revoke` و فرادادهٔ `/.well-known/oauth-authorization-server`. جریان، Authorization Code با PKCE اجباری (`S256`) و پارامتر `state` است. توکن دسترسی ۳۰ دقیقه و توکن تازه‌سازی ۳۰ روز است؛ با هر تازه‌سازی توکن قبلی می‌چرخد و استفادهٔ دوباره کل خانواده را باطل می‌کند.
+سرور مجوز روی همان API است: `/oauth/authorize`، `/oauth/token`، `/oauth/revoke`، ثبت پویای کلاینت `POST /oauth/register`، فرادادهٔ `/.well-known/oauth-authorization-server` و `/.well-known/oauth-protected-resource`. جریان، Authorization Code با PKCE اجباری (`S256`) و پارامتر `state` است. توکن دسترسی ۳۰ دقیقه و توکن تازه‌سازی ۳۰ روز است؛ با هر تازه‌سازی توکن قبلی می‌چرخد و استفادهٔ دوباره کل خانواده را باطل می‌کند.
+
+اتصال MCP از راه Streamable HTTP روی `<OAUTH_ISSUER>/mcp` است و همان توکن دسترسی را با دامنهٔ هر ابزار می‌سنجد. جزئیات در `docs/oauth.md`.
 
 ```bash
 cd apps/api && npx prisma migrate deploy && npx prisma generate

@@ -2,6 +2,7 @@ import { Controller, Get, Post, Req, Res } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Request, Response } from "express";
 import { CONSENT_COOKIE, CONSENT_TTL_SECONDS } from "./oauth.constants";
+import { oauthIssuer, readResourceValues, resourceAccepted } from "./oauth.issuer";
 import { renderOauthConsentPage, renderOauthErrorPage, renderOauthLoginPage } from "./oauth-html";
 import {
   bearerToken,
@@ -44,9 +45,39 @@ export class OauthController {
       res.setHeader("Retry-After", String(limit.retryAfter));
       return json(res, 429, { error: "temporarily_unavailable", error_description: "Too many requests" });
     }
+    if (!resourceAccepted(readResourceValues(req.body), oauthIssuer(this.config, req))) {
+      return json(res, 400, {
+        error: "invalid_target",
+        error_description: "resource does not match this authorization server",
+      });
+    }
     try {
       const tokens = await this.oauth.token(body, credentials, ip);
       return json(res, 200, tokens);
+    } catch (error) {
+      return sendProtocolError(res, error);
+    }
+  }
+
+  @Post("register")
+  async register(@Req() req: Request, @Res() res: Response) {
+    noStore(res);
+    const ip = clientIp(req);
+    const limit = consumeRateLimit(`register:${ip}`, 30, 10 * 60_000);
+    if (!limit.ok) {
+      res.setHeader("Retry-After", String(limit.retryAfter));
+      return json(res, 429, { error: "temporarily_unavailable", error_description: "Too many requests" });
+    }
+    const contentType = String(req.headers["content-type"] ?? "");
+    if (!contentType.includes("application/json")) {
+      return json(res, 400, {
+        error: "invalid_client_metadata",
+        error_description: "Content-Type must be application/json",
+      });
+    }
+    try {
+      const created = await this.oauth.registerDynamicClient(req.body, ip);
+      return json(res, 201, created);
     } catch (error) {
       return sendProtocolError(res, error);
     }
@@ -84,6 +115,11 @@ export class OauthController {
       return res.status(429).type("html").send(renderOauthErrorPage("درخواست‌ها زیاد شده است. کمی بعد دوباره تلاش کنید."));
     }
 
+    const raw = req.method === "GET" ? req.query : req.body;
+    const resource = readResourceValues(raw);
+    if (!params.resource && resource.present && !resource.invalid && resource.values.length === 1) {
+      params.resource = resource.values[0];
+    }
     const loaded = await this.oauth.loadAuthorize({
       responseType: params.response_type ?? "",
       clientId: params.client_id ?? "",
@@ -107,6 +143,19 @@ export class OauthController {
       }
       if (wantsJson(req)) return json(res, loaded.status, { error: loaded.error, error_description: loaded.description });
       return res.status(loaded.status).type("html").send(renderOauthErrorPage(loaded.descriptionFa));
+    }
+
+    if (!resourceAccepted(resource, oauthIssuer(this.config, req))) {
+      const description = "resource does not match this authorization server";
+      const location = redirectWith(loaded.redirectUri, {
+        error: "invalid_target",
+        error_description: description,
+        state: loaded.state,
+      });
+      if (wantsJson(req)) {
+        return json(res, 400, { error: "invalid_target", error_description: description, redirect_to: location });
+      }
+      return res.redirect(location);
     }
 
     const admin = await this.resolveAdmin(req, params, ip, res);

@@ -140,6 +140,9 @@ const nextConfig: NextConfig = {
       { source: "/api/:path*", destination: `${apiOrigin}/api/:path*` },
       { source: "/oauth/:path*", destination: `${apiOrigin}/oauth/:path*` },
       { source: "/.well-known/oauth-authorization-server", destination: `${apiOrigin}/.well-known/oauth-authorization-server` },
+      { source: "/.well-known/oauth-protected-resource", destination: `${apiOrigin}/.well-known/oauth-protected-resource` },
+      { source: "/.well-known/oauth-protected-resource/:path*", destination: `${apiOrigin}/.well-known/oauth-protected-resource/:path*` },
+      { source: "/mcp", destination: `${apiOrigin}/mcp` },
       { source: "/torob_api/:path*", destination: `${apiOrigin}/torob_api/:path*` },
       { source: "/uploads/:path*", destination: `${uploadsOrigin}/uploads/:path*` },
     ];
