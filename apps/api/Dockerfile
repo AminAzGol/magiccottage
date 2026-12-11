@@ -5,6 +5,10 @@
 
 FROM node:22-bookworm-slim AS base
 WORKDIR /app
+# Default matches the root .npmrc mirror so local and Dokploy builds stay unchanged.
+# CI passes --build-arg NPM_CONFIG_REGISTRY=https://registry.npmjs.org.
+ARG NPM_CONFIG_REGISTRY=https://npm.magiccotage.ir
+ENV npm_config_registry=${NPM_CONFIG_REGISTRY}
 
 # --- Install all dependencies (compile + tooling) ---
 FROM base AS deps
