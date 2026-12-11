@@ -90,7 +90,16 @@ ${body}
 }
 
 export function oauthHiddenFields(params: Record<string, string>) {
-  const keys = ["response_type", "client_id", "redirect_uri", "scope", "state", "code_challenge", "code_challenge_method"];
+  const keys = [
+    "response_type",
+    "client_id",
+    "redirect_uri",
+    "scope",
+    "state",
+    "code_challenge",
+    "code_challenge_method",
+    "resource",
+  ];
   return keys
     .filter((key) => params[key])
     .map((key) => `<input type="hidden" name="${escapeHtml(key)}" value="${escapeHtml(params[key])}" />`)
