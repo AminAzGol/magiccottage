@@ -77,9 +77,55 @@ jobs:
             echo "web=${FILTER_WEB}" >> "$GITHUB_OUTPUT"
           fi
 
+  test:
+    name: Regression tests
+    needs: changes
+    if: needs.changes.outputs.api == 'true' || needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: cottage
+          POSTGRES_PASSWORD: cottage
+          POSTGRES_DB: magiccottage_test
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # Full workspace install, including devDependencies and apps/web.
+      # apps/api/test/regression-shared.test.ts imports apps/web/src helpers.
+      - name: Install dependencies
+        env:
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org
+        run: npm ci
+
+      # prisma migrate deploy fails on a fresh database at 20260921102610_product_redesign.
+      - name: Generate Prisma client and push schema
+        working-directory: apps/api
+        env:
+          DATABASE_URL: postgresql://cottage:cottage@localhost:5432/magiccottage_test
+        run: npx prisma generate && npx prisma db push
+
+      - name: Run regression and OAuth tests
+        env:
+          DATABASE_URL: postgresql://cottage:cottage@localhost:5432/magiccottage_test
+          JWT_SECRET: ci-regression-test-secret
+          SHOP_ORIGIN: http://localhost:5173
+        run: npm test -w @magic-cottage/api
+
   build-api:
     name: Build API image
-    needs: changes
+    needs: [changes, test]
     if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -123,7 +169,7 @@ jobs:
 
   build-web:
     name: Build Web image
-    needs: changes
+    needs: [changes, test]
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
