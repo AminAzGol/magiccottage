@@ -416,10 +416,12 @@ model OrderItem {
 }
 
 model AdminUser {
-  id           String   @id @default(uuid())
-  username     String   @unique
+  id           String                     @id @default(uuid())
+  username     String                     @unique
   passwordHash String
-  createdAt    DateTime @default(now())
+  createdAt    DateTime                   @default(now())
+  oauthCodes   OauthAuthorizationCode[]
+  oauthGrants  OauthGrant[]
 }
 
 enum SmsAuditStatus {
@@ -522,4 +524,78 @@ model PaymentAudit {
   @@index([orderCode])
   @@index([phone])
   @@index([trackId])
+}
+
+model OauthClient {
+  id             String                   @id @default(uuid())
+  clientId       String                   @unique
+  name           String
+  secretHash     String?
+  redirectUris   String[]
+  grantTypes     String[]
+  scopes         String[]
+  isConfidential Boolean                  @default(true)
+  revokedAt      DateTime?
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+  codes          OauthAuthorizationCode[]
+  grants         OauthGrant[]
+
+  @@index([revokedAt])
+}
+
+model OauthAuthorizationCode {
+  id             String      @id @default(uuid())
+  codeHash       String      @unique
+  clientRecordId String
+  client         OauthClient @relation(fields: [clientRecordId], references: [id], onDelete: Cascade)
+  adminUserId    String
+  adminUser      AdminUser   @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  redirectUri    String
+  scopes         String[]
+  codeChallenge  String
+  expiresAt      DateTime
+  consumedAt     DateTime?
+  createdAt      DateTime    @default(now())
+
+  @@index([clientRecordId])
+  @@index([expiresAt])
+}
+
+model OauthGrant {
+  id               String      @id @default(uuid())
+  familyId         String
+  accessTokenHash  String      @unique
+  refreshTokenHash String?     @unique
+  clientRecordId   String
+  client           OauthClient @relation(fields: [clientRecordId], references: [id], onDelete: Cascade)
+  adminUserId      String
+  adminUser        AdminUser   @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  scopes           String[]
+  accessExpiresAt  DateTime
+  refreshExpiresAt DateTime?
+  accessRevokedAt  DateTime?
+  revokedAt        DateTime?
+  rotatedAt        DateTime?
+  reuseDetectedAt  DateTime?
+  createdAt        DateTime    @default(now())
+
+  @@index([familyId])
+  @@index([clientRecordId])
+  @@index([adminUserId])
+}
+
+model OauthAuditLog {
+  id          String   @id @default(uuid())
+  clientId    String?
+  adminUserId String?
+  action      String
+  method      String
+  path        String
+  statusCode  Int?
+  ip          String?
+  createdAt   DateTime @default(now())
+
+  @@index([clientId, createdAt])
+  @@index([action, createdAt])
 }

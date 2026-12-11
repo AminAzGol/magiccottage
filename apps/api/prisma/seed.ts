@@ -34,6 +34,10 @@ async function main() {
   await prisma.tag.deleteMany();
   await prisma.shelf.deleteMany();
   await prisma.shippingMethod.deleteMany();
+  await prisma.oauthAuthorizationCode.deleteMany();
+  await prisma.oauthGrant.deleteMany();
+  await prisma.oauthAuditLog.deleteMany();
+  await prisma.oauthClient.deleteMany();
   await prisma.adminUser.deleteMany();
   await prisma.siteSetting.deleteMany();
 

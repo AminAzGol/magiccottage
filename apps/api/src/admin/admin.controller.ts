@@ -33,7 +33,7 @@ import {
   type UpsertProductInput,
   type UpsertPromotionInput,
 } from "@magic-cottage/shared";
-import { JwtAuthGuard } from "../common/jwt-auth.guard";
+import { AdminAccessGuard } from "../oauth/admin-access.guard";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { PrismaService } from "../prisma/prisma.service";
 import { writeProduct } from "../catalog/product-write";
@@ -95,7 +95,7 @@ async function promotionIssues(prisma: PrismaService, dto: UpsertPromotionInput)
 }
 
 @Controller("admin")
-@UseGuards(JwtAuthGuard)
+@UseGuards(AdminAccessGuard)
 export class AdminController {
   constructor(
     private readonly prisma: PrismaService,

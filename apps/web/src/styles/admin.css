@@ -2332,3 +2332,44 @@ button.admin-card-photo {
   color: #56697a;
   font-weight: 700;
 }
+
+.admin-oauth-secret {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-mono {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.admin-scope-grid {
+  display: grid;
+  gap: 4px;
+}
+
+.admin-scope-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  align-items: start;
+  padding: 8px 0;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.admin-scope-option input {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+}
+
+.admin-scope-option small {
+  grid-column: 2;
+  color: var(--muted-ink);
+  font-weight: 500;
+}

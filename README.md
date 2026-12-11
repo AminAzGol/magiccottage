@@ -34,6 +34,29 @@ npm run dev:web
 - ورود مدیر: http://localhost:5173/admin/login  
   نام کاربری `admin` / گذرواژه `cottage123`
 
+## OAuth برای دستیار خارجی
+
+سرور مجوز روی همان API است: `/oauth/authorize`، `/oauth/token`، `/oauth/revoke` و فرادادهٔ `/.well-known/oauth-authorization-server`. جریان، Authorization Code با PKCE اجباری (`S256`) و پارامتر `state` است. توکن دسترسی ۳۰ دقیقه و توکن تازه‌سازی ۳۰ روز است؛ با هر تازه‌سازی توکن قبلی می‌چرخد و استفادهٔ دوباره کل خانواده را باطل می‌کند.
+
+```bash
+cd apps/api && npx prisma migrate deploy && npx prisma generate
+```
+
+ثبت برنامه از دفتر کلبه، مسیر «برنامه‌های متصل»، یا از خط فرمان:
+
+```bash
+cd apps/api && npx tsx scripts/register-oauth-client.ts \
+  --name "Trello Guy" \
+  --redirect "http://127.0.0.1:8787/oauth/callback" \
+  --scope articles:write --scope products:read --scope products:write
+```
+
+نشانی بازگشت باید دقیقاً همان رشتهٔ ثبت‌شده باشد: `https`، و `http` فقط برای `localhost` و `127.0.0.1`. جزئیات دامنه و آزمایش در `docs/oauth.md`.
+
+```bash
+npm test -w @magic-cottage/api
+```
+
 ## ساختار
 
 - `apps/web` — Next.js (App Router)

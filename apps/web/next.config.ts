@@ -138,6 +138,8 @@ const nextConfig: NextConfig = {
     const uploadsOrigin = (envValue("UPLOADS_ORIGIN") || apiOrigin).replace(/\/$/, "");
     return [
       { source: "/api/:path*", destination: `${apiOrigin}/api/:path*` },
+      { source: "/oauth/:path*", destination: `${apiOrigin}/oauth/:path*` },
+      { source: "/.well-known/oauth-authorization-server", destination: `${apiOrigin}/.well-known/oauth-authorization-server` },
       { source: "/torob_api/:path*", destination: `${apiOrigin}/torob_api/:path*` },
       { source: "/uploads/:path*", destination: `${uploadsOrigin}/uploads/:path*` },
     ];

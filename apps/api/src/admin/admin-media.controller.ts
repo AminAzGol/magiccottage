@@ -17,7 +17,7 @@ import {
 import { FileInterceptor } from "@nestjs/platform-express";
 import { memoryStorage } from "multer";
 import { updateMediaSchema, type UpdateMediaInput } from "@magic-cottage/shared";
-import { JwtAuthGuard } from "../common/jwt-auth.guard";
+import { AdminAccessGuard } from "../oauth/admin-access.guard";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { PrismaService } from "../prisma/prisma.service";
 import { removeUpload, saveOptimizedImage, saveVideoFile } from "../common/optimize-image";
@@ -33,7 +33,7 @@ const VIDEO_MAX = 50 * 1024 * 1024;
 type AuthedRequest = { headers: { authorization?: string } };
 
 @Controller("admin")
-@UseGuards(JwtAuthGuard)
+@UseGuards(AdminAccessGuard)
 export class AdminMediaController {
   constructor(private readonly prisma: PrismaService) {}
 

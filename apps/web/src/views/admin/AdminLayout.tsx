@@ -21,6 +21,7 @@ const links = [
   { href: "/admin/payments", label: "پرداخت‌ها" },
   { href: "/admin/sms", label: "پیامک‌ها" },
   { href: "/admin/notifications", label: "اعلان‌ها" },
+  { href: "/admin/oauth", label: "برنامه‌های متصل" },
   { href: "/", label: "فروشگاه", end: true },
 ];
 
