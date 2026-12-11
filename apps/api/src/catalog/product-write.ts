@@ -13,7 +13,7 @@ import {
 
 type Tx = PrismaClient | Prisma.TransactionClient;
 
-const productWriteInclude = {
+export const productWriteInclude = {
   origin: true,
   shelves: true,
   collections: true,

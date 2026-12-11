@@ -81,8 +81,10 @@ describe("oauth protocol", { concurrency: 1, timeout: 120_000 }, () => {
     const res = await request(server).get("/.well-known/oauth-authorization-server");
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.equal(res.body.authorization_endpoint.endsWith("/oauth/authorize"), true);
+    assert.equal(res.body.registration_endpoint, `${res.body.issuer}/oauth/register`);
     assert.deepEqual(res.body.code_challenge_methods_supported, ["S256"]);
     assert.ok(res.body.scopes_supported.includes("store:manage"));
+    assert.ok(res.body.token_endpoint_auth_methods_supported.includes("none"));
   });
 
   test("an unknown redirect is not followed", async () => {

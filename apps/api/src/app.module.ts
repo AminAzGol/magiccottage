@@ -17,6 +17,7 @@ import { CustomersModule } from "./customers/customers.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { TorobModule } from "./torob/torob.module";
 import { OauthModule } from "./oauth/oauth.module";
+import { McpModule } from "./mcp/mcp.module";
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { OauthModule } from "./oauth/oauth.module";
     AdminModule,
     TorobModule,
     OauthModule,
+    McpModule,
   ],
 })
 export class AppModule {}
