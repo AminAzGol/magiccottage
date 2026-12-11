@@ -201,7 +201,7 @@ jobs:
           build-args: |
             NPM_CONFIG_REGISTRY=https://registry.npmjs.org
             API_ORIGIN=https://api.magiccottage.ir
-            NEXT_PUBLIC_SITE_URL=https://magiccottage.ir
+            NEXT_PUBLIC_SITE_URL=https://magiccotage.ir
             NEXT_PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com
             NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=${{ secrets.PROD_POSTHOG_PROJECT_TOKEN }}
           cache-from: type=gha,scope=prod-web
