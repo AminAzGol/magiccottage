@@ -4,12 +4,12 @@ import {
   upsertAdminNotificationSchema,
   type AdminNotificationKind,
 } from "@magic-cottage/shared";
-import { JwtAuthGuard } from "../common/jwt-auth.guard";
+import { AdminAccessGuard } from "../oauth/admin-access.guard";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { NotificationsService } from "./notifications.service";
 
 @Controller("admin/notifications")
-@UseGuards(JwtAuthGuard)
+@UseGuards(AdminAccessGuard)
 export class NotificationsController {
   constructor(private readonly notifications: NotificationsService) {}
 

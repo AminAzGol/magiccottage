@@ -16,6 +16,7 @@ import { SmsModule } from "./sms/sms.module";
 import { CustomersModule } from "./customers/customers.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { TorobModule } from "./torob/torob.module";
+import { OauthModule } from "./oauth/oauth.module";
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { TorobModule } from "./torob/torob.module";
     SettingsModule,
     AdminModule,
     TorobModule,
+    OauthModule,
   ],
 })
 export class AppModule {}

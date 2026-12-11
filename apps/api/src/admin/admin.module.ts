@@ -5,7 +5,7 @@ import { AdminAuthController } from "./admin-auth.controller";
 import { AdminAuthService } from "./admin-auth.service";
 import { AdminController } from "./admin.controller";
 import { AdminMediaController } from "./admin-media.controller";
-import { JwtAuthGuard } from "../common/jwt-auth.guard";
+import { OauthModule } from "../oauth/oauth.module";
 import { OrdersModule } from "../orders/orders.module";
 import { NotificationsModule } from "../notifications/notifications.module";
 import { NotificationsController } from "../notifications/notifications.controller";
@@ -13,6 +13,7 @@ import { TorobModule } from "../torob/torob.module";
 
 @Module({
   imports: [
+    OauthModule,
     OrdersModule,
     NotificationsModule,
     TorobModule,
@@ -25,6 +26,6 @@ import { TorobModule } from "../torob/torob.module";
     }),
   ],
   controllers: [AdminAuthController, AdminController, AdminMediaController, NotificationsController],
-  providers: [AdminAuthService, JwtAuthGuard],
+  providers: [AdminAuthService],
 })
 export class AdminModule {}

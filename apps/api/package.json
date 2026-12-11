@@ -11,6 +11,7 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:seed": "tsx prisma/seed.ts",
     "prisma:studio": "prisma studio",
+    "test": "tsc -p ../../packages/shared/tsconfig.json && tsc -p tsconfig.json && tsx --test --test-concurrency=1 test/*.test.ts",
     "media:migrate-s3": "tsx scripts/migrate-uploads-to-s3.ts"
   },
   "dependencies": {
@@ -42,10 +43,12 @@
     "@nestjs/cli": "12.0.0",
     "@nestjs/schematics": "12.0.0",
     "@types/express": "5.0.3",
+    "@types/supertest": "6.0.3",
     "@types/multer": "2.0.0",
     "@types/node": "22.18.0",
     "@types/passport-jwt": "4.0.1",
     "prisma": "7.10.0",
+    "supertest": "7.1.4",
     "tsx": "4.20.5",
     "typescript": "6.0.3"
   }
