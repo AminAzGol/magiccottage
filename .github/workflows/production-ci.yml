@@ -1,8 +1,6 @@
-# The `production` GitHub Environment must have required reviewers enabled
-# (repository Settings → Environments → production). This file does not
-# configure that protection. Without required reviewers, the approve job is
-# not a human gate and images can be pushed to GHCR without review.
-# This workflow only builds and pushes images. It does not deploy.
+# A push to master runs regression tests, then builds and pushes production images.
+# After each image push, an optional Dokploy webhook fires when the matching secret is set.
+# Unset DOKPLOY_PROD_API_WEBHOOK / DOKPLOY_PROD_WEB_WEBHOOK skips that deploy step.
 name: Production CI
 
 on:
@@ -21,7 +19,7 @@ on:
 
 concurrency:
   group: production-ci-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -127,19 +125,9 @@ jobs:
           SHOP_ORIGIN: http://localhost:5173
         run: npm test -w @magic-cottage/api
 
-  approve:
-    name: Approve production image push
-    needs: [changes, test]
-    if: needs.changes.outputs.api == 'true' || needs.changes.outputs.web == 'true'
-    environment: production
-    runs-on: ubuntu-latest
-    steps:
-      - name: Record production approval
-        run: echo "Production environment approved. Image push jobs may proceed."
-
   build-api:
     name: Build API image
-    needs: [changes, test, approve]
+    needs: [changes, test]
     if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -171,9 +159,19 @@ jobs:
           cache-from: type=gha,scope=prod-api
           cache-to: type=gha,mode=max,scope=prod-api
 
+      - name: Trigger Dokploy production API deploy
+        env:
+          WEBHOOK_URL: ${{ secrets.DOKPLOY_PROD_API_WEBHOOK }}
+        run: |
+          if [ -n "$WEBHOOK_URL" ]; then
+            curl -fsS -X POST "$WEBHOOK_URL"
+          else
+            echo "DOKPLOY_PROD_API_WEBHOOK is not set; skipping Dokploy production API deploy."
+          fi
+
   build-web:
     name: Build Web image
-    needs: [changes, test, approve]
+    needs: [changes, test]
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -190,8 +188,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Public site, API origin, and analytics build-args are omitted so this
-      # workflow does not reference production service URLs. Dockerfile defaults apply.
       - name: Build and push Web image
         uses: docker/build-push-action@v6
         with:
@@ -204,5 +200,19 @@ jobs:
             ghcr.io/aminazgol/magiccottage-web:sha-${{ github.sha }}
           build-args: |
             NPM_CONFIG_REGISTRY=https://registry.npmjs.org
+            API_ORIGIN=https://api.magiccottage.ir
+            NEXT_PUBLIC_SITE_URL=https://magiccottage.ir
+            NEXT_PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com
+            NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=${{ secrets.PROD_POSTHOG_PROJECT_TOKEN }}
           cache-from: type=gha,scope=prod-web
           cache-to: type=gha,mode=max,scope=prod-web
+
+      - name: Trigger Dokploy production Web deploy
+        env:
+          WEBHOOK_URL: ${{ secrets.DOKPLOY_PROD_WEB_WEBHOOK }}
+        run: |
+          if [ -n "$WEBHOOK_URL" ]; then
+            curl -fsS -X POST "$WEBHOOK_URL"
+          else
+            echo "DOKPLOY_PROD_WEB_WEBHOOK is not set; skipping Dokploy production Web deploy."
+          fi
