@@ -52,6 +52,8 @@ export function ShopFooter() {
             src="https://Trustseal.eNamad.ir/logo.aspx?id=325601&Code=bFCB8rsZiSbgbGwjTmp0"
             alt="نماد اعتماد الکترونیکی"
             id="bFCB8rsZiSbgbGwjTmp0"
+            width={125}
+            height={140}
           />
         </a>
         <a
@@ -64,6 +66,8 @@ export function ShopFooter() {
           <img
             src="https://zibal.ir/trust/assets/2.png"
             alt="نشان اعتماد زیبال"
+            width={109}
+            height={152}
           />
         </a>
       </div>

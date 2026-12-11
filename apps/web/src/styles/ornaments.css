@@ -13,8 +13,8 @@
   --craft: #56697a;
   --edge: #8a6127;
   --edge-dark: #4a2d18;
-  --font-body: var(--font-vazirmatn), Tahoma, sans-serif;
-  --font-display: var(--font-lalezar), var(--font-vazirmatn), sans-serif;
+  --font-body: var(--font-vazirmatn), "Cottage Body Fallback", Tahoma, sans-serif;
+  --font-display: var(--font-lalezar), "Cottage Display Fallback", var(--font-vazirmatn), Tahoma, sans-serif;
 
   /* Scales the whole ornamental frame; every frame offset derives from it. */
   --frame-scale: 1;
@@ -24,6 +24,33 @@
   --frame-rule-gap: calc(11.2px * var(--frame-scale));
   --frame-rule-heavy: calc(2px * var(--frame-scale));
   --frame-rule-light: calc(1.2px * var(--frame-scale));
+}
+
+/* Persian advance widths measured against Lalezar and Vazirmatn so a late font
+   swap keeps the same line breaks. Ascent is left alone: overriding it made
+   headings taller than the webfont's line-height. */
+@font-face {
+  font-family: "Cottage Display Fallback";
+  src: local("Noto Naskh Arabic Regular");
+  size-adjust: 95.6%;
+}
+
+@font-face {
+  font-family: "Cottage Display Fallback";
+  src: local("DejaVu Sans");
+  size-adjust: 75.5%;
+}
+
+@font-face {
+  font-family: "Cottage Body Fallback";
+  src: local("Noto Naskh Arabic Regular");
+  size-adjust: 100.15%;
+}
+
+@font-face {
+  font-family: "Cottage Body Fallback";
+  src: local("DejaVu Sans");
+  size-adjust: 83%;
 }
 
 * {

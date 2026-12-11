@@ -16,6 +16,21 @@ import { CRAFTING_MAX_QTY, cartLineKey, isCraftingLine, useCart, useCartReady } 
 import { useCraftingDays } from "../lib/crafting";
 import type { ProductCard } from "../lib/types";
 
+function initialOptionValues(product: ProductCard) {
+  const initial: Record<string, string> = {};
+  for (const option of product.options) {
+    const first = option.values[0];
+    if (first) initial[option.id] = first.id;
+  }
+  return initial;
+}
+
+function optionStateKey(product: ProductCard) {
+  return `${product.id}\n${product.options
+    .map((option) => `${option.id}:${option.values.map((value) => value.id).join(",")}`)
+    .join("|")}`;
+}
+
 function pieceMedia(piece: ProductCard["pieces"][number]): MediaItem | null {
   if (piece.media) return { ...piece.media, alt: piece.media.alt || piece.name };
   if (!piece.imageUrl) return null;
@@ -109,26 +124,24 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
   const remove = useCart((s) => s.remove);
   const items = useCart((s) => s.items);
   const cartReady = useCartReady();
+  const optionKey = optionStateKey(product);
+  const [optionKeySeen, setOptionKeySeen] = useState(optionKey);
   const [activeImage, setActiveImage] = useState(0);
   const [added, setAdded] = useState(false);
-  const [pickedValues, setPickedValues] = useState<Record<string, string>>({});
+  const [pickedValues, setPickedValues] = useState(() => initialOptionValues(product));
   const [pickedPieces, setPickedPieces] = useState<string[]>([]);
   const [pieceView, setPieceView] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const craftingDays = useCraftingDays();
 
-  useEffect(() => {
+  if (optionKey !== optionKeySeen) {
+    setOptionKeySeen(optionKey);
+    setPickedValues(initialOptionValues(product));
     setActiveImage(0);
     setAdded(false);
     setPickedPieces([]);
     setPieceView(null);
-    const initial: Record<string, string> = {};
-    for (const option of product.options) {
-      const first = option.values[0];
-      if (first) initial[option.id] = first.id;
-    }
-    setPickedValues(initial);
-  }, [product.id, product.options]);
+  }
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const matchedSku = useMemo(() => {
@@ -290,7 +303,7 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
           {product.kind === "VARIANT"
             ? "گونه‌های فروخته‌شده را می‌توانیم برایتان بسازیم."
             : "این قلم الان در قفسه نیست، اما می‌توانیم آن را برایتان بسازیم."}{" "}
-          ساخت حدود <strong>{formatNumberFa(craftingDays)} روز</strong> طول می‌کشد و پس از آن ارسال می‌شود.
+          ساخت حدود <strong className="crafting-days">{formatNumberFa(craftingDays)}</strong> روز طول می‌کشد و پس از آن ارسال می‌شود.
         </p>
         <p className="crafting-note-sub">اگر کالای ساختنی در سبد باشد، همهٔ سفارش با هم و پس از ساخت ارسال می‌شود.</p>
       </div>
