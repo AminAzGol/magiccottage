@@ -23,6 +23,64 @@ import {
 import { useCraftingDays } from "../lib/crafting";
 import type { CollectionDetail, Paginated, ProductCard } from "../lib/types";
 
+function CartLineHold() {
+  return (
+    <div className="cart-line">
+      <span className="skeleton-block cart-thumb" />
+      <div className="cart-line-main">
+        <span className="skeleton-line" style={{ width: "68%", height: 18 }} />
+        <span className="skeleton-line" style={{ width: "42%" }} />
+        <span className="skeleton-line" style={{ width: "36%" }} />
+      </div>
+      <div className="cart-line-controls">
+        <span className="skeleton-line" style={{ width: 112, height: 36, margin: 0 }} />
+        <span className="skeleton-line" style={{ width: 88, height: 22, margin: 0 }} />
+      </div>
+    </div>
+  );
+}
+
+function CartSummaryHold() {
+  return (
+    <aside className="summary panel" aria-hidden="true">
+      <h2>جمع‌بندی</h2>
+      <dl className="summary-rows">
+        <div>
+          <dt>جمع کالاها</dt>
+          <dd>
+            <Price toman={0} />
+          </dd>
+        </div>
+        <div>
+          <dt>هزینهٔ ارسال</dt>
+          <dd className="summary-muted">در گام بعد</dd>
+        </div>
+      </dl>
+      <p className="summary-total">
+        <span>مبلغ فعلی</span>
+        <Price toman={0} size="lg" />
+      </p>
+      <span className="wax-seal summary-cta">ادامه به ثبت سفارش</span>
+      <span className="link-button">ادامهٔ خرید</span>
+    </aside>
+  );
+}
+
+function CartEmptyHold() {
+  return (
+    <div className="empty-state stable-hold cart-empty-hold">
+      <p className="empty-state-mark" aria-hidden="true">
+        ✦
+      </p>
+      <h1 className="empty-state-title">سبد حصیری خالی است</h1>
+      <p>هنوز چیزی از قفسه‌ها برنداشته‌اید.</p>
+      <Link href="/shop" className="wax-seal">
+        گشتی در فروشگاه
+      </Link>
+    </div>
+  );
+}
+
 export function CartPage() {
   const ready = useCartReady();
   const items = useCart((s) => s.items);
@@ -198,37 +256,25 @@ export function CartPage() {
 
   if (!ready) {
     return (
-      <div className="cart-layout" aria-busy="true">
-        <section className="ledger panel">
-          <div>
-            {Array.from({ length: 2 }).map((_, i) => (
-              <div className="cart-line" key={i}>
-                <span className="skeleton-block cart-thumb" />
-                <div className="cart-line-main">
-                  <span className="skeleton-line" style={{ width: "70%", height: 16 }} />
-                  <span className="skeleton-line" style={{ width: "40%" }} />
-                </div>
-              </div>
-            ))}
+      <div aria-busy="true">
+        <CartEmptyHold />
+        <div className="cart-pending">
+          <div className="section-head">
+            <h1 className="section-title">طومار سبد</h1>
           </div>
-        </section>
+          <div className="cart-layout">
+            <section className="ledger panel">
+              <CartLineHold />
+            </section>
+            <CartSummaryHold />
+          </div>
+        </div>
       </div>
     );
   }
 
   if (items.length === 0) {
-    return (
-      <div className="empty-state">
-        <p className="empty-state-mark" aria-hidden="true">
-          ✦
-        </p>
-        <h1 className="empty-state-title">سبد حصیری خالی است</h1>
-        <p>هنوز چیزی از قفسه‌ها برنداشته‌اید.</p>
-        <Link href="/shop" className="wax-seal">
-          گشتی در فروشگاه
-        </Link>
-      </div>
-    );
+    return <CartEmptyHold />;
   }
 
   const loading = products.isLoading || collections.isLoading;
@@ -245,13 +291,7 @@ export function CartPage() {
           {loading ? (
             <div aria-busy="true">
               {Array.from({ length: items.length }).map((_, i) => (
-                <div className="cart-line" key={i}>
-                  <span className="skeleton-block cart-thumb" />
-                  <div className="cart-line-main">
-                    <span className="skeleton-line" style={{ width: "70%", height: 16 }} />
-                    <span className="skeleton-line" style={{ width: "40%" }} />
-                  </div>
-                </div>
+                <CartLineHold key={i} />
               ))}
             </div>
           ) : products.isError || collections.isError ? (
@@ -267,7 +307,7 @@ export function CartPage() {
                   <h2 className="cart-group-title cart-group-title--crafting">سفارش ساخت</h2>
                   <p className="crafting-note">
                     این کالاها الان در قفسه نیستند و پس از پرداخت برایتان ساخته می‌شوند. ساخت حدود{" "}
-                    <strong>{formatNumberFa(craftingDays)} روز</strong> طول می‌کشد
+                    <strong className="crafting-days">{formatNumberFa(craftingDays)}</strong> روز طول می‌کشد
                     {regularRows.length > 0 ? " و کالاهای موجود هم همراه آن‌ها، با هم ارسال می‌شوند." : " و پس از آن ارسال می‌شود."}
                   </p>
                   {renderLines(craftingRows)}

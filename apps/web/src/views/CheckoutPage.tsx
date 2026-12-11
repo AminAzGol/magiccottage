@@ -40,6 +40,113 @@ import type { CollectionDetail, Order, Paginated, ProductCard, ShippingMethod } 
 type FormValues = Omit<CreateOrderInput, "items" | "shippingMethodId"> & { shippingMethodId: string };
 
 const STEPS = ["آدرس", "روش ارسال", "بازبینی"];
+
+function CheckoutEmptyHold() {
+  return (
+    <div className="empty-state stable-hold checkout-empty-hold">
+      <p className="empty-state-mark" aria-hidden="true">
+        ✦
+      </p>
+      <h1 className="empty-state-title">سبد خالی است</h1>
+      <p>چیزی برای سفارش نیست.</p>
+      <Link href="/shop" className="wax-seal">
+        گشتی در فروشگاه
+      </Link>
+    </div>
+  );
+}
+
+function CheckoutPending() {
+  return (
+    <div className="checkout-pending" inert>
+      <div className="checkout-layout">
+        <section className="form-panel panel">
+          <h1>ثبت سفارش</h1>
+          <ol className="steps">
+            {STEPS.map((label, index) => (
+              <li key={label} className={`step${index === 0 ? " active" : ""}`}>
+                <button type="button" disabled>
+                  <span className="step-mark">{formatNumberFa(index + 1)}</span>
+                  <span className="step-label">{label}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+          <div className="form-grid">
+            <label className="form-row">
+              نام و نام خانوادگی
+              <input readOnly value="" />
+            </label>
+            <label className="form-row">
+              موبایل
+              <input readOnly dir="ltr" value="" />
+              <small className="field-hint field-hint--reserve">
+                بدون ورود هم می‌توانید سفارش بدهید و بعداً با همین شماره در «سفارش من» ببینید.
+              </small>
+            </label>
+            <div className="form-row">
+              <span>استان</span>
+              <span className="select-trigger">
+                <span>استان را انتخاب کنید</span>
+              </span>
+            </div>
+            <div className="form-row">
+              <span>شهر</span>
+              <span className="select-trigger">
+                <span>شهر را انتخاب کنید</span>
+              </span>
+            </div>
+            <label className="form-row form-row--wide">
+              نشانی
+              <textarea rows={3} readOnly value="" />
+            </label>
+            <label className="form-row">
+              کد پستی (اختیاری)
+              <input readOnly dir="ltr" value="" />
+            </label>
+            <label className="form-row form-row--wide">
+              یادداشت (اختیاری)
+              <textarea rows={2} readOnly value="" />
+            </label>
+            <div className="form-actions">
+              <span className="wax-seal">ادامه به روش ارسال</span>
+            </div>
+          </div>
+        </section>
+        <aside className="summary panel">
+          <h2>خلاصهٔ سفارش</h2>
+          <ul className="summary-items">
+            <li>
+              <span className="summary-item-thumb" />
+              <span className="summary-item-name">
+                <span className="skeleton-line" style={{ width: "80%", height: 16 }} />
+              </span>
+              <Price toman={0} size="sm" />
+            </li>
+          </ul>
+          <dl className="summary-rows">
+            <div>
+              <dt>جمع کالاها</dt>
+              <dd>
+                <Price toman={0} />
+              </dd>
+            </div>
+            <div>
+              <dt>ارسال</dt>
+              <dd>
+                <span className="summary-muted">—</span>
+              </dd>
+            </div>
+          </dl>
+          <p className="summary-total">
+            <span>مبلغ کل</span>
+            <Price toman={0} size="lg" />
+          </p>
+        </aside>
+      </div>
+    </div>
+  );
+}
 const ADDRESS_FIELDS = ["fullName", "phone", "province", "city", "addressLine"] as const;
 
 /** Lets people type Persian digits into fields the API expects in ASCII. */
@@ -233,28 +340,15 @@ export function CheckoutPage() {
 
   if (!ready) {
     return (
-      <div className="checkout-layout" aria-busy="true">
-        <section className="form-panel panel">
-          <span className="skeleton-line" style={{ width: "40%", height: 24 }} />
-          <span className="skeleton-line" style={{ width: "80%" }} />
-        </section>
+      <div aria-busy="true">
+        <CheckoutEmptyHold />
+        <CheckoutPending />
       </div>
     );
   }
 
   if (items.length === 0) {
-    return (
-      <div className="empty-state">
-        <p className="empty-state-mark" aria-hidden="true">
-          ✦
-        </p>
-        <h1 className="empty-state-title">سبد خالی است</h1>
-        <p>چیزی برای سفارش نیست.</p>
-        <Link href="/shop" className="wax-seal">
-          گشتی در فروشگاه
-        </Link>
-      </div>
-    );
+    return <CheckoutEmptyHold />;
   }
 
   return (
@@ -266,7 +360,8 @@ export function CheckoutPage() {
             <strong className="crafting-note-title">این سفارش ساختنی دارد</strong>
             <p>
               کالاهای «سفارش ساخت» پس از پرداخت برایتان ساخته می‌شوند. ساخت حدود{" "}
-              <strong>{formatNumberFa(craftingDays)} روز</strong> طول می‌کشد و پس از آن همهٔ کالاهای این سفارش با هم
+              <strong className="crafting-days">{formatNumberFa(craftingDays)}</strong> روز طول می‌کشد و پس از آن همهٔ
+              کالاهای این سفارش با هم
               ارسال می‌شوند.
             </p>
           </div>
@@ -337,9 +432,13 @@ export function CheckoutPage() {
                   )}
                 />
                 {session.profile ? (
-                  <small className="field-hint">با این شماره وارد شده‌اید؛ نشانی برای سفارش‌های بعد ذخیره می‌شود.</small>
+                  <small className="field-hint field-hint--reserve">
+                    با این شماره وارد شده‌اید؛ نشانی برای سفارش‌های بعد ذخیره می‌شود.
+                  </small>
                 ) : (
-                  <small className="field-hint">بدون ورود هم می‌توانید سفارش بدهید و بعداً با همین شماره در «سفارش من» ببینید.</small>
+                  <small className="field-hint field-hint--reserve">
+                    بدون ورود هم می‌توانید سفارش بدهید و بعداً با همین شماره در «سفارش من» ببینید.
+                  </small>
                 )}
                 {errors.phone ? (
                   <span className="field-error" role="alert">
@@ -626,6 +725,17 @@ export function CheckoutPage() {
       <aside className="summary panel" aria-label="خلاصهٔ سفارش">
         <h2>خلاصهٔ سفارش</h2>
         <ul className="summary-items">
+          {lines.length === 0 && (products.isLoading || products.isFetching) && items.length > 0
+            ? items.map((item) => (
+                <li key={cartLineKey(item)}>
+                  <span className="summary-item-thumb" />
+                  <span className="summary-item-name">
+                    <span className="skeleton-line" style={{ width: "70%", height: 16, margin: 0 }} />
+                  </span>
+                  <Price toman={0} size="sm" />
+                </li>
+              ))
+            : null}
           {lines.map((line) => (
             <li key={line.key}>
               {line.cover?.kind === "VIDEO" ? (

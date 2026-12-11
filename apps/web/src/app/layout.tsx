@@ -1,5 +1,6 @@
 import { Lalezar, Vazirmatn } from "next/font/google";
 import type { Metadata, Viewport } from "next";
+import { CART_BADGE_BOOT } from "@/lib/cart-badge-boot";
 import { googleSiteVerification, siteUrl } from "@/lib/seo";
 import { Providers } from "./providers";
 import "@/styles/ornaments.css";
@@ -17,7 +18,8 @@ const lalezar = Lalezar({
   weight: "400",
   variable: "--font-lalezar",
   display: "swap",
-  preload: false,
+  preload: true,
+  adjustFontFallback: true,
 });
 
 const origin = siteUrl();
@@ -62,8 +64,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="fa"
       dir="rtl"
       className={`${vazirmatn.variable} ${lalezar.variable}`}
+      suppressHydrationWarning
     >
       <body>
+        <script dangerouslySetInnerHTML={{ __html: CART_BADGE_BOOT }} />
         <Providers>
           <div className="app-shell">{children}</div>
         </Providers>

@@ -1,4 +1,5 @@
 import { encodePathSegment } from "@magic-cottage/shared";
+import { attachArticleImageSizes } from "./image-size";
 import type { Category, CollectionCard, CollectionDetail, Paginated, ProductCard, Tag, ArticleCard, ArticleDetail } from "./types";
 
 const API_ORIGIN = process.env.API_ORIGIN ?? "http://localhost:3000";
@@ -106,7 +107,8 @@ export async function getArticles(): Promise<ArticleCard[] | null> {
 
 export async function getArticle(slug: string): Promise<ArticleDetail | null> {
   try {
-    return await catalogGet<ArticleDetail>(`/articles/${encodePathSegment(slug)}`, true);
+    const article = await catalogGet<ArticleDetail>(`/articles/${encodePathSegment(slug)}`, true);
+    return await attachArticleImageSizes(article);
   } catch (error) {
     if (error instanceof CatalogError && error.status === 404) return null;
     return null;
@@ -115,7 +117,8 @@ export async function getArticle(slug: string): Promise<ArticleDetail | null> {
 
 export async function getAboutArticle(): Promise<ArticleDetail | null> {
   try {
-    return await catalogGet<ArticleDetail>("/articles/about", true);
+    const article = await catalogGet<ArticleDetail>("/articles/about", true);
+    return await attachArticleImageSizes(article);
   } catch (error) {
     if (error instanceof CatalogError && error.status === 404) return null;
     return null;

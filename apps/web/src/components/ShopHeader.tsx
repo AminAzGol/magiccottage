@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { usePathname } from "next/navigation";
 import { formatNumberFa } from "@magic-cottage/shared";
 import { BasketIcon } from "./Icons";
 import { NavLink } from "./NavLink";
 import { ShopWordmark } from "./ShopWordmark";
+import { readStoredCartCount } from "../lib/cart-badge-boot";
 import { useCart, useCartReady } from "../lib/cart";
 
 const links = [
@@ -23,6 +24,29 @@ export function ShopHeader() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [pathname]);
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (root.dataset.cartReady) return;
+    const boot = readStoredCartCount();
+    if (boot.count > 0) {
+      root.dataset.cartCount = String(boot.count);
+      root.style.setProperty("--cart-badge", JSON.stringify(boot.label));
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!ready) return;
+    const root = document.documentElement;
+    root.dataset.cartReady = "1";
+    if (count > 0) {
+      root.dataset.cartCount = String(count);
+      root.style.setProperty("--cart-badge", JSON.stringify(formatNumberFa(count)));
+    } else {
+      delete root.dataset.cartCount;
+      root.style.removeProperty("--cart-badge");
+    }
+  }, [ready, count]);
 
   return (
     <header className="shop-header">

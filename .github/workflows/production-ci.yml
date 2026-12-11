@@ -1,0 +1,218 @@
+# A push to master runs regression tests, then builds and pushes production images.
+# After each image push, an optional Dokploy webhook fires when the matching secret is set.
+# Unset DOKPLOY_PROD_API_WEBHOOK / DOKPLOY_PROD_WEB_WEBHOOK skips that deploy step.
+name: Production CI
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      build_api:
+        description: Build and push the API image
+        type: boolean
+        default: true
+      build_web:
+        description: Build and push the Web image
+        type: boolean
+        default: true
+
+concurrency:
+  group: production-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+  # An explicit permissions block drops the default token scopes.
+  # type=gha cache export writes the Actions cache and fails the build without this.
+  actions: write
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.resolve.outputs.api }}
+      web: ${{ steps.resolve.outputs.web }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Filter changed paths
+        if: github.event_name == 'push'
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            api:
+              - 'apps/api/**'
+              - 'packages/shared/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.npmrc'
+              - '.github/workflows/production-ci.yml'
+            web:
+              - 'apps/web/**'
+              - 'packages/shared/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.npmrc'
+              - '.github/workflows/production-ci.yml'
+
+      - name: Resolve build flags
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_API: ${{ inputs.build_api }}
+          INPUT_WEB: ${{ inputs.build_web }}
+          FILTER_API: ${{ steps.filter.outputs.api }}
+          FILTER_WEB: ${{ steps.filter.outputs.web }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "api=${INPUT_API}" >> "$GITHUB_OUTPUT"
+            echo "web=${INPUT_WEB}" >> "$GITHUB_OUTPUT"
+          else
+            echo "api=${FILTER_API}" >> "$GITHUB_OUTPUT"
+            echo "web=${FILTER_WEB}" >> "$GITHUB_OUTPUT"
+          fi
+
+  test:
+    name: Regression tests
+    needs: changes
+    if: needs.changes.outputs.api == 'true' || needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: cottage
+          POSTGRES_PASSWORD: cottage
+          POSTGRES_DB: magiccottage_test
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # Full workspace install, including devDependencies and apps/web.
+      # apps/api/test/regression-shared.test.ts imports apps/web/src helpers.
+      - name: Install dependencies
+        env:
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org
+        run: npm ci
+
+      # prisma migrate deploy fails on a fresh database at 20260921102610_product_redesign.
+      - name: Generate Prisma client and push schema
+        working-directory: apps/api
+        env:
+          DATABASE_URL: postgresql://cottage:cottage@localhost:5432/magiccottage_test
+        run: npx prisma generate && npx prisma db push
+
+      - name: Run regression and OAuth tests
+        env:
+          DATABASE_URL: postgresql://cottage:cottage@localhost:5432/magiccottage_test
+          JWT_SECRET: ci-regression-test-secret
+          SHOP_ORIGIN: http://localhost:5173
+        run: npm test -w @magic-cottage/api
+
+  build-api:
+    name: Build API image
+    needs: [changes, test]
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./apps/api/Dockerfile
+          target: runner
+          push: true
+          tags: |
+            ghcr.io/aminazgol/magiccottage-api:prod
+            ghcr.io/aminazgol/magiccottage-api:sha-${{ github.sha }}
+          build-args: |
+            NPM_CONFIG_REGISTRY=https://registry.npmjs.org
+          cache-from: type=gha,scope=prod-api
+          cache-to: type=gha,mode=max,scope=prod-api
+
+      - name: Trigger Dokploy production API deploy
+        env:
+          WEBHOOK_URL: ${{ secrets.DOKPLOY_PROD_API_WEBHOOK }}
+        run: |
+          if [ -n "$WEBHOOK_URL" ]; then
+            curl -fsS -X POST "$WEBHOOK_URL"
+          else
+            echo "DOKPLOY_PROD_API_WEBHOOK is not set; skipping Dokploy production API deploy."
+          fi
+
+  build-web:
+    name: Build Web image
+    needs: [changes, test]
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./apps/web/Dockerfile
+          target: runner
+          push: true
+          tags: |
+            ghcr.io/aminazgol/magiccottage-web:prod
+            ghcr.io/aminazgol/magiccottage-web:sha-${{ github.sha }}
+          build-args: |
+            NPM_CONFIG_REGISTRY=https://registry.npmjs.org
+            API_ORIGIN=https://api.magiccottage.ir
+            NEXT_PUBLIC_SITE_URL=https://magiccotage.ir
+            NEXT_PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com
+            NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=${{ secrets.PROD_POSTHOG_PROJECT_TOKEN }}
+          cache-from: type=gha,scope=prod-web
+          cache-to: type=gha,mode=max,scope=prod-web
+
+      - name: Trigger Dokploy production Web deploy
+        env:
+          WEBHOOK_URL: ${{ secrets.DOKPLOY_PROD_WEB_WEBHOOK }}
+        run: |
+          if [ -n "$WEBHOOK_URL" ]; then
+            curl -fsS -X POST "$WEBHOOK_URL"
+          else
+            echo "DOKPLOY_PROD_WEB_WEBHOOK is not set; skipping Dokploy production Web deploy."
+          fi
