@@ -39,51 +39,102 @@ function envValue(name: string) {
 const api = (envValue("API_ORIGIN") || "http://localhost:3000").replace(/\/$/, "");
 const uploads = (envValue("UPLOADS_ORIGIN") || api).replace(/\/$/, "");
 
-function s3PublicOrigin() {
-  const publicUrl = (envValue("S3_PUBLIC_URL") || "").replace(/\/$/, "");
-  if (publicUrl) return publicUrl;
-  const endpoint = (envValue("S3_ENDPOINT") || "").replace(/\/$/, "");
-  const bucket = envValue("S3_BUCKET") || "";
-  if (!endpoint || !bucket) return "";
-  try {
-    const url = new URL(endpoint);
-    return `${url.protocol}//${bucket}.${url.host}`;
-  } catch {
-    return "";
-  }
+type ImageRemotePattern = {
+  protocol: "http" | "https";
+  hostname: string;
+  port?: string;
+  pathname: string;
+};
+
+const UPLOADS_PATH = "/uploads/**";
+// Virtual-hosted buckets use /uploads/<file>. Path-style endpoints use /<bucket>/uploads/<file>.
+const STORAGE_PATHS = [UPLOADS_PATH, "/*/uploads/**"] as const;
+
+function joinPatternPath(originPath: string, pathname: string) {
+  const prefix = originPath.replace(/\/$/, "");
+  if (!prefix || prefix === "/") return pathname;
+  return `${prefix}${pathname.startsWith("/") ? pathname : `/${pathname}`}`;
 }
 
-function originRemotePattern(origin: string, pathname: string) {
+function originRemotePattern(origin: string, pathname: string): ImageRemotePattern | null {
   try {
     const url = new URL(origin);
     if (url.hostname === "localhost" || url.hostname === "127.0.0.1") return null;
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
     return {
-      protocol: (url.protocol === "https:" ? "https" : "http") as "http" | "https",
+      protocol: url.protocol === "https:" ? "https" : "http",
       hostname: url.hostname,
       ...(url.port ? { port: url.port } : {}),
-      pathname,
+      pathname: joinPatternPath(url.pathname, pathname),
     };
   } catch {
     return null;
   }
 }
 
-const remotePatterns = [
-  originRemotePattern(uploads, "/uploads/**"),
-  originRemotePattern(s3PublicOrigin(), "/**"),
-  // Product media lives on Arvan even when the web service has no S3_* env at build time.
-  // Without this, next/image returns 400 "url parameter is not allowed".
-  {
-    protocol: "https" as const,
-    hostname: "**.arvanstorage.ir",
-    pathname: "/**",
-  },
-  {
-    protocol: "https" as const,
-    hostname: "s3.ir-thr-at1.arvanstorage.ir",
-    pathname: "/**",
-  },
-].filter((pattern): pattern is NonNullable<typeof pattern> => Boolean(pattern));
+function httpsHost(hostname: string, pathnames: readonly string[]): ImageRemotePattern[] {
+  return pathnames.map((pathname) => ({ protocol: "https", hostname, pathname }));
+}
+
+function safeBucket(bucket: string) {
+  return /^[a-z0-9][a-z0-9.-]*[a-z0-9]$/i.test(bucket) && !bucket.includes("..") && !bucket.includes("*");
+}
+
+function configuredStoragePatterns(): Array<ImageRemotePattern | null> {
+  const patterns: Array<ImageRemotePattern | null> = [];
+  const publicUrl = (envValue("S3_PUBLIC_URL") || "").replace(/\/$/, "");
+  if (publicUrl) patterns.push(originRemotePattern(publicUrl, UPLOADS_PATH));
+
+  const endpoint = (envValue("S3_ENDPOINT") || "").replace(/\/$/, "");
+  const bucket = envValue("S3_BUCKET") || "";
+  if (!endpoint || !safeBucket(bucket)) return patterns;
+  try {
+    const url = new URL(endpoint);
+    patterns.push(originRemotePattern(`${url.protocol}//${bucket}.${url.host}`, UPLOADS_PATH));
+    patterns.push(originRemotePattern(endpoint, `/${bucket}/uploads/**`));
+  } catch {
+    return patterns;
+  }
+  return patterns;
+}
+
+function dedupePatterns(patterns: Array<ImageRemotePattern | null | undefined>) {
+  const seen = new Set<string>();
+  const result: ImageRemotePattern[] = [];
+  for (const pattern of patterns) {
+    if (!pattern) continue;
+    const key = `${pattern.protocol}|${pattern.hostname}|${pattern.port ?? ""}|${pattern.pathname}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(pattern);
+  }
+  return result;
+}
+
+// Shop and API hosts that may serve /uploads when media is not on S3 yet.
+// Staging site: NEXT_PUBLIC_SITE_URL=https://staging.magiccottage.ir
+const APP_MEDIA_HOSTS = [
+  "api.magiccottage.ir",
+  "api-staging.magiccottage.ir",
+  "magiccotage.ir",
+  "www.magiccotage.ir",
+  "magiccottage.ir",
+  "www.magiccottage.ir",
+  "staging.magiccottage.ir",
+];
+
+const remotePatterns = dedupePatterns([
+  originRemotePattern(uploads, UPLOADS_PATH),
+  originRemotePattern(api, UPLOADS_PATH),
+  ...configuredStoragePatterns(),
+  // Hardcoded so production still allows media when the web container has no S3_* env.
+  // next start reads this file at runtime; the Docker runner must copy it.
+  ...httpsHost("mc-media.s3.ir-thr-at1.arvanstorage.ir", [UPLOADS_PATH]),
+  ...httpsHost("s3.ir-thr-at1.arvanstorage.ir", STORAGE_PATHS),
+  ...httpsHost("**.arvanstorage.ir", STORAGE_PATHS),
+  ...httpsHost("**.arvanstorage.com", STORAGE_PATHS),
+  ...APP_MEDIA_HOSTS.flatMap((hostname) => httpsHost(hostname, [UPLOADS_PATH])),
+]);
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
