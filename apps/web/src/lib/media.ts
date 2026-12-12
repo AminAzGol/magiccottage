@@ -9,6 +9,8 @@ export type MediaItem = {
   kind: MediaKind;
   mimeType?: string | null;
   sortOrder?: number;
+  width?: number;
+  height?: number;
 };
 
 export type MediaListing = {

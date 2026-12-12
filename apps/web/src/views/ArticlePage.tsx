@@ -14,8 +14,14 @@ function ArticleFigure({ item, alt }: { item: MediaItem; alt: string }) {
   }
   return (
     // Uploads are already resized WebP; skip a second optimizer pass that was serving a tiny srcset.
+    // Width and height reserve the box so the photo does not push the article when it arrives.
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={item.url} alt={item.alt || alt} className="article-photo" />
+    <img
+      src={item.url}
+      alt={item.alt || alt}
+      className="article-photo"
+      {...(item.width && item.height ? { width: item.width, height: item.height } : {})}
+    />
   );
 }
 

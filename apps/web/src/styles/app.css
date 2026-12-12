@@ -2,6 +2,8 @@
 
 html {
   scroll-padding-top: 108px;
+  /* Keep the scrollbar gutter from the first frame so a late overflow doesn't squeeze the page. */
+  scrollbar-gutter: stable;
 }
 
 html,
@@ -110,6 +112,7 @@ h3 {
   display: block;
   height: 1.7rem;
   width: auto;
+  aspect-ratio: 2450 / 320;
   max-width: min(100%, 13.5rem);
   object-fit: contain;
   object-position: inline-start;
@@ -164,16 +167,23 @@ h3 {
   color: #f8e7c2;
 }
 
-.basket-count {
+.basket-count,
+html[data-cart-count]:not([data-cart-count="0"]):not([data-cart-ready]) .basket-link::after {
+  box-sizing: border-box;
+  flex: none;
   min-width: 22px;
   height: 22px;
   padding: 0 6px;
   border-radius: 999px;
   background: var(--wine);
-  color: #f8e7c2;
+  color: #f8e7c8;
   font-size: 0.78rem;
   line-height: 22px;
   text-align: center;
+}
+
+html[data-cart-count]:not([data-cart-count="0"]):not([data-cart-ready]) .basket-link::after {
+  content: var(--cart-badge);
 }
 
 .site-main {
@@ -233,6 +243,7 @@ h3 {
   display: block;
   height: 2rem;
   width: auto;
+  aspect-ratio: 2450 / 320;
   max-width: min(18rem, 80%);
 }
 
@@ -285,6 +296,7 @@ h3 {
   display: block;
   height: 72px;
   width: auto;
+  object-fit: contain;
   cursor: pointer;
 }
 
@@ -543,6 +555,25 @@ h3 {
   margin: 0;
 }
 
+.stable-hold {
+  min-height: 18rem;
+}
+
+.cart-pending,
+.checkout-pending {
+  display: none;
+}
+
+html[data-cart-count]:not([data-cart-count="0"]) .cart-empty-hold,
+html[data-cart-count]:not([data-cart-count="0"]) .checkout-empty-hold {
+  display: none;
+}
+
+html[data-cart-count]:not([data-cart-count="0"]) .cart-pending,
+html[data-cart-count]:not([data-cart-count="0"]) .checkout-pending {
+  display: block;
+}
+
 .empty-state-mark {
   color: var(--gold);
   font-size: 1.9rem;
@@ -685,6 +716,11 @@ h3 {
   font-size: 0.8rem;
   font-weight: 400;
   line-height: 1.6;
+}
+
+.field-hint--reserve {
+  display: block;
+  min-height: 3.2em;
 }
 
 .form-row > input[readonly] {
@@ -1538,6 +1574,12 @@ h3 {
 
 .tile-add {
   width: 100%;
+}
+
+.tile-foot .tile-add,
+.tile-foot .qty-stepper {
+  height: 40px;
+  min-height: 40px;
 }
 
 .tile-foot .qty-stepper {
@@ -3508,6 +3550,20 @@ button.media-video {
   height: auto;
 }
 
+.article-photo:not([width]),
+.article-md-img:not([width]) {
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+  background: rgb(42 28 22 / 8%);
+}
+
+.article-cover video,
+.article-split-media video {
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: #140d0a;
+}
+
 .article-body {
   display: grid;
   gap: 22px;
@@ -3686,6 +3742,12 @@ button.media-video {
 .crafting-note-title::before {
   content: "✦";
   font-size: 0.8em;
+}
+
+.crafting-days {
+  display: inline-block;
+  min-width: 3ch;
+  text-align: center;
 }
 
 .crafting-note-sub {

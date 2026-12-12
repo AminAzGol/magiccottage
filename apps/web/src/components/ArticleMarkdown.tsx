@@ -35,11 +35,17 @@ export function ArticleMarkdown({
         components={{
           h1: ({ children }) => <h2>{children}</h2>,
           img: ({ src, alt }) => {
-            if (!src) return null;
+            if (!src || typeof src !== "string") return null;
+            const known = media.find((item) => item.url === src && item.width && item.height);
             return (
               <span className="article-figure">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={src} alt={alt || ""} className="article-md-img" />
+                <img
+                  src={src}
+                  alt={alt || ""}
+                  className="article-md-img"
+                  {...(known?.width && known.height ? { width: known.width, height: known.height } : {})}
+                />
               </span>
             );
           },

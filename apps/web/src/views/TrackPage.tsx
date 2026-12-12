@@ -72,9 +72,18 @@ export function TrackPage() {
     return (
       <div className="narrow-page" aria-busy="true">
         <section className="form-panel panel">
-          <span className="skeleton-line" style={{ width: "40%", height: 24 }} />
-          <span className="skeleton-line" style={{ width: "80%" }} />
-          <span className="skeleton-line" style={{ width: "64%" }} />
+          <h1>سفارش من</h1>
+          <p className="panel-intro">
+            با همان شماره‌ای که سفارش داده‌اید وارد شوید تا وضعیت و پرداخت سفارش‌ها را ببینید.
+          </p>
+          <div className="form-row">
+            موبایل
+            <span className="skeleton-line" style={{ width: "100%", height: 46, margin: 0 }} />
+            <span className="field-hint">ثبت سفارش بدون ورود هم ممکن است؛ بعداً با همین شماره پیگیری کنید.</span>
+          </div>
+          <div className="form-actions">
+            <span className="wax-seal">ارسال کد ورود</span>
+          </div>
         </section>
       </div>
     );
