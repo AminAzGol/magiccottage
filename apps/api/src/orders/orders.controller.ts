@@ -42,10 +42,10 @@ export class OrdersController {
   }
 
   @Post(":code/pay")
-  startPayment(
-    @Param("code") code: string,
-    @Body(new ZodValidationPipe(startPaymentSchema)) dto: ReturnType<typeof startPaymentSchema.parse>,
-  ) {
+  startPayment(@Param("code") code: string, @Body() raw: unknown) {
+    const dto = new ZodValidationPipe(startPaymentSchema).transform(raw ?? {}) as ReturnType<
+      typeof startPaymentSchema.parse
+    >;
     return this.orders.startPayment(code, dto.paymentMethod);
   }
 
