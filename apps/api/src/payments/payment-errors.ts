@@ -14,6 +14,16 @@ export class ZibalProviderError extends Error {
   }
 }
 
+export class TorobPayProviderError extends Error {
+  constructor(
+    message: string,
+    readonly code?: number,
+  ) {
+    super(message);
+    this.name = "TorobPayProviderError";
+  }
+}
+
 export function throwShopperPaymentRetry(): never {
   throw new HttpException(SHOPPER_PAYMENT_RETRY, HttpStatus.BAD_GATEWAY);
 }

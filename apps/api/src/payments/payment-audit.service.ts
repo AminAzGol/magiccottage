@@ -8,7 +8,7 @@ type OrderRef = { id: string; code: string; phone: string; totalToman: number };
 export class PaymentAuditService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async start(order: OrderRef) {
+  async start(order: OrderRef, provider = "zibal") {
     await this.prisma.paymentAudit.updateMany({
       where: { orderId: order.id, status: { in: ["PENDING", "REQUESTED"] } },
       data: { status: "CANCELLED", error: "درخواست پرداخت جدید جایگزین شد" },
@@ -20,8 +20,13 @@ export class PaymentAuditService {
         phone: order.phone,
         amountToman: order.totalToman,
         status: "PENDING",
+        provider,
       },
     });
+  }
+
+  findById(id: string) {
+    return this.prisma.paymentAudit.findUnique({ where: { id } });
   }
 
   markRequested(id: string, trackId: string, providerResult?: number) {
