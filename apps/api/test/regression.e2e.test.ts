@@ -52,6 +52,9 @@ describe("pre-oauth product surface", { concurrency: 1, timeout: 180_000 }, () =
   let savedNotification: { intervalHours: number; isActive: boolean; phones: string[] } | null = null;
   const originalFetch = globalThis.fetch;
   let zibalCalls = 0;
+  let torobCancelCalls = 0;
+  let torobCancelMode: "ok" | "fail" = "ok";
+  const torobCancelTokens: string[] = [];
 
   before(async () => {
     process.env.KAVENEGAR_API_KEY = "";
@@ -78,6 +81,21 @@ describe("pre-oauth product surface", { concurrency: 1, timeout: 180_000 }, () =
       if (url.includes("gateway.zibal.ir/v1/verify")) {
         const body = JSON.parse(String(init?.body ?? "{}")) as { trackId?: string | number };
         return Response.json({ result: 100, refNumber: `ref-${body.trackId}`, status: 1 });
+      }
+      if (url.includes("/api/online/v1/oauth/token")) {
+        return Response.json({ access_token: "regression-torobpay-token" });
+      }
+      if (url.includes("/api/online/payment/v1/cancel")) {
+        torobCancelCalls += 1;
+        const body = JSON.parse(String(init?.body ?? "{}")) as { paymentToken?: string };
+        if (body.paymentToken) torobCancelTokens.push(body.paymentToken);
+        if (torobCancelMode === "fail") {
+          return Response.json({
+            successful: false,
+            error: { code: 1001, user_message: "مهلت لغو ترب‌پی گذشته است" },
+          });
+        }
+        return Response.json({ successful: true, response: { transactionId: "regression-cancel" } });
       }
       return originalFetch(input, init);
     };
@@ -690,6 +708,136 @@ describe("pre-oauth product surface", { concurrency: 1, timeout: 180_000 }, () =
     assert.equal(emptyItems.status, 400, JSON.stringify(emptyItems.body));
   });
 
+  test("admin cancel of a paid Torob Pay order marks the audit cancelled and does not call Torob again", async () => {
+    const product = await createProduct({ slug: `${prefix}-torob-ok`, name: `ترب موفق ${stamp}`, kind: "UNIQUE", priceToman: 50_000 });
+    const phone = nextPhone();
+    const placed = await request(server).post("/api/orders").send(orderBody(phone, [{ kind: "UNIQUE", productId: product.id }]));
+    assert.equal(placed.status, 201, JSON.stringify(placed.body));
+    orderIds.push(placed.body.id as string);
+    const trackId = `torob-ok-${stamp}`;
+    await markPaid(placed.body.id as string, { refNumber: `ref-${trackId}` });
+    await prisma.paymentAudit.create({
+      data: {
+        orderId: placed.body.id as string,
+        orderCode: placed.body.code as string,
+        phone,
+        amountToman: placed.body.totalToman as number,
+        status: "PAID",
+        provider: "torobpay",
+        trackId,
+      },
+    });
+
+    torobCancelMode = "ok";
+    const before = torobCancelCalls;
+    const cancelled = await auth().patch(`/api/admin/orders/${placed.body.id}/status`).send({ status: "CANCELLED" });
+    assert.equal(cancelled.status, 200, JSON.stringify(cancelled.body));
+    assert.equal(cancelled.body.status, "CANCELLED");
+    assert.equal(cancelled.body.torobPayWarning, undefined);
+    assert.equal(torobCancelCalls, before + 1);
+    assert.equal(torobCancelTokens.at(-1), trackId);
+    const audit = await prisma.paymentAudit.findFirst({
+      where: { orderId: placed.body.id as string, provider: "torobpay" },
+    });
+    assert.equal(audit?.status, "CANCELLED");
+    assert.match(audit?.error ?? "", /لغو سفارش/);
+    const released = await auth().get(`/api/admin/products/${product.id}`);
+    assert.equal(released.body.uniqueAvailable, true);
+
+    const again = await auth().patch(`/api/admin/orders/${placed.body.id}/status`).send({ status: "CANCELLED" });
+    assert.equal(again.status, 200, JSON.stringify(again.body));
+    assert.equal(again.body.status, "CANCELLED");
+    assert.equal(again.body.torobPayWarning, undefined);
+    assert.equal(torobCancelCalls, before + 1);
+    const stillCancelled = await prisma.paymentAudit.findFirst({
+      where: { orderId: placed.body.id as string, provider: "torobpay" },
+    });
+    assert.equal(stillCancelled?.status, "CANCELLED");
+  });
+
+  test("admin cancel warns when Torob Pay refuses and leaves the paid audit in place", async () => {
+    const product = await createProduct({ slug: `${prefix}-torob-fail`, name: `ترب ناموفق ${stamp}`, kind: "UNIQUE", priceToman: 60_000 });
+    const phone = nextPhone();
+    const placed = await request(server).post("/api/orders").send(orderBody(phone, [{ kind: "UNIQUE", productId: product.id }]));
+    assert.equal(placed.status, 201, JSON.stringify(placed.body));
+    orderIds.push(placed.body.id as string);
+    const trackId = `torob-fail-${stamp}`;
+    await markPaid(placed.body.id as string, { refNumber: `ref-${trackId}` });
+    await prisma.paymentAudit.create({
+      data: {
+        orderId: placed.body.id as string,
+        orderCode: placed.body.code as string,
+        phone,
+        amountToman: placed.body.totalToman as number,
+        status: "PAID",
+        provider: "torobpay",
+        trackId,
+      },
+    });
+
+    torobCancelMode = "fail";
+    const before = torobCancelCalls;
+    const cancelled = await auth().patch(`/api/admin/orders/${placed.body.id}/status`).send({ status: "CANCELLED" });
+    assert.equal(cancelled.status, 200, JSON.stringify(cancelled.body));
+    assert.equal(cancelled.body.status, "CANCELLED");
+    assert.match(String(cancelled.body.torobPayWarning), /لغو پرداخت ترب‌پی انجام نشد/);
+    assert.match(String(cancelled.body.torobPayWarning), /مهلت لغو ترب‌پی گذشته است/);
+    assert.equal(torobCancelCalls, before + 1);
+    assert.equal(torobCancelTokens.at(-1), trackId);
+    const audit = await prisma.paymentAudit.findFirst({
+      where: { orderId: placed.body.id as string, provider: "torobpay" },
+    });
+    assert.equal(audit?.status, "PAID");
+    assert.match(audit?.error ?? "", /مهلت لغو ترب‌پی گذشته است/);
+
+    const again = await auth().patch(`/api/admin/orders/${placed.body.id}/status`).send({ status: "CANCELLED" });
+    assert.equal(again.status, 200, JSON.stringify(again.body));
+    assert.equal(torobCancelCalls, before + 1);
+    const unchanged = await prisma.paymentAudit.findFirst({
+      where: { orderId: placed.body.id as string, provider: "torobpay" },
+    });
+    assert.equal(unchanged?.status, "PAID");
+
+    const restored = await auth().patch(`/api/admin/orders/${placed.body.id}/status`).send({ status: "PENDING_REVIEW" });
+    assert.equal(restored.status, 200, JSON.stringify(restored.body));
+    assert.equal(restored.body.status, "PENDING_REVIEW");
+    torobCancelMode = "ok";
+    const retried = await auth().patch(`/api/admin/orders/${placed.body.id}/status`).send({ status: "CANCELLED" });
+    assert.equal(retried.status, 200, JSON.stringify(retried.body));
+    assert.equal(retried.body.torobPayWarning, undefined);
+    assert.equal(torobCancelCalls, before + 2);
+    const settled = await prisma.paymentAudit.findFirst({
+      where: { orderId: placed.body.id as string, provider: "torobpay" },
+    });
+    assert.equal(settled?.status, "CANCELLED");
+    torobCancelMode = "ok";
+  });
+
+  test("cancelling a Zibal-paid order does not call Torob Pay or change that audit", async () => {
+    const product = await createProduct({ slug: `${prefix}-zibal-cancel`, name: `زیبال لغو ${stamp}`, kind: "UNIQUE", priceToman: 70_000 });
+    const placed = await request(server).post("/api/orders").send(orderBody(nextPhone(), [{ kind: "UNIQUE", productId: product.id }]));
+    assert.equal(placed.status, 201, JSON.stringify(placed.body));
+    orderIds.push(placed.body.id as string);
+    const trackId = String(placed.body.paymentTrackId);
+    const paid = await request(server).post(`/api/orders/${placed.body.code}/verify-payment`).send({ trackId, success: "1" });
+    assert.equal(paid.status, 201, JSON.stringify(paid.body));
+    assert.ok(paid.body.paidAt);
+
+    torobCancelMode = "fail";
+    const before = torobCancelCalls;
+    const cancelled = await auth().patch(`/api/admin/orders/${placed.body.id}/status`).send({ status: "CANCELLED" });
+    assert.equal(cancelled.status, 200, JSON.stringify(cancelled.body));
+    assert.equal(cancelled.body.status, "CANCELLED");
+    assert.equal(cancelled.body.torobPayWarning, undefined);
+    assert.equal(torobCancelCalls, before);
+    const audit = await prisma.paymentAudit.findFirst({
+      where: { orderId: placed.body.id as string, provider: "zibal", status: "PAID" },
+    });
+    assert.ok(audit);
+    assert.equal(audit?.status, "PAID");
+    torobCancelMode = "ok";
+  });
+
   test("standard stock blocks an oversized line and an admin can edit the address", async () => {
     const product = await createProduct({ slug: `${prefix}-stock`, name: `موجودی کم ${stamp}`, kind: "STANDARD", stock: 2, priceToman: 15_000 });
     const skuId = product.skus[0].id as string;
@@ -916,6 +1064,13 @@ describe("pre-oauth product surface", { concurrency: 1, timeout: 180_000 }, () =
     const phone = `0912${String(phoneSerial).padStart(7, "0")}`;
     phones.push(phone);
     return phone;
+  }
+
+  function markPaid(id: string, data: { refNumber: string }) {
+    return prisma.order.update({
+      where: { id },
+      data: { status: "PENDING_REVIEW", paidAt: new Date(), paymentRefNumber: data.refNumber },
+    });
   }
 
   function orderBody(phone: string, items: unknown[], overrides: Record<string, unknown> = {}) {

@@ -141,6 +141,7 @@ export function AdminOrderDialog({
   const changingStatus = panel === "status";
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [form, setForm] = useState(() => (order ? formFromOrder(order) : null));
   const [nextStatus, setNextStatus] = useState<OrderStatus>("PENDING_REVIEW");
   const [addProductId, setAddProductId] = useState("");
@@ -162,6 +163,10 @@ export function AdminOrderDialog({
     queryFn: () => api<ShippingRow[]>("/admin/shipping"),
     enabled: Boolean(order) && editing,
   });
+
+  useEffect(() => {
+    setStatusNotice(null);
+  }, [order?.id]);
 
   useEffect(() => {
     setSaveError(null);
@@ -234,14 +239,17 @@ export function AdminOrderDialog({
     setSaving(true);
     setSaveError(null);
     try {
-      await api(`/admin/orders/${currentOrder.id}/status`, {
+      const saved = await api<Order & { torobPayWarning?: string }>(`/admin/orders/${currentOrder.id}/status`, {
         method: "PATCH",
         body: JSON.stringify({ status: nextStatus }),
       });
       await Promise.all([
         client.invalidateQueries({ queryKey: ["admin", "orders"] }),
         client.invalidateQueries({ queryKey: ["admin", "products"] }),
+        client.invalidateQueries({ queryKey: ["admin", "payment-audits"] }),
       ]);
+      if (saved.torobPayWarning) setStatusNotice(saved.torobPayWarning);
+      else if (saved.status !== "CANCELLED") setStatusNotice(null);
       onPanel("view");
     } catch (error) {
       setSaveError(formatApiError(error, "تغییر وضعیت ممکن نشد."));
@@ -285,6 +293,11 @@ export function AdminOrderDialog({
         )
       }
     >
+      {statusNotice ? (
+        <p className="admin-warning" role="alert">
+          {statusNotice}
+        </p>
+      ) : null}
       {changingStatus ? (
         <form
           id="order-status-form"
