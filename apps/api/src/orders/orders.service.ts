@@ -48,6 +48,13 @@ function mintOrderCode() {
   return `${yearDigit}${String(randomInt(0, 100_000)).padStart(5, "0")}`;
 }
 
+function torobCancelDetail(error: unknown) {
+  if (error instanceof TorobPayProviderError && error.message.trim()) {
+    return error.message.trim().slice(0, 500);
+  }
+  return "ارتباط با ترب‌پی برقرار نشد";
+}
+
 @Injectable()
 export class OrdersService {
   constructor(
@@ -622,21 +629,13 @@ export class OrdersService {
   async updateStatus(id: string, status: Prisma.OrderUpdateInput["status"]) {
     const orderBefore = await this.prisma.order.findUnique({ where: { id } });
     if (!orderBefore) throw new NotFoundException("سفارش پیدا نشد");
-    if (status === "CANCELLED" && orderBefore.paidAt) {
-      const torobPaid = await this.prisma.paymentAudit.findFirst({
-        where: { orderId: id, status: "PAID", provider: "torobpay" },
-        orderBy: { createdAt: "desc" },
-      });
-      if (torobPaid?.trackId) {
-        try {
-          await this.torobPay.cancel(torobPaid.trackId);
-        } catch {
-          /* admin cancel proceeds even if Torob window expired */
-        }
-      }
-    }
+    // A repeat cancel must not call Torob again. Retry only after the order leaves CANCELLED.
+    const torobCancel =
+      status === "CANCELLED" && orderBefore.status !== "CANCELLED"
+        ? await this.prepareTorobCancel(orderBefore)
+        : null;
 
-    return this.prisma.$transaction(async (tx) => {
+    const updated = await this.prisma.$transaction(async (tx) => {
       const order = await tx.order.findUnique({ where: { id }, include: { items: true } });
       if (!order) throw new NotFoundException("سفارش پیدا نشد");
       if (status === "CANCELLED" && order.status !== "CANCELLED") {
@@ -644,6 +643,15 @@ export class OrdersService {
           for (const item of order.items) {
             await this.inventory.releaseStored(tx, item);
           }
+        }
+        if (torobCancel) {
+          await tx.paymentAudit.update({
+            where: { id: torobCancel.auditId },
+            data:
+              torobCancel.outcome === "cancelled"
+                ? { status: "CANCELLED", error: torobCancel.auditError }
+                : { error: torobCancel.auditError },
+          });
         }
         return tx.order.update({
           where: { id },
@@ -669,6 +677,40 @@ export class OrdersService {
         include: orderDetail,
       });
     });
+
+    if (!torobCancel?.warning) return updated;
+    return { ...updated, torobPayWarning: torobCancel.warning };
+  }
+
+  /**
+   * Cancels the latest paid Torob Pay audit before the order is cancelled locally.
+   * A gateway failure does not block the shop cancel: the audit stays PAID and the
+   * caller returns torobPayWarning so the admin can settle it in Torob Pay.
+   */
+  private async prepareTorobCancel(order: { id: string; paidAt: Date | null }) {
+    if (!order.paidAt) return null;
+    const torobPaid = await this.prisma.paymentAudit.findFirst({
+      where: { orderId: order.id, status: "PAID", provider: "torobpay" },
+      orderBy: { createdAt: "desc" },
+    });
+    if (!torobPaid?.trackId) return null;
+    try {
+      await this.torobPay.cancel(torobPaid.trackId);
+      return {
+        auditId: torobPaid.id,
+        outcome: "cancelled" as const,
+        warning: null,
+        auditError: "پرداخت ترب‌پی با لغو سفارش توسط مدیر لغو شد",
+      };
+    } catch (error) {
+      const detail = torobCancelDetail(error);
+      return {
+        auditId: torobPaid.id,
+        outcome: "failed" as const,
+        warning: `سفارش در فروشگاه لغو شد، اما لغو پرداخت ترب‌پی انجام نشد: ${detail}`,
+        auditError: detail.slice(0, 2000),
+      };
+    }
   }
 
   async update(id: string, dto: UpdateOrderInput) {
