@@ -1,6 +1,7 @@
 import { ShopPage } from "@/views/ShopPage";
 import { getCategories, getCollections, getProducts, getTags, shopProductQuery } from "@/lib/catalog";
 import { redirectCanonicalShop } from "@/lib/canonical-slug";
+import { redirectMissingPage } from "@/lib/missing-page";
 import { canonicalMetadata } from "@/lib/seo";
 import { parseShopSearch } from "@/lib/shop-query";
 
@@ -11,11 +12,18 @@ type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
+async function resolveCategory(categorySlug: string | undefined) {
+  if (!categorySlug) return;
+  const categories = await getCategories();
+  if (categories && !categories.some((item) => item.slug === categorySlug)) redirectMissingPage();
+}
+
 export async function generateMetadata({ params, searchParams }: PageProps) {
   const { categorySlug } = redirectCanonicalShop(
     (await params).categorySlug,
     parseShopSearch(await searchParams),
   );
+  await resolveCategory(categorySlug);
   return canonicalMetadata(categorySlug ? `/shop/${categorySlug}` : "/shop");
 }
 
@@ -30,6 +38,9 @@ export default async function Page({ params, searchParams }: PageProps) {
     getProducts(shopProductQuery({ ...search, categorySlug })),
     getCollections(),
   ]);
+  if (categorySlug && categories && !categories.some((item) => item.slug === categorySlug)) {
+    redirectMissingPage();
+  }
 
   return (
     <ShopPage

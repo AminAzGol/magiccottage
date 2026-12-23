@@ -25,7 +25,6 @@ async function productPaths(): Promise<string[]> {
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const origin = siteUrl();
-  if (!origin) return [];
 
   const [categories, collections, articles, products] = await Promise.all([
     getCategories(),
