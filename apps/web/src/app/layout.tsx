@@ -26,7 +26,7 @@ const origin = siteUrl();
 const verification = googleSiteVerification();
 
 export const metadata: Metadata = {
-  ...(origin ? { metadataBase: new URL(origin) } : {}),
+  metadataBase: new URL(origin),
   title: "کلبه همه‌چی فروشی — هری‌ پاتر، هالویین، کریسمس، اکسوری و سرامیک",
   description:
     "کلبه همه‌چی فروشی؛ اکسوری و سرامیک دست‌ساز، کالاهای هری‌ پاتر، هالویین و کریسمس. ارسال به سراسر ایران.",
@@ -37,6 +37,7 @@ export const metadata: Metadata = {
       "اکسوری و سرامیک دست‌ساز، کالاهای هری‌ پاتر، هالویین و کریسمس. ارسال به سراسر ایران.",
     locale: "fa_IR",
     type: "website",
+    url: origin,
   },
   icons: {
     icon: [

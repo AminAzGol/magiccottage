@@ -9,6 +9,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: ["/admin/", "/cart", "/checkout", "/track", "/order/", "/torob_api/"],
     },
-    ...(origin ? { sitemap: `${origin}/sitemap.xml` } : {}),
+    sitemap: `${origin}/sitemap.xml`,
   };
 }
