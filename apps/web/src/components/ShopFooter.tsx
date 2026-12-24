@@ -3,6 +3,7 @@
 import type { MouseEvent } from "react";
 import Link from "next/link";
 import { ShopWordmark } from "./ShopWordmark";
+import { TrustBadge } from "./TrustBadge";
 import type { Category, ThemeCard } from "../lib/types";
 import { encodeSitePath } from "@magic-cottage/shared";
 
@@ -64,36 +65,26 @@ export function ShopFooter({ types = [], themes = [] }: { types?: Category[]; th
             ))}
         </nav>
       ) : null}
+      {/* Trust badges: eNamad + Zibal. Samandehi intentionally removed in 3ad017b (2026-10-04). Only eNamad and Zibal should be rendered. */}
       <div className="footer-badges" role="group" aria-label="نمادهای اعتماد">
-        <a
+        <TrustBadge
           referrerPolicy="origin"
-          target="_blank"
-          rel="noopener"
           href="https://trustseal.enamad.ir/?id=325601&Code=bFCB8rsZiSbgbGwjTmp0"
-        >
-          <img
-            referrerPolicy="origin"
-            src="https://Trustseal.eNamad.ir/logo.aspx?id=325601&Code=bFCB8rsZiSbgbGwjTmp0"
-            alt="نماد اعتماد الکترونیکی"
-            id="bFCB8rsZiSbgbGwjTmp0"
-            width={125}
-            height={140}
-          />
-        </a>
-        <a
+          src="https://Trustseal.eNamad.ir/logo.aspx?id=325601&Code=bFCB8rsZiSbgbGwjTmp0"
+          alt="نماد اعتماد الکترونیکی"
+          id="bFCB8rsZiSbgbGwjTmp0"
+          width={125}
+          height={140}
+        />
+        <TrustBadge
           href="https://gateway.zibal.ir/trustMe/"
           title="پرداخت آنلاین زیبال"
-          target="_blank"
-          rel="noopener"
+          src="https://zibal.ir/trust/assets/2.png"
+          alt="نشان اعتماد زیبال"
+          width={109}
+          height={152}
           onClick={openZibalTrust}
-        >
-          <img
-            src="https://zibal.ir/trust/assets/2.png"
-            alt="نشان اعتماد زیبال"
-            width={109}
-            height={152}
-          />
-        </a>
+        />
       </div>
       <p className="footer-note">
         پرداخت از طریق درگاه آنلاین انجام می‌شود؛ پس از پرداخت، وضعیت سفارش را از «سفارش من» ببینید.

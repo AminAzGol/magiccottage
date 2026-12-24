@@ -46,7 +46,9 @@ export function CollectionCardLink({
         <CardCover collection={collection} sizes={sizes} />
         <TileCorners />
         {collection.discountPercent ? (
-          <span className="tile-badge">{formatNumberFa(collection.discountPercent)}٪ تخفیف</span>
+          <span className="tile-badges">
+            <span className="tile-badge">{formatNumberFa(collection.discountPercent)}٪ تخفیف</span>
+          </span>
         ) : null}
       </span>
       <span className="collection-label">

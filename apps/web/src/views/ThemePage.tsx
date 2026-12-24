@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { encodeSitePath, formatNumberFa } from "@magic-cottage/shared";
-import { ProductTile } from "../components/ProductTile";
+import { ShopInfiniteGrid } from "../components/ShopInfiniteGrid";
 import { JsonLd } from "../components/JsonLd";
 import { ArticleMarkdown } from "../components/ArticleMarkdown";
-import { shopHref, type ShopSearch } from "../lib/shop-query";
+import { shopProductQuery, type ShopSearch } from "../lib/shop-query";
 import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd, listingHasFacets } from "../lib/seo";
 import type { Category, CollectionCard, FaqItem, Paginated, ProductCard, ThemeCard } from "../lib/types";
 
@@ -31,8 +31,8 @@ export function ThemePage({
   const hideSeoCopy = current > 1 || listingHasFacets(search);
   const faq = asFaq(theme.faq);
   const intro = theme.intro;
-  const pageCount = products?.pageCount ?? 0;
   const typeChips = (theme.shelves?.length ? theme.shelves : types).filter((item) => item.kind !== "LEGACY_THEME");
+  const productQuery = shopProductQuery({ ...search, themeSlug: theme.slug }).toString();
 
   return (
     <div className="shop-results">
@@ -93,43 +93,12 @@ export function ThemePage({
       {products === null ? (
         <p className="notice">قفسه باز نشد؛ کمی بعد دوباره تلاش کنید.</p>
       ) : products.items.length ? (
-        <div className="tile-grid">
-          {products.items.map((product, index) => (
-            <ProductTile key={product.id} product={product} eager={index < 2} />
-          ))}
-        </div>
+        <ShopInfiniteGrid key={productQuery} initial={products} query={productQuery} />
       ) : (
         <div className="empty-state">
           <p>چیزی در این تم پیدا نشد.</p>
         </div>
       )}
-
-      {products && pageCount > 1 ? (
-        <nav className="pager" aria-label="صفحه‌بندی">
-          {current > 1 ? (
-            <Link href={shopHref(pathname, search, { page: String(current - 1) })} className="pager-step">
-              پیشین
-            </Link>
-          ) : (
-            <span className="pager-step" aria-disabled="true">
-              پیشین
-            </span>
-          )}
-          <ul>
-            {Array.from({ length: pageCount }, (_, i) => i + 1).map((number) => (
-              <li key={number}>
-                <Link
-                  href={shopHref(pathname, search, { page: String(number) })}
-                  className={`pager-page${number === current ? " is-current" : ""}`}
-                  aria-current={number === current ? "page" : undefined}
-                >
-                  {formatNumberFa(number)}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      ) : null}
 
       <section className="shop-crosslinks">
         <h2 className="shop-subhead">مجموعه‌ها و تم‌های مرتبط</h2>

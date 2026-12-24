@@ -31,12 +31,13 @@ import { matchesQuery } from "../../web/src/lib/admin-search.ts";
 import { ApiError, clearAdminToken, clearCustomerToken, formatApiError, getAdminToken, getCustomerToken, setAdminToken, setCustomerToken } from "../../web/src/lib/api.ts";
 import { cartCollectionIds, cartLineKey, cartLineQty, cartProductIds, useCart } from "../../web/src/lib/cart.ts";
 import { redirectCanonicalSlug } from "../../web/src/lib/canonical-slug.ts";
-import { shopProductQuery } from "../../web/src/lib/catalog.ts";
 import { latinDigitFromKey } from "../../web/src/lib/latin-digits-input.ts";
 import { coverMedia, coverUrl, listingMedia, videoPreviewSrc } from "../../web/src/lib/media.ts";
 import { discountPercent } from "../../web/src/components/Price.tsx";
 import { orderAwaitingPayment, orderNeedsPayment } from "../../web/src/components/OrderDetails.tsx";
-import { parseShopSearch, shopFilterCount, shopHref } from "../../web/src/lib/shop-query.ts";
+import { parseShopSearch, shopFilterCount, shopHref, shopProductQuery } from "../../web/src/lib/shop-query.ts";
+import { homepageShelfThemes } from "../../web/src/lib/home-shelves.ts";
+import { productTileEyebrow } from "../../web/src/lib/tile-eyebrow.ts";
 
 const productId = "00000000-0000-4000-8000-000000000101";
 const skuId = "00000000-0000-4000-8000-000000000102";
@@ -207,7 +208,7 @@ describe("pre-oauth shared and shop logic", () => {
     const filtered = shopHref("/shop/tea", { ...search, sort: "price-asc", minPrice: "10", page: "2" });
     assert.match(filtered, /sort=price-asc/);
     assert.match(filtered, /page=2/);
-    assert.equal(shopFilterCount({ ...search, tag: "night", minPrice: "1" }, "tea"), 4);
+    assert.equal(shopFilterCount({ ...search, tag: "night", minPrice: "1" }, "tea"), 3);
   });
 
   test("catalog query string forwards the shelf and a page size", () => {
@@ -216,6 +217,32 @@ describe("pre-oauth shared and shop logic", () => {
     assert.equal(query.get("q"), "ماگ");
     assert.equal(query.get("page"), "3");
     assert.equal(query.get("pageSize"), "12");
+  });
+
+  test("homepage shelves keep only active nav theme hubs", () => {
+    const themes = [
+      { id: "1", slug: "harry-potter", name: "هری پاتر", kind: "FANDOM" as const, sortOrder: 1, isActive: true, showInNav: true },
+      { id: "2", slug: "hidden", name: "پنهان", kind: "FANDOM" as const, sortOrder: 2, isActive: true, showInNav: false },
+      { id: "3", slug: "off", name: "خاموش", kind: "OCCASION" as const, sortOrder: 3, isActive: false, showInNav: true },
+      { id: "4", slug: "anime", name: "انیمه", kind: "FANDOM" as const, sortOrder: 4, isActive: true, showInNav: true },
+    ];
+    assert.deepEqual(
+      homepageShelfThemes(themes).map((theme) => theme.slug),
+      ["harry-potter", "anime"],
+    );
+    assert.deepEqual(homepageShelfThemes(null), []);
+  });
+
+  test("product tiles hide the active category eyebrow and keep collection names", () => {
+    const mug = {
+      collection: null,
+      shelf: { id: "s", slug: "mugs", name: "ماگ" },
+      primaryShelf: { id: "s", slug: "mugs", name: "ماگ" },
+      subcategory: { id: "c", slug: "harry-potter", name: "هری پاتر", parentSlug: "mugs" },
+    };
+    assert.equal(productTileEyebrow(mug), "ماگ");
+    assert.equal(productTileEyebrow(mug, ["mugs"]), "");
+    assert.equal(productTileEyebrow({ ...mug, collection: { id: "col", slug: "set", name: "ست صبحانه" } }, ["mugs"]), "ست صبحانه");
   });
 
   test("admin search matches folded case and treats an empty query as everything", () => {
