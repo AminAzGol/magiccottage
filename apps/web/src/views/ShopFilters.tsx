@@ -93,8 +93,26 @@ export function ShopFilters({
         {chipCount > 0 ? <span className="filter-badge">{formatNumberFa(chipCount)}</span> : null}
         <ChevronIcon className="filter-chevron" />
       </button>
+      <button
+        type="button"
+        className={`stock-toggle stock-toggle--bar${search.inStock === "true" ? " is-on" : ""}`}
+        aria-pressed={search.inStock === "true"}
+        onClick={() => go({ inStock: search.inStock === "true" ? "" : "true" })}
+      >
+        <span className="stock-toggle-knob" aria-hidden="true" />
+        فقط کالاهای موجود
+      </button>
       <div className="filter-body">
         <h2 className="filter-heading">پالایش</h2>
+        <button
+          type="button"
+          className={`stock-toggle${search.inStock === "true" ? " is-on" : ""}`}
+          aria-pressed={search.inStock === "true"}
+          onClick={() => go({ inStock: search.inStock === "true" ? "" : "true" })}
+        >
+          <span className="stock-toggle-knob" aria-hidden="true" />
+          فقط کالاهای موجود
+        </button>
         <label className="form-row" htmlFor={searchId}>
           جستجو
           <span className="field-shell">
@@ -135,16 +153,6 @@ export function ShopFilters({
             onChange={(craft) => go({ craft })}
           />
         </div>
-        <label className="form-row">
-          <span>
-            <input
-              type="checkbox"
-              checked={search.inStock === "true"}
-              onChange={(event) => go({ inStock: event.target.checked ? "true" : "" })}
-            />{" "}
-            فقط کالاهای موجود
-          </span>
-        </label>
         <div className="form-row">
           <span>برچسب</span>
           <SearchSelect

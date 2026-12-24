@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { encodeSitePath, formatNumberFa } from "@magic-cottage/shared";
-import { ProductTile } from "../components/ProductTile";
 import { JsonLd } from "../components/JsonLd";
 import { ArticleMarkdown } from "../components/ArticleMarkdown";
-import { shopHref, type ShopSearch } from "../lib/shop-query";
+import { ShopInfiniteGrid } from "../components/ShopInfiniteGrid";
+import { shopHref, shopProductQuery, type ShopSearch } from "../lib/shop-query";
 import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd, listingHasFacets } from "../lib/seo";
 import type { Category, CollectionCard, FaqItem, Paginated, ProductCard, Tag, ThemeCard } from "../lib/types";
 
@@ -45,7 +45,6 @@ export function ShopPage({
   const listing = subcategory ?? category ?? categories.find((item) => item.slug === categorySlug);
   const title = listing?.name ?? "همهٔ قفسه‌ها";
   const total = products?.total ?? 0;
-  const pageCount = products?.pageCount ?? 0;
   const current = Number(search.page) || 1;
   const hideSeoCopy = current > 1 || listingHasFacets(search);
   const intro = listing?.intro || listing?.description;
@@ -61,15 +60,14 @@ export function ShopPage({
     }
     return true;
   });
-  const siblingTypes = categories.filter(
-    (item) => item.kind !== "LEGACY_THEME" && item.kind !== "SUBCATEGORY" && item.slug !== categorySlug && item.showInNav !== false,
-  );
-  const relatedThemes = (listing?.themes ?? themes).filter((theme) => theme.showInNav !== false).slice(0, 8);
+  const hideEyebrowSlugs = [categorySlug, subcategorySlug].filter((slug): slug is string => Boolean(slug));
+  const productQuery = shopProductQuery({
+    ...search,
+    categorySlug,
+    subcategorySlug,
+  }).toString();
 
   const chips = [
-    category
-      ? { key: "category", label: category.name, href: shopHref("/shop", { ...search, page: "1" }) }
-      : null,
     search.q ? { key: "q", label: `«${search.q}»`, href: shopHref(pathname, search, { q: "", page: "1" }) } : null,
     search.tag
       ? {
@@ -96,6 +94,13 @@ export function ShopPage({
       : null,
     search.sort !== "newest"
       ? { key: "sort", label: SORT_LABELS[search.sort], href: shopHref(pathname, search, { sort: "newest", page: "1" }) }
+      : null,
+    search.theme
+      ? {
+          key: "theme",
+          label: themes.find((theme) => theme.slug === search.theme)?.name ?? search.theme,
+          href: shopHref(pathname, search, { theme: "", page: "1" }),
+        }
       : null,
   ].filter((chip): chip is { key: string; label: string; href: string } => Boolean(chip));
 
@@ -181,11 +186,12 @@ export function ShopPage({
           <h2 className="sr-only" id="shop-products-title">
             کالاها
           </h2>
-          <div className="tile-grid">
-            {products.items.map((product, index) => (
-              <ProductTile key={product.id} product={product} eager={index < 2} />
-            ))}
-          </div>
+          <ShopInfiniteGrid
+            key={productQuery}
+            initial={products}
+            query={productQuery}
+            hideEyebrowSlugs={hideEyebrowSlugs}
+          />
         </section>
       ) : (
         <div className="empty-state">
@@ -194,54 +200,18 @@ export function ShopPage({
           </p>
           <p>چیزی در این قفسه پیدا نشد.</p>
           {chips.length > 0 ? (
-            <Link href="/shop" className="wax-seal">
+            <Link href={categorySlug ? pathname : "/shop"} className="wax-seal">
               پاک کردن پالایش‌ها
             </Link>
           ) : null}
         </div>
       )}
 
-      {products && pageCount > 1 ? (
-        <nav className="pager" aria-label="صفحه‌بندی">
-          {current > 1 ? (
-            <Link href={shopHref(pathname, search, { page: String(current - 1) })} className="pager-step">
-              پیشین
-            </Link>
-          ) : (
-            <span className="pager-step" aria-disabled="true">
-              پیشین
-            </span>
-          )}
-          <ul>
-            {Array.from({ length: pageCount }, (_, i) => i + 1).map((number) => (
-              <li key={number}>
-                <Link
-                  href={shopHref(pathname, search, { page: String(number) })}
-                  className={`pager-page${number === current ? " is-current" : ""}`}
-                  aria-current={number === current ? "page" : undefined}
-                >
-                  {formatNumberFa(number)}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {current < pageCount ? (
-            <Link href={shopHref(pathname, search, { page: String(current + 1) })} className="pager-step">
-              بعدی
-            </Link>
-          ) : (
-            <span className="pager-step" aria-disabled="true">
-              بعدی
-            </span>
-          )}
-        </nav>
-      ) : null}
-
-      <section className="shop-crosslinks" aria-labelledby="shop-crosslinks-title">
-        <h2 className="shop-subhead" id="shop-crosslinks-title">
-          پیشنهادهای مرتبط
-        </h2>
-        {relatedCollections.length ? (
+      {relatedCollections.length ? (
+        <section className="shop-crosslinks" aria-labelledby="shop-crosslinks-title">
+          <h2 className="shop-subhead" id="shop-crosslinks-title">
+            مجموعه‌های مرتبط
+          </h2>
           <ul className="chip-row">
             {relatedCollections.slice(0, 8).map((collection) => (
               <li key={collection.id}>
@@ -251,30 +221,8 @@ export function ShopPage({
               </li>
             ))}
           </ul>
-        ) : null}
-        {siblingTypes.length ? (
-          <ul className="chip-row">
-            {siblingTypes.slice(0, 8).map((item) => (
-              <li key={item.id}>
-                <a href={encodeSitePath(`/shop/${item.slug}`)} className="chip chip--link">
-                  {item.name}
-                </a>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {relatedThemes.length ? (
-          <ul className="chip-row">
-            {relatedThemes.map((theme) => (
-              <li key={theme.id}>
-                <a href={encodeSitePath(`/theme/${theme.slug}`)} className="chip chip--link">
-                  {theme.name}
-                </a>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </section>
+        </section>
+      ) : null}
 
       {!hideSeoCopy && listing?.seoContent ? (
         <section className="shop-guide">

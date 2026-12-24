@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { THEME_KIND_LABELS } from "@magic-cottage/shared";
 import { ShopImage } from "../components/ShopImage";
 import { ProductTile } from "../components/ProductTile";
 import { CollectionCardLink } from "../components/CollectionCardLink";
-import type { Category, CollectionCard, Paginated, ProductCard } from "../lib/types";
+import { homepageShelfThemes } from "../lib/home-shelves";
+import type { CollectionCard, Paginated, ProductCard, ThemeCard } from "../lib/types";
 
 const assurances = [
   { title: "ارسال به سراسر ایران", note: "بسته‌بندی کارتونی مقاوم و مهر و موم شده" },
@@ -11,16 +13,17 @@ const assurances = [
 ];
 
 export function HomePage({
-  categories,
+  themes,
   collections,
   featured,
   promoText,
 }: {
-  categories: Category[] | null;
+  themes: ThemeCard[] | null;
   collections: CollectionCard[] | null;
   featured: Paginated<ProductCard> | null;
   promoText: string;
 }) {
+  const shelves = homepageShelfThemes(themes);
   return (
     <>
       <section className="hero">
@@ -72,15 +75,16 @@ export function HomePage({
             قفسه‌ها
           </h2>
         </div>
-        {categories === null ? (
+        {themes === null ? (
           <p className="notice">قفسه‌ها باز نشد؛ کمی بعد دوباره تلاش کنید.</p>
         ) : (
           <div className="collection-grid">
-            {categories.slice(0, 6).map((category) => (
+            {shelves.map((theme) => (
               <CollectionCardLink
-                key={category.id}
-                collection={category}
-                href={`/shop/${category.slug}`}
+                key={theme.id}
+                collection={theme}
+                href={`/theme/${theme.slug}`}
+                kicker={THEME_KIND_LABELS[theme.kind]}
               />
             ))}
           </div>

@@ -2,14 +2,13 @@
 
 import { useEffect, useLayoutEffect } from "react";
 import { usePathname } from "next/navigation";
-import { formatNumberFa } from "@magic-cottage/shared";
+import { encodeSitePath, formatNumberFa, THEME_KIND_LABELS, THEME_KINDS } from "@magic-cottage/shared";
 import { BasketIcon } from "./Icons";
 import { NavLink } from "./NavLink";
 import { ShopWordmark } from "./ShopWordmark";
 import { readStoredCartCount } from "../lib/cart-badge-boot";
 import { useCart, useCartReady } from "../lib/cart";
 import type { Category, ThemeCard } from "../lib/types";
-import { encodeSitePath } from "@magic-cottage/shared";
 
 const links = [
   { href: "/", label: "خانه" },
@@ -18,10 +17,22 @@ const links = [
   { href: "/track", label: "سفارش من" },
 ];
 
+function closeSiblingMenus(current: HTMLDetailsElement) {
+  current.parentElement?.querySelectorAll("details.shop-menu").forEach((node) => {
+    if (node !== current) (node as HTMLDetailsElement).open = false;
+  });
+}
+
+function shelfCount(item: Category) {
+  return item._count?.primaryProducts ?? item._count?.products ?? 0;
+}
+
 export function ShopHeader({ types = [], themes = [] }: { types?: Category[]; themes?: ThemeCard[] }) {
   const count = useCart((s) => s.items.reduce((sum, item) => sum + (item.kind === "STANDARD" ? item.quantity : 1), 0));
   const ready = useCartReady();
   const pathname = usePathname();
+  const navTypes = types.filter((item) => item.showInNav !== false);
+  const navThemes = themes.filter((theme) => theme.showInNav !== false);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -69,53 +80,76 @@ export function ShopHeader({ types = [], themes = [] }: { types?: Category[]; th
             onToggle={(event) => {
               const current = event.currentTarget;
               if (!current.open) return;
-              current.parentElement?.querySelectorAll("details.shop-menu").forEach((node) => {
-                if (node !== current) (node as HTMLDetailsElement).open = false;
-              });
+              closeSiblingMenus(current);
             }}
           >
             <summary>خرید بر اساس محصول</summary>
-            <ul>
-              {types
-                .filter((item) => item.showInNav !== false)
-                .map((item) => (
-                  <li key={item.id}>
-                    <a href={encodeSitePath(`/shop/${item.slug}`)}>{item.name}</a>
-                    {item.children?.length ? (
-                      <ul>
-                        {item.children
-                          .filter((child) => child.showInNav !== false)
-                          .map((child) => (
-                            <li key={child.id}>
-                              <a href={encodeSitePath(`/shop/${item.slug}/${child.slug}`)}>{child.name}</a>
-                            </li>
-                          ))}
-                      </ul>
-                    ) : null}
-                  </li>
-                ))}
-            </ul>
+            <div className="shop-menu-panel">
+              <p className="shop-menu-kicker">نوع محصول</p>
+              <ul className="shop-menu-grid">
+                {navTypes.map((item) => {
+                  const children = (item.children ?? []).filter((child) => child.showInNav !== false);
+                  const total = shelfCount(item);
+                  return (
+                    <li key={item.id} className="shop-menu-group">
+                      <a href={encodeSitePath(`/shop/${item.slug}`)}>
+                        <span>{item.name}</span>
+                        {total > 0 ? <small>{formatNumberFa(total)}</small> : null}
+                      </a>
+                      {children.length ? (
+                        <ul>
+                          {children.map((child) => {
+                            const childCount = child._count?.subcategoryProducts ?? child._count?.products ?? 0;
+                            return (
+                              <li key={child.id}>
+                                <a href={encodeSitePath(`/shop/${item.slug}/${child.slug}`)}>
+                                  <span>{child.name}</span>
+                                  {childCount > 0 ? <small>{formatNumberFa(childCount)}</small> : null}
+                                </a>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           </details>
           <details
             className="shop-menu"
             onToggle={(event) => {
               const current = event.currentTarget;
               if (!current.open) return;
-              current.parentElement?.querySelectorAll("details.shop-menu").forEach((node) => {
-                if (node !== current) (node as HTMLDetailsElement).open = false;
-              });
+              closeSiblingMenus(current);
             }}
           >
             <summary>خرید بر اساس فرنچایز / تم</summary>
-            <ul>
-              {themes
-                .filter((theme) => theme.showInNav !== false)
-                .map((theme) => (
-                  <li key={theme.id}>
-                    <a href={encodeSitePath(`/theme/${theme.slug}`)}>{theme.name}</a>
-                  </li>
-                ))}
-            </ul>
+            <div className="shop-menu-panel">
+              {THEME_KINDS.map((kind) => {
+                const group = navThemes.filter((theme) => theme.kind === kind);
+                if (!group.length) return null;
+                return (
+                  <div key={kind} className="shop-menu-theme-group">
+                    <p className="shop-menu-kicker">{THEME_KIND_LABELS[kind]}</p>
+                    <ul>
+                      {group.map((theme) => {
+                        const total = theme._count?.products ?? 0;
+                        return (
+                          <li key={theme.id}>
+                            <a href={encodeSitePath(`/theme/${theme.slug}`)}>
+                              <span>{theme.name}</span>
+                              {total > 0 ? <small>{formatNumberFa(total)}</small> : null}
+                            </a>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
           </details>
         </nav>
         <NavLink href="/cart" className="basket-link">

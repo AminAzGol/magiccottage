@@ -10,6 +10,7 @@ import { PromoBadge } from "./PromoBadge";
 import { VideoPoster } from "./MediaGallery";
 import { CRAFTING_MAX_QTY, cartLineKey, isCraftingLine, useCart, useCartReady } from "../lib/cart";
 import { coverMedia } from "../lib/media";
+import { productTileEyebrow } from "../lib/tile-eyebrow";
 import type { ProductCard } from "../lib/types";
 
 /** The line a tile can add in one tap; sold-out items become a crafting line the shop makes after payment. */
@@ -24,7 +25,15 @@ function defaultAdd(product: ProductCard) {
   return null;
 }
 
-export function ProductTile({ product, eager = false }: { product: ProductCard; eager?: boolean }) {
+export function ProductTile({
+  product,
+  eager = false,
+  hideEyebrowSlugs = [],
+}: {
+  product: ProductCard;
+  eager?: boolean;
+  hideEyebrowSlugs?: string[];
+}) {
   const add = useCart((s) => s.add);
   const setQty = useCart((s) => s.setQty);
   const remove = useCart((s) => s.remove);
@@ -64,7 +73,7 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
     add(quickAdd);
   }
 
-  const eyebrow = product.collection?.name ?? product.shelf?.name ?? "";
+  const eyebrow = productTileEyebrow(product, hideEyebrowSlugs);
 
   return (
     <article className="tile">
@@ -89,17 +98,18 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
             </Link>
           )}
           <TileCorners />
-          {soldOut ? (
-            <span className="tile-badge tile-badge--muted">ناموجود</span>
-          ) : off > 0 ? (
-            <span className="tile-badge">{formatNumberFa(off)}٪ تخفیف</span>
+          {soldOut || off > 0 ? (
+            <div className="tile-badges">
+              {soldOut ? <span className="tile-badge tile-badge--muted">ناموجود</span> : null}
+              {off > 0 ? <span className="tile-badge">{formatNumberFa(off)}٪ تخفیف</span> : null}
+            </div>
           ) : null}
         </div>
         <Link className="tile-text" href={href}>
           {product.promotion ? <PromoBadge promo={product.promotion} /> : null}
-          <p className="tile-eyebrow">{eyebrow}</p>
+          <p className="tile-eyebrow">{eyebrow || "\u00a0"}</p>
           <h3 className="tile-name">{product.name}</h3>
-          <p className="tile-sub">{product.subtitle}</p>
+          <p className="tile-sub">{product.subtitle || "\u00a0"}</p>
         </Link>
         {product.collection ? (
           <a href={encodeSitePath(`/collection/${product.collection.slug}`)} className="tile-set-badge">

@@ -187,33 +187,4 @@ export async function getPriceBounds(): Promise<{ min: number; max: number } | n
   }
 }
 
-export function shopProductQuery(input: {
-  categorySlug?: string;
-  subcategorySlug?: string;
-  themeSlug?: string;
-  q?: string;
-  tag?: string;
-  sort?: string;
-  minPrice?: string;
-  maxPrice?: string;
-  page?: string;
-  craft?: string;
-  inStock?: string;
-  theme?: string;
-}): URLSearchParams {
-  const query = new URLSearchParams();
-  if (input.categorySlug) query.set("category", input.categorySlug);
-  if (input.subcategorySlug) query.set("subcategory", input.subcategorySlug);
-  if (input.themeSlug) query.set("theme", input.themeSlug);
-  if (input.theme) query.set("theme", input.theme);
-  if (input.q) query.set("q", input.q);
-  if (input.tag) query.set("tag", input.tag);
-  if (input.sort) query.set("sort", input.sort);
-  if (input.minPrice) query.set("minPrice", input.minPrice);
-  if (input.maxPrice) query.set("maxPrice", input.maxPrice);
-  if (input.craft) query.set("craft", input.craft);
-  if (input.inStock) query.set("inStock", input.inStock);
-  query.set("page", input.page || "1");
-  query.set("pageSize", "12");
-  return query;
-}
+export { shopProductQuery } from "./shop-query";
