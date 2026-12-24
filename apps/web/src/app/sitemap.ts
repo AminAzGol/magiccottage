@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { encodeSitePath } from "@magic-cottage/shared";
-import { getArticles, getCategories, getCollections, getProducts } from "@/lib/catalog";
-import { siteUrl } from "@/lib/seo";
+import { getArticles, getCategories, getCategoryTree, getCollections, getProducts, getThemes } from "@/lib/catalog";
+import { canonicalOrigin } from "@/lib/seo";
 
 export const revalidate = 3600;
 
@@ -24,24 +24,46 @@ async function productPaths(): Promise<string[]> {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const origin = siteUrl();
-  if (!origin) return [];
+  const origin = canonicalOrigin();
 
-  const [categories, collections, articles, products] = await Promise.all([
+  const [tree, flat, collections, articles, products, themes] = await Promise.all([
+    getCategoryTree(),
     getCategories(),
     getCollections(),
     getArticles(),
     productPaths(),
+    getThemes(),
   ]);
+
+  const types = (tree ?? []).filter((item) => item.isIndexable !== false && (item._count?.primaryProducts ?? item._count?.products ?? 1) > 0);
+  const subcategories = types.flatMap((type) =>
+    (type.children ?? [])
+      .filter((child) => child.isIndexable !== false && (child._count?.subcategoryProducts ?? child._count?.products ?? 1) > 0)
+      .map((child) => `/shop/${type.slug}/${child.slug}`),
+  );
+  const legacyLive = (flat ?? []).filter(
+    (item) => item.kind === "LEGACY_THEME" && item.isActive !== false && item.isIndexable !== false,
+  );
 
   return [
     loc(origin, "/"),
     loc(origin, "/shop"),
     loc(origin, "/about"),
     loc(origin, "/articles"),
-    ...(categories ?? []).map((item) => loc(origin, `/shop/${item.slug}`)),
-    ...(collections ?? []).map((item) => loc(origin, `/collection/${item.slug}`)),
+    ...types.map((item) => loc(origin, `/shop/${item.slug}`)),
+    ...subcategories.map((path) => loc(origin, path)),
+    ...legacyLive.map((item) => loc(origin, `/shop/${item.slug}`)),
+    ...(themes ?? [])
+      .filter((theme) => theme.isIndexable && (theme._count?.products ?? 1) > 0)
+      .map((theme) => loc(origin, `/theme/${theme.slug}`)),
+    ...(collections ?? [])
+      .filter((item) => item.isIndexable !== false && (item._count?.products ?? item.products?.length ?? 1) > 0)
+      .map((item) => loc(origin, `/collection/${item.slug}`)),
     ...(articles ?? []).map((item) => loc(origin, `/articles/${item.slug}`)),
-    ...products.map((path) => loc(origin, path)),
+    ...productPathsMapped(origin, products),
   ];
+}
+
+function productPathsMapped(origin: string, paths: string[]) {
+  return paths.map((path) => loc(origin, path));
 }

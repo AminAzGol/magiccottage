@@ -1,7 +1,18 @@
+import { notFound } from "next/navigation";
 import { ShopPage } from "@/views/ShopPage";
-import { getCategories, getCollections, getProducts, getTags, shopProductQuery } from "@/lib/catalog";
+import {
+  getCategories,
+  getCategory,
+  getCategoryTree,
+  getCollections,
+  getProducts,
+  getTags,
+  getThemes,
+  shopProductQuery,
+} from "@/lib/catalog";
+import { applyConfiguredRedirect, redirectSubcategoryAtWrongLevel } from "@/lib/catalog-redirect";
 import { redirectCanonicalShop } from "@/lib/canonical-slug";
-import { canonicalMetadata } from "@/lib/seo";
+import { listingMetadata } from "@/lib/seo";
 import { parseShopSearch } from "@/lib/shop-query";
 
 export const dynamic = "force-dynamic";
@@ -12,11 +23,18 @@ type PageProps = {
 };
 
 export async function generateMetadata({ params, searchParams }: PageProps) {
-  const { categorySlug } = redirectCanonicalShop(
-    (await params).categorySlug,
-    parseShopSearch(await searchParams),
-  );
-  return canonicalMetadata(categorySlug ? `/shop/${categorySlug}` : "/shop");
+  const search = parseShopSearch(await searchParams);
+  const { categorySlug } = redirectCanonicalShop((await params).categorySlug, search);
+  const category = categorySlug ? await getCategory(categorySlug) : null;
+  const products = categorySlug ? await getProducts(shopProductQuery({ ...search, categorySlug })) : null;
+  return listingMetadata({
+    path: categorySlug ? `/shop/${categorySlug}` : "/shop",
+    search,
+    title: category?.seoTitle || category?.name,
+    description: category?.seoDescription || category?.intro || category?.description || undefined,
+    indexable: category?.isIndexable !== false && category?.kind !== "LEGACY_THEME",
+    empty: (products?.items.length ?? 0) === 0,
+  });
 }
 
 export default async function Page({ params, searchParams }: PageProps) {
@@ -24,21 +42,32 @@ export default async function Page({ params, searchParams }: PageProps) {
   const resolved = redirectCanonicalShop(raw.categorySlug, parseShopSearch(await searchParams));
   const categorySlug = resolved.categorySlug;
   const search = resolved.search;
-  const [categories, tags, products, collections] = await Promise.all([
+  if (!categorySlug) notFound();
+  await applyConfiguredRedirect(`/shop/${categorySlug}`);
+  const category = await redirectSubcategoryAtWrongLevel(categorySlug);
+  if (!category) notFound();
+
+  const [categories, tree, tags, products, collections, themes] = await Promise.all([
     getCategories(),
+    getCategoryTree(),
     getTags(),
     getProducts(shopProductQuery({ ...search, categorySlug })),
     getCollections(),
+    getThemes(),
   ]);
+
+  const treeCategory = tree?.find((item) => item.slug === categorySlug) ?? category;
 
   return (
     <ShopPage
       categorySlug={categorySlug}
       search={search}
-      categories={categories ?? []}
+      categories={tree ?? categories ?? []}
       tags={tags ?? []}
       products={products}
       collections={collections ?? []}
+      category={treeCategory}
+      themes={themes ?? []}
     />
   );
 }

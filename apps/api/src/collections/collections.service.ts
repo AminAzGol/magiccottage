@@ -24,8 +24,11 @@ export class CollectionsService {
       name: string;
       description: string | null;
       discountPercent: number | null;
-      shelfId: string;
-      shelf: { id: string; slug: string; name: string };
+      shelfId: string | null;
+      isIndexable: boolean;
+      intro: string | null;
+      seoContent: string | null;
+      shelf: { id: string; slug: string; name: string } | null;
       gallery: GalleryJoin[];
       products: ProductRecord[];
     },
@@ -38,7 +41,7 @@ export class CollectionsService {
     const collectionPromos = promos
       .filter((promo) => isPromotionLive(promo))
       .filter(
-        (promo) => promo.collectionId === collection.id || promo.shelfId === collection.shelfId,
+        (promo) => promo.collectionId === collection.id || (collection.shelfId != null && promo.shelfId === collection.shelfId),
       )
       .map((promo) => ({ title: promo.title, percent: promo.percent, amountToman: promo.amountToman }));
     const bundle = computeSellPrice({
@@ -55,6 +58,10 @@ export class CollectionsService {
       media,
       imageUrl: coverUrl(media),
       discountPercent: collection.discountPercent,
+      isIndexable: collection.isIndexable,
+      intro: collection.intro || collection.description,
+      seoContent: collection.seoContent,
+      shelfId: collection.shelfId,
       shelf: collection.shelf,
       products: presented,
       bundleAvailable,
@@ -80,7 +87,14 @@ export class CollectionsService {
       this.promos(),
     ]);
     return collections.map((collection) =>
-      this.present({ ...collection, products: collection.products as unknown as ProductRecord[] }, promos),
+      this.present(
+        {
+          ...collection,
+          shelf: collection.shelf,
+          products: collection.products as unknown as ProductRecord[],
+        },
+        promos,
+      ),
     );
   }
 

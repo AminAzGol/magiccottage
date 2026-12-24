@@ -22,6 +22,8 @@ async function main() {
   await prisma.productMedia.deleteMany();
   await prisma.collectionMedia.deleteMany();
   await prisma.shelfMedia.deleteMany();
+  await prisma.themeMedia.deleteMany();
+  await prisma.themeShelfLink.deleteMany();
   await prisma.media.deleteMany();
   await prisma.productPiece.deleteMany();
   await prisma.productSku.deleteMany();
@@ -32,6 +34,8 @@ async function main() {
   await prisma.promotion.deleteMany();
   await prisma.collection.deleteMany();
   await prisma.tag.deleteMany();
+  await prisma.theme.deleteMany();
+  await prisma.urlRedirect.deleteMany();
   await prisma.shelf.deleteMany();
   await prisma.shippingMethod.deleteMany();
   await prisma.oauthAuthorizationCode.deleteMany();
@@ -133,6 +137,64 @@ async function main() {
     }),
   ]);
 
+  await prisma.shelf.updateMany({
+    where: { id: { in: [tea.id, cocoaCat.id, vessels.id, candles.id, preserves.id, herbs.id] } },
+    data: { kind: "LEGACY_THEME", isIndexable: false, showInNav: false },
+  });
+
+  const productTypes = await Promise.all(
+    [
+      { slug: "mugs", name: "ماگ", sortOrder: 1, isIndexable: true },
+      { slug: "cups-and-shots", name: "فنجان و شات", sortOrder: 2, isIndexable: true },
+      { slug: "teapots-and-sets", name: "قوری و ست", sortOrder: 3, isIndexable: true },
+      { slug: "incense-and-candle-holders", name: "عودسوز و جاشمعی", sortOrder: 4, isIndexable: true },
+      { slug: "figurines", name: "مجسمه", sortOrder: 5, isIndexable: false },
+      { slug: "planters", name: "گلدان", sortOrder: 6, isIndexable: false },
+      { slug: "jewelry", name: "زیورآلات", sortOrder: 7, isIndexable: false },
+      { slug: "accessories", name: "اکسسوری", sortOrder: 8, isIndexable: false },
+    ].map((type) =>
+      prisma.shelf.create({
+        data: { ...type, kind: "PRODUCT_TYPE", isActive: true, showInNav: true },
+      }),
+    ),
+  );
+  const typeBySlug = Object.fromEntries(productTypes.map((row) => [row.slug, row]));
+  const mugs = typeBySlug.mugs;
+
+  const mugSubs = await Promise.all(
+    [
+      { slug: "harry-potter", name: "هری پاتر", sortOrder: 1 },
+      { slug: "halloween", name: "هالووین", sortOrder: 2 },
+      { slug: "anime", name: "انیمه", sortOrder: 3 },
+      { slug: "christmas", name: "کریسمس", sortOrder: 4 },
+      { slug: "movies-games", name: "فیلم و بازی", sortOrder: 5 },
+      { slug: "fantasy-nature", name: "فانتزی و طبیعت", sortOrder: 6 },
+    ].map((sub) =>
+      prisma.shelf.create({
+        data: { ...sub, kind: "SUBCATEGORY", parentId: mugs.id, isActive: true, isIndexable: true, showInNav: true },
+      }),
+    ),
+  );
+  const subBySlug = Object.fromEntries(mugSubs.map((row) => [row.slug, row]));
+
+  const themes = await Promise.all(
+    [
+      { slug: "harry-potter", name: "هری پاتر", kind: "FANDOM" as const, sortOrder: 1 },
+      { slug: "halloween-gothic", name: "هالووین و گوتیک", kind: "OCCASION" as const, sortOrder: 2 },
+      { slug: "anime-ghibli", name: "انیمه و جیبلی", kind: "FANDOM" as const, sortOrder: 3 },
+      { slug: "cottagecore-nature", name: "کلبه و طبیعت", kind: "STYLE" as const, sortOrder: 4 },
+      { slug: "movies-games", name: "فیلم و بازی", kind: "FANDOM" as const, sortOrder: 5 },
+      { slug: "christmas", name: "کریسمس", kind: "OCCASION" as const, sortOrder: 6 },
+      { slug: "gift-ideas", name: "ایده هدیه", kind: "PURPOSE" as const, sortOrder: 7 },
+      { slug: "unique-collectibles", name: "کلکسیونی خاص", kind: "PURPOSE" as const, sortOrder: 8 },
+    ].map((theme) =>
+      prisma.theme.create({
+        data: { ...theme, isActive: true, isIndexable: false, showInNav: true },
+      }),
+    ),
+  );
+  const themeBySlug = Object.fromEntries(themes.map((row) => [row.slug, row]));
+
   const enchanted = await prisma.collection.create({
     data: {
       slug: "enchanted",
@@ -140,7 +202,7 @@ async function main() {
       description: "سفال‌های دست‌ساز کارگاه کلبه؛ خرید کل مجموعه با تخفیف.",
       discountPercent: 15,
       sortOrder: 1,
-      shelfId: vessels.id,
+      shelfId: mugs.id,
       gallery: { create: [{ mediaId: rabbitMedia, sortOrder: 0 }] },
     },
   });
@@ -175,6 +237,7 @@ async function main() {
       priceToman: 890_000,
       kind: "VARIANT",
       isFeatured: true,
+      craftStyle: "HAND_PAINTED",
       shelves: { connect: [{ id: vessels.id }] },
       collections: { connect: [{ id: enchanted.id }] },
       tags: { connect: [{ id: rare.id }, { id: cozy.id }] },
@@ -455,6 +518,54 @@ async function main() {
   const password = process.env.ADMIN_PASSWORD ?? "cottage123";
   await prisma.adminUser.create({
     data: { username, passwordHash: await argon2.hash(password) },
+  });
+
+  const assignments: Record<string, { primary: string; subcategory?: string; themes: string[] }> = {
+    "rabbit-mug": { primary: "mugs", subcategory: "fantasy-nature", themes: ["cottagecore-nature", "harry-potter"] },
+    "stoneware-bowl": { primary: "mugs", subcategory: "fantasy-nature", themes: ["cottagecore-nature"] },
+    "hearth-candle": { primary: "incense-and-candle-holders", themes: ["halloween-gothic"] },
+    "midnight-cocoa": { primary: "accessories", themes: ["cottagecore-nature"] },
+    "felix-brew": { primary: "accessories", themes: ["harry-potter"] },
+    "lavender-bundles": { primary: "accessories", themes: ["cottagecore-nature"] },
+    "forest-chamomile": { primary: "accessories", themes: ["harry-potter", "cottagecore-nature"] },
+    "library-incense": { primary: "incense-and-candle-holders", themes: ["halloween-gothic"] },
+    "wildflower-honey": { primary: "accessories", themes: ["cottagecore-nature"] },
+    "rose-jam": { primary: "accessories", themes: ["christmas"] },
+    "moon-tea": { primary: "accessories", themes: ["harry-potter"] },
+    "spice-cocoa-bark": { primary: "accessories", themes: ["cottagecore-nature"] },
+  };
+
+  const seeded = await prisma.product.findMany({ select: { id: true, slug: true } });
+  for (const product of seeded) {
+    const row = assignments[product.slug];
+    if (!row) continue;
+    const primary = typeBySlug[row.primary];
+    const subcategory = row.subcategory ? subBySlug[row.subcategory] : undefined;
+    await prisma.product.update({
+      where: { id: product.id },
+      data: {
+        primaryShelfId: primary.id,
+        subcategoryId: subcategory?.id ?? null,
+        themes: { connect: row.themes.map((slug) => ({ id: themeBySlug[slug].id })) },
+        shelves: { connect: [{ id: primary.id }, ...(subcategory ? [{ id: subcategory.id }] : [])] },
+      },
+    });
+  }
+
+  await prisma.theme.update({
+    where: { id: themeBySlug["cottagecore-nature"].id },
+    data: { isIndexable: true, intro: "سفال و اکسوری کلبه با حال‌وهوای طبیعت و باغ." },
+  });
+  await prisma.shelf.update({
+    where: { id: mugs.id },
+    data: {
+      intro: "ماگ‌های سرامیکی دست‌ساز کلبه برای چای، قهوه و یادگاری. هر قطعه لعاب و نقش خودش را دارد.",
+      seoContent: "ماگ دست‌ساز را با توجه به حجم، لعاب و کاربرد انتخاب کنید. برای هدیه، ست هماهنگ را هم ببینید.",
+    },
+  });
+  await prisma.shelf.update({
+    where: { id: subBySlug["fantasy-nature"].id },
+    data: { intro: "ماگ‌های فانتزی و طبیعت با نقش گیاه، جانور و جنگل." },
   });
 
   console.log("Seed complete. Admin:", username, "variant product:", rabbitMug.slug);

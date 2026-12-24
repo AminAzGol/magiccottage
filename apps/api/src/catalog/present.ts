@@ -53,7 +53,11 @@ export type ProductRecord = {
   isFeatured: boolean;
   isActive: boolean;
   shelves: { id: string; slug: string; name: string }[];
-  collections: { id: string; slug: string; name: string }[];
+  primaryShelf?: { id: string; slug: string; name: string } | null;
+  subcategory?: { id: string; slug: string; name: string; parent?: { slug: string } | null } | null;
+  themes?: { id: string; slug: string; name: string; isIndexable?: boolean; isActive?: boolean }[];
+  craftStyle?: "SCULPTED" | "HAND_PAINTED" | null;
+  collections: { id: string; slug: string; name: string; isActive?: boolean; _count?: { products: number } }[];
   gallery: GalleryJoin[];
   tags: { id: string; slug: string; name: string }[];
   options: Option[];
@@ -64,7 +68,18 @@ export type ProductRecord = {
 export const productCatalogInclude = {
   origin: { select: { name: true } },
   shelves: { select: { id: true, slug: true, name: true } },
-  collections: { select: { id: true, slug: true, name: true } },
+  primaryShelf: { select: { id: true, slug: true, name: true } },
+  subcategory: { select: { id: true, slug: true, name: true, parent: { select: { slug: true } } } },
+  themes: { select: { id: true, slug: true, name: true, isIndexable: true, isActive: true } },
+  collections: {
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      isActive: true,
+      _count: { select: { products: { where: { isActive: true } } } },
+    },
+  },
   gallery: galleryInclude,
   tags: { select: { id: true, slug: true, name: true } },
   options: {
@@ -80,10 +95,11 @@ export function livePromos(rows: PromoRow[], now = new Date()): PromoRow[] {
 }
 
 export function inheritedPromos(
-  product: { shelves: { id: string }[]; collections: { id: string }[] },
+  product: { shelves: { id: string }[]; collections: { id: string }[]; primaryShelf?: { id: string } | null },
   promos: PromoRow[],
 ): PromoInput[] {
   const shelfIds = new Set(product.shelves.map((shelf) => shelf.id));
+  if (product.primaryShelf?.id) shelfIds.add(product.primaryShelf.id);
   const collectionIds = new Set(product.collections.map((collection) => collection.id));
   return livePromos(promos)
     .filter(
@@ -132,6 +148,13 @@ export function presentProduct(product: ProductRecord, promos: PromoRow[]) {
   });
   const { stock, soldOut } = availability(product);
   const media = presentMedia(product.gallery);
+  const activeCollections = product.collections.filter((collection) => collection.isActive !== false);
+  const matching =
+    activeCollections.find((collection) => {
+      const count = collection._count?.products ?? 0;
+      return count >= 3 && count <= 7;
+    }) ?? null;
+  const primary = product.primaryShelf ?? product.shelves[0] ?? null;
   return {
     id: product.id,
     slug: product.slug,
@@ -154,9 +177,20 @@ export function presentProduct(product: ProductRecord, promos: PromoRow[]) {
     stock,
     soldOut,
     shelves: product.shelves,
-    collections: product.collections,
-    shelf: product.shelves[0] ?? null,
-    collection: product.collections[0] ?? null,
+    collections: activeCollections.map(({ id, slug, name }) => ({ id, slug, name })),
+    primaryShelf: product.primaryShelf ?? null,
+    subcategory: product.subcategory
+      ? {
+          id: product.subcategory.id,
+          slug: product.subcategory.slug,
+          name: product.subcategory.name,
+          parentSlug: product.subcategory.parent?.slug ?? null,
+        }
+      : null,
+    themes: (product.themes ?? []).map(({ id, slug, name, isIndexable }) => ({ id, slug, name, isIndexable })),
+    craftStyle: product.craftStyle ?? null,
+    shelf: primary,
+    collection: matching ? { id: matching.id, slug: matching.slug, name: matching.name } : null,
     media,
     images: media,
     imageUrl: coverUrl(media),

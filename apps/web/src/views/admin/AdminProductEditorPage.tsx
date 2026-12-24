@@ -7,10 +7,13 @@ import { useRouter } from "next/navigation";
 import {
   PRODUCT_INVENTORY_LABELS,
   PRODUCT_KINDS,
+  CRAFT_STYLES,
+  CRAFT_STYLE_LABELS,
   applyDiscount,
   formatNumberFa,
   formatToman,
   normalizeSlug,
+  type CraftStyle,
   type ProductKind,
 } from "@magic-cottage/shared";
 import { api, ApiError } from "../../lib/api";
@@ -20,7 +23,7 @@ import { MoneyField } from "../../components/admin/MoneyField";
 import { RequiredMark } from "../../components/admin/RequiredMark";
 import { CheckIcon, PlusIcon } from "../../components/Icons";
 import { type MediaItem } from "../../lib/media";
-import type { Category, Tag } from "../../lib/types";
+import type { Category, Tag, ThemeCard } from "../../lib/types";
 
 type AdminSku = {
   id: string;
@@ -51,6 +54,12 @@ type AdminProduct = {
   isActive: boolean;
   shelves: { id: string; name: string }[];
   collections: { id: string; name: string }[];
+  primaryShelf?: { id: string } | null;
+  primaryShelfId?: string | null;
+  subcategory?: { id: string } | null;
+  subcategoryId?: string | null;
+  themes?: { id: string }[];
+  craftStyle?: CraftStyle | null;
   images: MediaItem[];
   media?: MediaItem[];
   tags: { id: string; name: string }[];
@@ -79,6 +88,10 @@ type FormState = {
   isFeatured: boolean;
   isActive: boolean;
   shelfIds: string[];
+  primaryShelfId: string;
+  subcategoryId: string;
+  themeIds: string[];
+  craftStyle: "" | CraftStyle;
   collectionIds: string[];
   tagNames: string[];
   stock: number;
@@ -106,6 +119,10 @@ const empty: FormState = {
   isFeatured: false,
   isActive: true,
   shelfIds: [],
+  primaryShelfId: "",
+  subcategoryId: "",
+  themeIds: [],
+  craftStyle: "",
   collectionIds: [],
   tagNames: [],
   stock: 0,
@@ -169,6 +186,10 @@ function formFromProduct(product: AdminProduct, slug = product.slug): FormState 
     isFeatured: product.isFeatured,
     isActive: product.isActive,
     shelfIds: product.shelves.map((shelf) => shelf.id),
+    primaryShelfId: product.primaryShelf?.id ?? product.primaryShelfId ?? "",
+    subcategoryId: product.subcategory?.id ?? product.subcategoryId ?? "",
+    themeIds: product.themes?.map((theme) => theme.id) ?? [],
+    craftStyle: product.craftStyle ?? "",
     collectionIds: product.collections.map((collection) => collection.id),
     tagNames: product.tags.map((tag) => tag.name),
     stock: product.skus[0]?.stock ?? 0,
@@ -222,6 +243,7 @@ export function AdminProductEditorPage({
     queryFn: () => api<{ id: string; name: string }[]>("/admin/origins"),
   });
   const tags = useQuery({ queryKey: ["admin", "tags"], queryFn: () => api<Tag[]>("/admin/tags") });
+  const themes = useQuery({ queryKey: ["admin", "themes"], queryFn: () => api<ThemeCard[]>("/admin/themes") });
 
   useEffect(() => {
     if (!product.data) return;
@@ -289,6 +311,10 @@ export function AdminProductEditorPage({
         isFeatured: form.isFeatured,
         isActive: form.isActive,
         shelfIds: form.shelfIds,
+        primaryShelfId: form.primaryShelfId || null,
+        subcategoryId: form.subcategoryId || null,
+        themeIds: form.themeIds,
+        craftStyle: form.craftStyle || null,
         collectionIds: form.collectionIds,
         tagNames: form.tagNames,
         stock: form.kind === "STANDARD" && !parsedOptions.length ? Number(form.stock) : undefined,
@@ -407,8 +433,66 @@ export function AdminProductEditorPage({
             </span>
             <input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required />
           </label>
+          <label className="admin-field">
+            نوع اصلی محصول
+            <select
+              value={form.primaryShelfId}
+              onChange={(event) => setForm({ ...form, primaryShelfId: event.target.value, subcategoryId: "" })}
+              required={form.isActive}
+            >
+              <option value="">انتخاب نوع محصول</option>
+              {(shelves.data ?? [])
+                .filter((shelf) => (shelf.kind ?? "PRODUCT_TYPE") === "PRODUCT_TYPE")
+                .map((shelf) => (
+                  <option key={shelf.id} value={shelf.id}>
+                    {shelf.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label className="admin-field">
+            زیردسته
+            <select
+              value={form.subcategoryId}
+              onChange={(event) => setForm({ ...form, subcategoryId: event.target.value })}
+              disabled={!form.primaryShelfId}
+            >
+              <option value="">بدون زیردسته</option>
+              {(shelves.data ?? [])
+                .filter((shelf) => shelf.kind === "SUBCATEGORY" && shelf.parentId === form.primaryShelfId)
+                .map((shelf) => (
+                  <option key={shelf.id} value={shelf.id}>
+                    {shelf.name}
+                  </option>
+                ))}
+            </select>
+          </label>
           <div className="admin-field">
-            قفسه
+            تم‌ها
+            <AdminSearchPick
+              multiple
+              options={(themes.data ?? []).map((theme) => ({ value: theme.id, label: theme.name, keywords: theme.slug }))}
+              values={form.themeIds}
+              onChange={(themeIds) => setForm({ ...form, themeIds })}
+              placeholder="انتخاب تم"
+            />
+          </div>
+          <label className="admin-field">
+            سبک ساخت
+            <select
+              value={form.craftStyle}
+              onChange={(event) => setForm({ ...form, craftStyle: event.target.value as FormState["craftStyle"] })}
+            >
+              <option value="">نامشخص</option>
+              {CRAFT_STYLES.map((style) => (
+                <option key={style} value={style}>
+                  {CRAFT_STYLE_LABELS[style]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="admin-field">
+            قفسهٔ سازگار (قدیمی)
             <AdminSearchPick
               multiple
               options={(shelves.data ?? []).map((shelf) => ({
@@ -422,7 +506,7 @@ export function AdminProductEditorPage({
             />
           </div>
           <div className="admin-field">
-            مجموعه
+            ست هماهنگ / مجموعه
             <AdminSearchPick
               multiple
               options={(collections.data ?? []).map((collection) => ({

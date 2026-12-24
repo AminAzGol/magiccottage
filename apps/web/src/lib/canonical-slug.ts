@@ -20,18 +20,22 @@ export function redirectCanonicalSlug(basePath: string, slug: string): string {
 }
 
 /** Send a non-canonical shelf slug or tag query to the stored form. */
-export function redirectCanonicalShop(categorySlug: string | undefined, search: ShopSearch) {
+export function redirectCanonicalShop(categorySlug: string | undefined, search: ShopSearch, subSlug?: string) {
   const decodedCategory = categorySlug ? decodeOnce(categorySlug) : undefined;
+  const decodedSub = subSlug ? decodeOnce(subSlug) : undefined;
   const decodedTag = decodeOnce(search.tag);
   const canonicalCategory = decodedCategory ? normalizeSlug(decodedCategory) : "";
+  const canonicalSub = decodedSub ? normalizeSlug(decodedSub) : "";
   const canonicalTag = decodedTag ? normalizeSlug(decodedTag) : "";
   const categoryChanged = Boolean(decodedCategory && canonicalCategory && canonicalCategory !== decodedCategory);
+  const subChanged = Boolean(decodedSub && canonicalSub && canonicalSub !== decodedSub);
   const tagChanged = canonicalTag !== decodedTag;
   const nextCategory = categoryChanged ? canonicalCategory : decodedCategory;
+  const nextSub = subChanged ? canonicalSub : decodedSub;
   const nextSearch = tagChanged ? { ...search, tag: canonicalTag } : search;
-  if (categoryChanged || tagChanged) {
-    const path = nextCategory ? `/shop/${nextCategory}` : "/shop";
+  if (categoryChanged || subChanged || tagChanged) {
+    const path = nextCategory ? (nextSub ? `/shop/${nextCategory}/${nextSub}` : `/shop/${nextCategory}`) : "/shop";
     permanentRedirect(shopHref(path, nextSearch));
   }
-  return { categorySlug: nextCategory, search: nextSearch };
+  return { categorySlug: nextCategory, subcategorySlug: nextSub, search: nextSearch };
 }

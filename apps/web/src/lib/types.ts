@@ -1,4 +1,4 @@
-import type { ProductKind } from "@magic-cottage/shared";
+import type { CraftStyle, ProductKind, ShelfKind, ThemeKind } from "@magic-cottage/shared";
 import type { MediaItem } from "./media";
 
 export type PromoBadge = {
@@ -33,6 +33,10 @@ export type ProductCard = {
   collection: { id: string; slug: string; name: string } | null;
   shelves?: { id: string; slug: string; name: string }[];
   collections?: { id: string; slug: string; name: string }[];
+  primaryShelf?: { id: string; slug: string; name: string } | null;
+  subcategory?: { id: string; slug: string; name: string; parentSlug?: string | null } | null;
+  themes?: { id: string; slug: string; name: string; isIndexable?: boolean }[];
+  craftStyle?: CraftStyle | null;
   media?: MediaItem[];
   images: MediaItem[];
   imageUrl?: string | null;
@@ -50,15 +54,52 @@ export type ProductCard = {
   }[];
 };
 
+export type FaqItem = { question: string; answer: string };
+
 export type Category = {
   id: string;
   slug: string;
   name: string;
   description: string | null;
   sortOrder: number;
+  kind?: ShelfKind;
+  parentId?: string | null;
+  parent?: { id?: string; slug: string; name: string } | null;
+  isActive?: boolean;
+  isIndexable?: boolean;
+  showInNav?: boolean;
+  intro?: string | null;
+  seoContent?: string | null;
+  faq?: FaqItem[] | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  children?: Category[];
+  collections?: { id: string; slug: string; name: string; isIndexable?: boolean }[];
+  themes?: { id: string; slug: string; name: string; isIndexable?: boolean; showInNav?: boolean }[];
   media?: MediaItem[];
   imageUrl?: string | null;
-  _count?: { products: number; collections?: number };
+  _count?: { products: number; primaryProducts?: number; subcategoryProducts?: number; collections?: number; children?: number };
+};
+
+export type ThemeCard = {
+  id: string;
+  slug: string;
+  name: string;
+  kind: ThemeKind;
+  intro?: string | null;
+  seoContent?: string | null;
+  faq?: FaqItem[] | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  sortOrder: number;
+  isActive?: boolean;
+  isIndexable?: boolean;
+  showInNav?: boolean;
+  media?: MediaItem[];
+  imageUrl?: string | null;
+  shelves?: { id: string; slug: string; name: string; kind?: ShelfKind; parent?: { slug: string; name: string } | null }[];
+  collections?: { id: string; slug: string; name: string; isIndexable?: boolean }[];
+  _count?: { products: number };
 };
 
 export type CollectionCard = {
@@ -70,7 +111,12 @@ export type CollectionCard = {
   imageUrl: string | null;
   discountPercent: number | null;
   bundleAvailable?: boolean;
-  shelf: { id: string; slug: string; name: string };
+  isIndexable?: boolean;
+  intro?: string | null;
+  seoContent?: string | null;
+  shelfId?: string | null;
+  shelf: { id: string; slug: string; name: string } | null;
+  products?: ProductCard[];
   _count?: { products: number };
 };
 

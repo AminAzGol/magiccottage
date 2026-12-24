@@ -10,12 +10,16 @@ import {
   validationError,
   type FieldIssue,
 } from "./validation";
+import { inferPrimaryShelfId, productTaxonomyIssues } from "./taxonomy";
 
 type Tx = PrismaClient | Prisma.TransactionClient;
 
 export const productWriteInclude = {
   origin: true,
   shelves: true,
+  primaryShelf: true,
+  subcategory: true,
+  themes: true,
   collections: true,
   gallery: galleryInclude,
   tags: true,
@@ -95,8 +99,9 @@ export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?:
     if (!existing) throw new NotFoundException("کالا پیدا نشد");
   }
 
-  const shelfIds = dedupe(dto.shelfIds);
+  let shelfIds = dedupe(dto.shelfIds);
   const collectionIds = dedupe(dto.collectionIds);
+  const themeIds = dto.themeIds ? dedupe(dto.themeIds) : undefined;
   const issues: FieldIssue[] = productInventoryIssues(dto).map((issue) => ({
     field: issue.path.split(".").filter((part) => !/^\d+$/.test(part)).pop() ?? issue.path,
     path: issue.path,
@@ -122,6 +127,29 @@ export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?:
     "یکی از مجموعه‌ها پیدا نشد",
   );
   if (collectionIssue) issues.push(collectionIssue);
+
+  const shelfRows = shelfIds.length
+    ? await tx.shelf.findMany({
+        where: { id: { in: shelfIds } },
+        select: { id: true, kind: true, parentId: true },
+      })
+    : [];
+  let primaryShelfId = dto.primaryShelfId === undefined ? inferPrimaryShelfId(shelfRows) : dto.primaryShelfId;
+  const subcategoryId = dto.subcategoryId === undefined ? null : dto.subcategoryId;
+  if (!primaryShelfId && subcategoryId) {
+    const sub = await tx.shelf.findUnique({ where: { id: subcategoryId }, select: { parentId: true } });
+    primaryShelfId = sub?.parentId ?? null;
+  }
+  if (primaryShelfId && !shelfIds.includes(primaryShelfId)) shelfIds = [...shelfIds, primaryShelfId];
+  if (subcategoryId && !shelfIds.includes(subcategoryId)) shelfIds = [...shelfIds, subcategoryId];
+  issues.push(
+    ...(await productTaxonomyIssues(tx, {
+      primaryShelfId,
+      subcategoryId,
+      themeIds,
+      isActive: dto.isActive,
+    })),
+  );
   if (!dto.tagNames && dto.tagIds?.length) {
     const tagIssue = await missingIdsIssue(
       (ids) => tx.tag.count({ where: { id: { in: ids } } }),
@@ -176,6 +204,16 @@ export async function writeProduct(tx: Tx, dto: UpsertProductInput, existingId?:
     uniqueAvailable: dto.kind === "UNIQUE" ? dto.uniqueAvailable : true,
     isFeatured: dto.isFeatured,
     isActive: dto.isActive,
+    craftStyle: dto.craftStyle === undefined ? undefined : dto.craftStyle,
+    primaryShelf: primaryShelfId ? { connect: { id: primaryShelfId } } : existingId ? { disconnect: true } : undefined,
+    subcategory: subcategoryId ? { connect: { id: subcategoryId } } : existingId ? { disconnect: true } : undefined,
+    themes: themeIds
+      ? existingId
+        ? { set: themeIds.map((id) => ({ id })) }
+        : themeIds.length
+          ? { connect: themeIds.map((id) => ({ id })) }
+          : undefined
+      : undefined,
     shelves: existingId
       ? { set: shelfIds.map((id) => ({ id })) }
       : shelfIds.length

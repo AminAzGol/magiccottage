@@ -3,6 +3,7 @@ import { Prisma } from "../generated/prisma/client.js";
 import { normalizeSlug, ProductQuery, toLatinDigits, toPersianDigits } from "@magic-cottage/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { presentProduct, productCatalogInclude, type ProductRecord, type PromoRow } from "../catalog/present";
+import { craftStyleFromQuery, inStockWhere } from "../catalog/taxonomy";
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -35,8 +36,25 @@ export class ProductsService {
         where.OR = UUID.test(latin) ? [...textSearch, { id: latin }] : textSearch;
       }
     }
-    if (query.category) where.shelves = { some: { slug: query.category } };
+    const and: Prisma.ProductWhereInput[] = [];
+    if (query.category) {
+      and.push({
+        OR: [
+          { primaryShelf: { slug: query.category } },
+          { subcategory: { slug: query.category } },
+          { subcategory: { parent: { slug: query.category } } },
+          { shelves: { some: { slug: query.category } } },
+        ],
+      });
+    }
+    if (query.subcategory) and.push({ subcategory: { slug: query.subcategory } });
+    if (query.theme) and.push({ themes: { some: { slug: query.theme } } });
+    if (query.collection) and.push({ collections: { some: { slug: query.collection, isActive: true } } });
+    const craftStyle = craftStyleFromQuery(query.craft);
+    if (craftStyle) and.push({ craftStyle });
+    if (query.inStock) and.push(inStockWhere());
     if (query.tag) where.tags = { some: { slug: query.tag } };
+    if (and.length) where.AND = and;
     if (query.featured) where.isFeatured = true;
     if (query.ids) {
       where.id = { in: query.ids.split(",").map((id) => id.trim()).filter(Boolean) };
@@ -110,13 +128,16 @@ export class ProductsService {
     const key = normalizeSlug(slug) || slug;
     const current = await this.prisma.product.findFirst({
       where: { slug: key, isActive: true },
-      select: { id: true, shelves: { select: { id: true } } },
+      select: { id: true, primaryShelfId: true, subcategoryId: true, shelves: { select: { id: true } } },
     });
     if (!current) return [];
-    const shelfIds = current.shelves.map((shelf) => shelf.id);
-    const relatedWhere: Prisma.ProductWhereInput = shelfIds.length
-      ? { isActive: true, shelves: { some: { id: { in: shelfIds } } }, id: { not: current.id } }
-      : { isActive: true, id: { not: current.id } };
+    const relatedWhere: Prisma.ProductWhereInput = current.subcategoryId
+      ? { isActive: true, subcategoryId: current.subcategoryId, id: { not: current.id } }
+      : current.primaryShelfId
+        ? { isActive: true, primaryShelfId: current.primaryShelfId, id: { not: current.id } }
+        : current.shelves.length
+          ? { isActive: true, shelves: { some: { id: { in: current.shelves.map((shelf) => shelf.id) } } }, id: { not: current.id } }
+          : { isActive: true, id: { not: current.id } };
     const [rows, promos] = await Promise.all([
       this.prisma.product.findMany({
         where: relatedWhere,

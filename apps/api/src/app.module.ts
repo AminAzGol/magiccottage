@@ -2,6 +2,8 @@ import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { PrismaModule } from "./prisma/prisma.module";
 import { CategoriesModule } from "./categories/categories.module";
+import { ThemesModule } from "./themes/themes.module";
+import { RedirectsModule } from "./redirects/redirects.module";
 import { ProductsModule } from "./products/products.module";
 import { ShippingModule } from "./shipping/shipping.module";
 import { OrdersModule } from "./orders/orders.module";
@@ -29,6 +31,8 @@ import { McpModule } from "./mcp/mcp.module";
     NotificationsModule,
     CustomersModule,
     CategoriesModule,
+    ThemesModule,
+    RedirectsModule,
     CollectionsModule,
     ArticlesModule,
     ProductsModule,

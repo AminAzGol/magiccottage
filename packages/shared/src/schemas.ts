@@ -10,6 +10,10 @@ import {
   PRODUCT_KINDS,
   PRODUCT_SORTS,
   SMS_AUDIT_STATUSES,
+  SHELF_KINDS,
+  THEME_KINDS,
+  CRAFT_STYLES,
+  CRAFT_QUERY_VALUES,
 } from "./constants";
 import { normalizeIranianMobile, toLatinDigits } from "./format";
 import { normalizeSlug, SLUG_PATTERN } from "./slug";
@@ -141,9 +145,20 @@ const optionalInt = z.preprocess((v) => {
   return Number.isFinite(n) ? n : v;
 }, z.number().int().optional());
 
+const optionalBool = z.preprocess((v) => {
+  if (v === "true" || v === true || v === "1" || v === 1) return true;
+  if (v === "false" || v === false || v === "0" || v === 0) return false;
+  return undefined;
+}, z.boolean().optional());
+
 export const productQuerySchema = z.object({
   q: optionalString,
   category: optionalSlug,
+  subcategory: optionalSlug,
+  theme: optionalSlug,
+  collection: optionalSlug,
+  craft: z.preprocess((v) => (v === "" || v === undefined || v === null ? undefined : v), z.enum(CRAFT_QUERY_VALUES).optional()),
+  inStock: optionalBool,
   tag: optionalSlug,
   minPrice: optionalInt,
   maxPrice: optionalInt,
@@ -152,11 +167,7 @@ export const productQuerySchema = z.object({
   pageSize: z
     .preprocess((v) => (v === undefined ? 12 : Number(v)), z.number().int().min(1).max(48))
     .default(12),
-  featured: z.preprocess((v) => {
-    if (v === "true" || v === true) return true;
-    if (v === "false" || v === false) return false;
-    return undefined;
-  }, z.boolean().optional()),
+  featured: optionalBool,
   ids: optionalString,
 });
 
@@ -206,12 +217,32 @@ const slugField = z
 
 const mediaIdsField = z.array(z.string().uuid()).optional();
 
+const faqItemSchema = z.object({
+  question: z.string().trim().min(1).max(200),
+  answer: z.string().trim().min(1).max(2000),
+});
+
+const optionalFaq = z.array(faqItemSchema).max(20).nullable().optional();
+const optionalLongText = z.string().trim().max(20_000).nullable().optional();
+const optionalSeoTitle = z.string().trim().max(120).nullable().optional();
+const optionalSeoDescription = z.string().trim().max(320).nullable().optional();
+
 export const upsertCategorySchema = z.object({
   slug: slugField,
   name: z.string().trim().min(1).max(80),
   description: z.string().trim().max(2000).optional(),
   sortOrder: z.number().int().min(0).max(100_000, BIG_NUMBER).default(0),
   mediaIds: mediaIdsField,
+  kind: z.enum(SHELF_KINDS).optional(),
+  parentId: z.string().uuid().nullable().optional(),
+  isActive: z.boolean().optional(),
+  isIndexable: z.boolean().optional(),
+  showInNav: z.boolean().optional(),
+  intro: optionalLongText,
+  seoContent: optionalLongText,
+  faq: optionalFaq,
+  seoTitle: optionalSeoTitle,
+  seoDescription: optionalSeoDescription,
 });
 
 export type UpsertCategoryInput = z.infer<typeof upsertCategorySchema>;
@@ -223,10 +254,50 @@ export const upsertCollectionSchema = z.object({
   discountPercent: z.number().int().min(0).max(90).nullable().optional(),
   sortOrder: z.number().int().min(0).max(100_000, BIG_NUMBER).default(0),
   isActive: z.boolean().default(true),
-  shelfId: z.string().uuid("قفسه را انتخاب کنید"),
+  isIndexable: z.boolean().optional(),
+  intro: optionalLongText,
+  seoContent: optionalLongText,
+  shelfId: z.string().uuid("قفسه را انتخاب کنید").nullable().optional(),
   productIds: z.array(z.string().uuid()).optional(),
   mediaIds: mediaIdsField,
 });
+
+export const upsertThemeSchema = z.object({
+  slug: slugField,
+  name: z.string().trim().min(1).max(80),
+  kind: z.enum(THEME_KINDS).optional(),
+  intro: optionalLongText,
+  seoContent: optionalLongText,
+  faq: optionalFaq,
+  seoTitle: optionalSeoTitle,
+  seoDescription: optionalSeoDescription,
+  sortOrder: z.number().int().min(0).max(100_000, BIG_NUMBER).default(0),
+  isActive: z.boolean().optional(),
+  isIndexable: z.boolean().optional(),
+  showInNav: z.boolean().optional(),
+  productIds: z.array(z.string().uuid()).optional(),
+  shelfIds: z.array(z.string().uuid()).optional(),
+  mediaIds: mediaIdsField,
+});
+
+export type UpsertThemeInput = z.infer<typeof upsertThemeSchema>;
+
+const sitePathField = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .refine((value) => value.startsWith("/") && !value.startsWith("//") && !value.includes("://"), "مسیر باید با / شروع شود");
+
+export const upsertRedirectSchema = z.object({
+  sourcePath: sitePathField,
+  targetPath: sitePathField,
+  statusCode: z.union([z.literal(301), z.literal(302), z.literal(308)]).optional(),
+  isActive: z.boolean().optional(),
+  note: z.string().trim().max(400).nullable().optional(),
+});
+
+export type UpsertRedirectInput = z.infer<typeof upsertRedirectSchema>;
 
 export type UpsertCollectionInput = z.infer<typeof upsertCollectionSchema>;
 
@@ -386,6 +457,10 @@ export const upsertProductSchema = z.object({
   isFeatured: z.boolean().default(false),
   isActive: z.boolean().default(true),
   shelfIds: z.array(z.string().uuid()).default([]),
+  primaryShelfId: z.string().uuid().nullable().optional(),
+  subcategoryId: z.string().uuid().nullable().optional(),
+  themeIds: z.array(z.string().uuid()).optional(),
+  craftStyle: z.enum(CRAFT_STYLES).nullable().optional(),
   collectionIds: z.array(z.string().uuid()).default([]),
   tagIds: z.array(z.string().uuid()).optional(),
   tagNames: z.array(z.string().trim().min(1).max(80)).optional(),
