@@ -9,6 +9,8 @@ import { MediaCarousel } from "../components/MediaGallery";
 import { CheckIcon } from "../components/Icons";
 import { listingMedia } from "../lib/media";
 import { cartLineKey, useCart, useCartReady } from "../lib/cart";
+import { JsonLd } from "../components/JsonLd";
+import { breadcrumbJsonLd } from "../lib/seo";
 import type { CollectionDetail } from "../lib/types";
 
 export function CollectionPage({ collection }: { collection: CollectionDetail }) {
@@ -37,12 +39,32 @@ export function CollectionPage({ collection }: { collection: CollectionDetail })
     "خرید کل مجموعه"
   );
 
+  const sharedPrimary = collection.products[0]?.primaryShelf;
+  const samePrimary =
+    sharedPrimary && collection.products.every((product) => product.primaryShelf?.id === sharedPrimary.id)
+      ? sharedPrimary
+      : collection.shelf;
+
   return (
     <>
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "خانه", path: "/" },
+          { name: "فروشگاه", path: "/shop" },
+          ...(samePrimary ? [{ name: samePrimary.name, path: `/shop/${samePrimary.slug}` }] : []),
+          { name: collection.name, path: `/collection/${collection.slug}` },
+        ])}
+      />
       <nav className="breadcrumb" aria-label="مسیر">
         <Link href="/">خانه</Link>
         <span aria-hidden="true">›</span>
-        <Link href={encodeSitePath(`/shop/${collection.shelf.slug}`)}>{collection.shelf.name}</Link>
+        <Link href="/shop">فروشگاه</Link>
+        {samePrimary ? (
+          <>
+            <span aria-hidden="true">›</span>
+            <Link href={encodeSitePath(`/shop/${samePrimary.slug}`)}>{samePrimary.name}</Link>
+          </>
+        ) : null}
         <span aria-hidden="true">›</span>
         <span aria-current="page">{collection.name}</span>
       </nav>

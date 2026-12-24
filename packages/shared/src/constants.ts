@@ -30,6 +30,36 @@ export const MAX_CRAFTING_DAYS = 180;
 export const PRODUCT_SORTS = ["newest", "price-asc", "price-desc", "name"] as const;
 export type ProductSort = (typeof PRODUCT_SORTS)[number];
 
+export const SHELF_KINDS = ["PRODUCT_TYPE", "SUBCATEGORY", "LEGACY_THEME"] as const;
+export type ShelfKind = (typeof SHELF_KINDS)[number];
+
+export const SHELF_KIND_LABELS: Record<ShelfKind, string> = {
+  PRODUCT_TYPE: "نوع محصول",
+  SUBCATEGORY: "زیردسته",
+  LEGACY_THEME: "قفسهٔ قدیمی",
+};
+
+export const THEME_KINDS = ["FANDOM", "OCCASION", "PURPOSE", "STYLE"] as const;
+export type ThemeKind = (typeof THEME_KINDS)[number];
+
+export const THEME_KIND_LABELS: Record<ThemeKind, string> = {
+  FANDOM: "فرنچایز",
+  OCCASION: "مناسبت",
+  PURPOSE: "کاربرد",
+  STYLE: "سبک",
+};
+
+export const CRAFT_STYLES = ["SCULPTED", "HAND_PAINTED"] as const;
+export type CraftStyle = (typeof CRAFT_STYLES)[number];
+
+export const CRAFT_STYLE_LABELS: Record<CraftStyle, string> = {
+  SCULPTED: "برجسته / حجمی",
+  HAND_PAINTED: "نقاشی دست",
+};
+
+export const CRAFT_QUERY_VALUES = ["sculpted", "hand-painted"] as const;
+export type CraftQuery = (typeof CRAFT_QUERY_VALUES)[number];
+
 export const PRODUCT_KINDS = ["UNIQUE", "STANDARD", "VARIANT"] as const;
 export type ProductKind = (typeof PRODUCT_KINDS)[number];
 

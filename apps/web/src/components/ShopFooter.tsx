@@ -3,6 +3,8 @@
 import type { MouseEvent } from "react";
 import Link from "next/link";
 import { ShopWordmark } from "./ShopWordmark";
+import type { Category, ThemeCard } from "../lib/types";
+import { encodeSitePath } from "@magic-cottage/shared";
 
 function zibalTrustUrl() {
   return `https://gateway.zibal.ir/trustMe/${window.location.hostname}`;
@@ -17,7 +19,7 @@ function openZibalTrust(event: MouseEvent<HTMLAnchorElement>) {
   );
 }
 
-export function ShopFooter() {
+export function ShopFooter({ types = [], themes = [] }: { types?: Category[]; themes?: ThemeCard[] }) {
   return (
     <footer className="site-footer">
       <div className="footer-flourish" aria-hidden="true">
@@ -40,6 +42,28 @@ export function ShopFooter() {
         <Link href="/cart">سبد حصیری</Link>
         <Link href="/track">سفارش من</Link>
       </nav>
+      {types.length ? (
+        <nav className="footer-nav footer-nav--tax" aria-label="انواع محصول">
+          {types
+            .filter((item) => item.showInNav !== false)
+            .map((item) => (
+              <a key={item.id} href={encodeSitePath(`/shop/${item.slug}`)}>
+                {item.name}
+              </a>
+            ))}
+        </nav>
+      ) : null}
+      {themes.length ? (
+        <nav className="footer-nav footer-nav--tax" aria-label="تم‌ها">
+          {themes
+            .filter((theme) => theme.showInNav !== false)
+            .map((theme) => (
+              <a key={theme.id} href={encodeSitePath(`/theme/${theme.slug}`)}>
+                {theme.name}
+              </a>
+            ))}
+        </nav>
+      ) : null}
       <div className="footer-badges" role="group" aria-label="نمادهای اعتماد">
         <a
           referrerPolicy="origin"

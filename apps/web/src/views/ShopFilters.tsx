@@ -115,10 +115,36 @@ export function ShopFilters({
             emptyLabel="همهٔ دسته‌ها"
             placeholder="همهٔ دسته‌ها"
             searchPlaceholder="جستجوی دسته…"
-            options={categories.map((item) => ({ value: item.slug, label: item.name }))}
+            options={categories
+              .filter((item) => item.kind !== "LEGACY_THEME" && item.kind !== "SUBCATEGORY")
+              .map((item) => ({ value: item.slug, label: item.name }))}
             onChange={goCategory}
           />
         </div>
+        <div className="form-row">
+          <span>سبک ساخت</span>
+          <SearchSelect
+            value={search.craft}
+            emptyLabel="همهٔ سبک‌ها"
+            placeholder="همهٔ سبک‌ها"
+            searchPlaceholder="سبک ساخت…"
+            options={[
+              { value: "sculpted", label: "برجسته / حجمی" },
+              { value: "hand-painted", label: "نقاشی دست" },
+            ]}
+            onChange={(craft) => go({ craft })}
+          />
+        </div>
+        <label className="form-row">
+          <span>
+            <input
+              type="checkbox"
+              checked={search.inStock === "true"}
+              onChange={(event) => go({ inStock: event.target.checked ? "true" : "" })}
+            />{" "}
+            فقط کالاهای موجود
+          </span>
+        </label>
         <div className="form-row">
           <span>برچسب</span>
           <SearchSelect
@@ -166,6 +192,7 @@ export function ShopFiltersFromUrl({
   const params = useSearchParams();
   const search = parseShopSearchParams(params);
   const categorySlug = pathname.match(/^\/shop\/([^/]+)/)?.[1];
+  const subcategorySlug = pathname.match(/^\/shop\/[^/]+\/([^/]+)/)?.[1];
 
   return (
     <ShopFilters
@@ -174,7 +201,7 @@ export function ShopFiltersFromUrl({
       categorySlug={categorySlug}
       categories={categories}
       tags={tags}
-      chipCount={shopFilterCount(search, categorySlug)}
+      chipCount={shopFilterCount(search, subcategorySlug ?? categorySlug)}
       priceBounds={priceBounds}
     />
   );

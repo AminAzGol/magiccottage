@@ -101,6 +101,11 @@ export function ProductTile({ product, eager = false }: { product: ProductCard; 
           <h3 className="tile-name">{product.name}</h3>
           <p className="tile-sub">{product.subtitle}</p>
         </Link>
+        {product.collection ? (
+          <a href={encodeSitePath(`/collection/${product.collection.slug}`)} className="tile-set-badge">
+            ست هماهنگ: {product.collection.name}
+          </a>
+        ) : null}
       </div>
       <div className="tile-foot">
         <Price toman={product.priceToman} compareAt={product.compareAtToman} size="sm" />

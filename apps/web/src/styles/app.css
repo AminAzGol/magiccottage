@@ -90,7 +90,8 @@ h3 {
   display: grid;
   grid-template-areas:
     "name basket"
-    "nav nav";
+    "nav nav"
+    "tax tax";
   grid-template-columns: 1fr auto;
   align-items: center;
   gap: 2px 12px;
@@ -145,6 +146,58 @@ h3 {
   background: rgb(216 179 102 / 18%);
   color: #f8e7c2;
   box-shadow: inset 0 -2px 0 var(--gold-light);
+}
+
+.shop-nav-tax {
+  grid-area: tax;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.shop-menu {
+  position: relative;
+}
+
+.shop-menu summary {
+  cursor: pointer;
+  color: var(--gold-light);
+  font-family: var(--font-display);
+  padding: 6px 10px;
+}
+
+.shop-menu ul {
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  list-style: none;
+  background: #2a1c16;
+  border: 1px solid rgb(216 179 102 / 25%);
+  border-radius: 10px;
+}
+
+.shop-menu a {
+  color: var(--gold-light);
+  text-decoration: none;
+}
+
+.shop-guide,
+.shop-faq,
+.shop-crosslinks {
+  margin-top: 28px;
+}
+
+.shop-faq-item {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid rgb(216 179 102 / 25%);
+  border-radius: 10px;
+}
+
+.tile-set-badge {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--gold-light);
+  font-size: 0.82rem;
 }
 
 .basket-link {
@@ -2979,7 +3032,9 @@ html[data-cart-count]:not([data-cart-count="0"]) .checkout-pending {
 
 @media (min-width: 760px) {
   .shop-header-inner {
-    grid-template-areas: "name nav basket";
+    grid-template-areas:
+      "name nav basket"
+      "tax tax tax";
     grid-template-columns: auto 1fr auto;
     gap: 16px;
     padding: 4px 0;
