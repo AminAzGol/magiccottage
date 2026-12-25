@@ -1,6 +1,6 @@
 # Voice training and game version one
 
-Two separate applications live in this repository. They are not versioned releases of one app. Neither one is version two of the other.
+Two separate applications live in this repository. They are independent apps that share matching and trained variants.
 
 | App | Folder | Port | Start |
 | --- | --- | --- | --- |
