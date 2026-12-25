@@ -1,6 +1,12 @@
 # Game version one
 
-Playable one-room scene. Hold to cast a spell. The locked door opens for **Alohomora**. Any other matched spell is a wrong-spell penalty: the door stays shut and you are stunned for a few seconds.
+Playable one-room scene. Hold to cast a spell. Level one is one puzzle with three obstacles:
+
+1. The room is dark. **Lumos** lights the wand.
+2. A heavy crate blocks the door. **Wingardium Leviosa** lifts it aside.
+3. The door is locked. **Alohomora** opens it.
+
+A matched spell from a later level is a wrong-spell penalty: the lock stays shut and you are stunned for a few seconds. An unmatched phrase does nothing to the lock.
 
 This app reads the trained variant index. It has no training UI and no training save flow. Voice training is a separate app.
 
@@ -32,8 +38,8 @@ Typed spells still work if the microphone is denied.
 
 ## Play
 
-1. Face the locked door.
-2. Hold **Hold to cast**, say one of the ten spell names, then release.
-3. Alohomora opens the lock. A different matched spell stuns you. An unmatched phrase does nothing to the lock.
+1. Hold **Hold to cast**, say a spell name, then release. Or type a spell in the fallback field.
+2. Cast Lumos, then Wingardium Leviosa, then Alohomora.
+3. A later matched spell such as Stupefy stuns you. An unmatched phrase does nothing to the lock.
 
 The ten spells are the same set used by voice training. Recognition uses the shared matching library and `data/trained-variants.json`.

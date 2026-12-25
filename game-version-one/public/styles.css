@@ -82,6 +82,84 @@ h1 {
   animation: stun 0.45s ease-in-out 4;
 }
 
+.room.lit .torch::after {
+  box-shadow: 0 0 28px #f0c56a;
+}
+
+.darkness {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: radial-gradient(circle at 50% 70%, rgba(20, 16, 12, 0.55), rgba(4, 3, 2, 0.92) 70%);
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+
+.room.lit .darkness {
+  opacity: 0;
+}
+
+.crate {
+  position: absolute;
+  left: 50%;
+  bottom: 16%;
+  z-index: 3;
+  width: 6.6rem;
+  height: 3.8rem;
+  transform: translateX(-50%);
+  border: 3px solid #3a2414;
+  border-radius: 0.35rem;
+  background:
+    linear-gradient(180deg, #8a5a32, #6a4224 55%, #4e3018);
+  box-shadow: 0 10px 18px rgba(0, 0, 0, 0.45);
+  transition: transform 0.7s ease, opacity 0.45s ease;
+}
+
+.crate.lifted {
+  transform: translate(-210%, -3.2rem) rotate(-12deg);
+  opacity: 0;
+}
+
+.crate-label {
+  display: block;
+  padding-top: 1.25rem;
+  text-align: center;
+  font-family: system-ui, sans-serif;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f0d7b0;
+}
+
+.stations {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.35rem;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: system-ui, sans-serif;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.stations li {
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: #1a1511;
+}
+
+.stations li.current {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.stations li.done {
+  border-color: #3d5a34;
+  color: var(--good);
+}
+
 .wall {
   position: absolute;
   inset: 0 0 28% 0;
@@ -205,7 +283,8 @@ h1 {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -1.5rem;
+  top: -1.35rem;
+  z-index: 5;
   margin: 0;
   text-align: center;
   font-family: system-ui, sans-serif;
@@ -224,6 +303,7 @@ h1 {
   left: 1rem;
   right: 1rem;
   bottom: 0.7rem;
+  z-index: 5;
   margin: 0;
   text-align: center;
   color: var(--ink);
@@ -312,9 +392,13 @@ form button {
 }
 
 .spells ul {
-  margin: 0;
+  margin: 0 0 0.9rem;
   padding-left: 1.2rem;
   columns: 2;
+}
+
+.spells h2 + ul {
+  margin-bottom: 1rem;
 }
 
 .sr-only {

@@ -1,6 +1,11 @@
 (function () {
-  const UNLOCK_SPELL = "Alohomora";
-  const STUN_MS = 4000;
+  const puzzle = window.LevelPuzzle;
+  const STUN_MS = (puzzle && puzzle.WRONG_SPELL_PENALTY_MS) || 4000;
+  const LEVEL_SPELLS = (puzzle && puzzle.LEVEL_SPELLS) || [
+    "Lumos",
+    "Wingardium Leviosa",
+    "Alohomora",
+  ];
 
   const castButton = document.getElementById("cast");
   const listenState = document.getElementById("listen-state");
@@ -16,9 +21,12 @@
   const door = document.getElementById("door");
   const doorLabel = document.getElementById("door-label");
   const roomStatus = document.getElementById("room-status");
+  const crate = document.getElementById("crate");
+  const stations = document.getElementById("stations");
 
   const spells = (window.SpellMatch && window.SpellMatch.SPELLS) || [];
   for (const spell of spells) {
+    if (LEVEL_SPELLS.includes(spell)) continue;
     const item = document.createElement("li");
     item.textContent = spell;
     spellList.appendChild(item);
@@ -28,7 +36,7 @@
   let holding = false;
   let session = null;
   let micDenied = false;
-  let doorOpen = false;
+  let puzzleState = puzzle ? puzzle.initialState() : { lit: false, crateMoved: false, doorOpen: false };
   let stunnedUntil = 0;
   let stunTimer = null;
 
@@ -71,45 +79,77 @@
     if (kind) outcomeEl.classList.add(kind);
   }
 
-  function applyCast(transcript, spell) {
-    showMatch(transcript, spell, "(no speech heard)");
-    if (doorOpen) {
-      setOutcome("The door is already open.", "hit");
-      roomStatus.textContent = "The way is open.";
-      setListen(spell ? "Cast complete" : "No spell matched");
-      return;
-    }
-    if (!spell) {
-      setOutcome("Nothing happened. The lock stays shut.");
-      roomStatus.textContent = "The door is locked.";
-      setListen("No spell matched");
-      return;
-    }
-    if (spell === UNLOCK_SPELL) {
-      doorOpen = true;
+  function roomHint() {
+    if (puzzleState.doorOpen) return "The way is open.";
+    if (!puzzleState.lit) return "The room is dark.";
+    if (!puzzleState.crateMoved) return "A heavy crate blocks the door.";
+    return "The door is locked.";
+  }
+
+  function renderPuzzle() {
+    room.classList.toggle("dark", !puzzleState.lit);
+    room.classList.toggle("lit", puzzleState.lit);
+    crate.hidden = !puzzleState.lit;
+    crate.classList.toggle("lifted", puzzleState.crateMoved);
+    if (puzzleState.doorOpen) {
       door.classList.remove("locked");
       door.classList.add("open");
       doorLabel.textContent = "Open";
-      roomStatus.textContent = "Alohomora opened the lock.";
-      setOutcome("The lock clicks open.", "hit");
-      setListen("Cast complete");
+    } else {
+      door.classList.add("locked");
+      door.classList.remove("open");
+      doorLabel.textContent = "Locked";
+    }
+    roomStatus.textContent = roomHint();
+    const steps = [
+      { key: "lumos", done: puzzleState.lit },
+      { key: "leviosa", done: puzzleState.crateMoved },
+      { key: "alohomora", done: puzzleState.doorOpen },
+    ];
+    let currentSet = false;
+    for (const step of steps) {
+      const item = stations.querySelector('[data-step="' + step.key + '"]');
+      if (!item) continue;
+      item.classList.toggle("done", step.done);
+      item.classList.toggle("current", !step.done && !currentSet && !puzzleState.doorOpen);
+      if (!step.done) currentSet = true;
+    }
+  }
+
+  function applyCast(transcript, spell) {
+    showMatch(transcript, spell, "(no speech heard)");
+    const result = puzzle
+      ? puzzle.applySpell(puzzleState, spell)
+      : { state: puzzleState, kind: "unmatched", penalty: false, message: "The puzzle is not ready." };
+    puzzleState = result.state;
+    renderPuzzle();
+
+    if (result.kind === "unmatched") {
+      setOutcome(result.message);
+      setListen("No spell matched");
       return;
     }
-    stunnedUntil = Date.now() + STUN_MS;
-    room.classList.add("stunned");
-    setCastEnabled(false);
-    setOutcome(spell + " is the wrong spell. You are stunned.", "miss");
-    roomStatus.textContent = "Wrong spell. Stunned — the lock stays shut.";
-    setListen("Stunned");
-    if (stunTimer) clearTimeout(stunTimer);
-    stunTimer = setTimeout(function () {
-      room.classList.remove("stunned");
-      setCastEnabled(true);
-      if (!doorOpen) {
-        roomStatus.textContent = "The door is locked.";
-        setListen("Microphone idle");
-      }
-    }, STUN_MS);
+    if (result.penalty) {
+      stunnedUntil = Date.now() + STUN_MS;
+      room.classList.add("stunned");
+      setCastEnabled(false);
+      setOutcome(result.message, "miss");
+      roomStatus.textContent = "Wrong spell. Stunned — the lock stays shut.";
+      setListen("Stunned");
+      if (stunTimer) clearTimeout(stunTimer);
+      stunTimer = setTimeout(function () {
+        room.classList.remove("stunned");
+        setCastEnabled(true);
+        if (!puzzleState.doorOpen) {
+          roomStatus.textContent = roomHint();
+          setListen("Microphone idle");
+        }
+      }, STUN_MS);
+      return;
+    }
+
+    setOutcome(result.message, result.kind === "blocked" ? "miss" : "hit");
+    setListen(result.kind === "complete" ? "Puzzle complete" : "Cast complete");
   }
 
   async function loadStatus() {
@@ -147,7 +187,7 @@
     const text = typedInput.value;
     const matched = await serverMatch(text);
     applyCast(text, matched.spell);
-    setListen(isStunned() ? "Stunned" : "Typed cast");
+    if (!isStunned()) setListen("Typed cast");
   });
 
   function wsUrl() {
@@ -407,5 +447,6 @@
     }
   });
 
+  renderPuzzle();
   loadStatus();
 })();

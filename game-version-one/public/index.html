@@ -9,11 +9,11 @@
   <body>
     <main class="page">
       <header>
-        <p class="kicker">One room</p>
+        <p class="kicker">Level one · one puzzle</p>
         <h1>Game version one</h1>
         <p class="lede">
-          Hold to cast. The locked door opens for the unlocking charm.
-          A different matched spell stuns you. An unmatched phrase leaves the lock as it is.
+          Hold to cast. The dark room needs light, the crate needs lifting, and the lock needs opening.
+          A matched spell from a later level stuns you. An unmatched phrase leaves the room as it is.
         </p>
       </header>
 
@@ -23,11 +23,15 @@
         <code>http://localhost</code> or a secure URL.
       </p>
 
-      <section id="room" class="room" aria-label="Castle room">
+      <section id="room" class="room dark" aria-label="Castle room">
         <div class="wall"></div>
         <div class="floor"></div>
         <div class="torch left" aria-hidden="true"></div>
         <div class="torch right" aria-hidden="true"></div>
+        <div id="darkness" class="darkness" aria-hidden="true"></div>
+        <div id="crate" class="crate" hidden>
+          <span class="crate-label">Heavy crate</span>
+        </div>
         <div id="door" class="door locked">
           <div class="doorway"></div>
           <div class="door-panel">
@@ -38,8 +42,14 @@
           </div>
           <p id="door-label" class="door-label">Locked</p>
         </div>
-        <p id="room-status" class="room-status">The door is locked.</p>
+        <p id="room-status" class="room-status">The room is dark.</p>
       </section>
+
+      <ol id="stations" class="stations" aria-label="Level one obstacles">
+        <li data-step="lumos">Light the dark room</li>
+        <li data-step="leviosa">Move the heavy crate</li>
+        <li data-step="alohomora">Unlock the door</li>
+      </ol>
 
       <button id="cast" class="cast" type="button" aria-pressed="false">
         Hold to cast
@@ -52,7 +62,7 @@
         <h2>Matched spell</h2>
         <p id="match" class="match">—</p>
         <h2>Result</h2>
-        <p id="outcome" class="outcome">Face the lock and cast.</p>
+        <p id="outcome" class="outcome">Face the dark room and cast.</p>
       </section>
 
       <section class="panel">
@@ -66,11 +76,19 @@
       </section>
 
       <section class="panel spells">
-        <h2>Spell names</h2>
+        <h2>Level one spells</h2>
+        <ul id="level-spell-list">
+          <li>Lumos</li>
+          <li>Wingardium Leviosa</li>
+          <li>Alohomora</li>
+        </ul>
+        <h2>Later spells</h2>
+        <p class="hint">These names still match. In this room they are the wrong spell.</p>
         <ul id="spell-list"></ul>
       </section>
     </main>
     <script src="/spells.js"></script>
+    <script src="/puzzle.js"></script>
     <script src="/app.js"></script>
   </body>
 </html>
