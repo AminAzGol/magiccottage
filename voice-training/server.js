@@ -4,15 +4,23 @@ const fs = require("fs");
 const http = require("http");
 const path = require("path");
 const { WebSocketServer, WebSocket } = require("ws");
-const { SPELLS, matchSpell } = require("./spells");
+const { SPELLS, matchSpell } = require("../spell-matching/spells");
+const {
+  listVariants,
+  addTrainedVariant,
+  addTrainedVariants,
+  removeTrainedVariant,
+} = require("../spell-matching/spell-index");
 
 loadEnvFile(path.join(__dirname, ".env"));
+loadEnvFile(path.join(__dirname, "..", ".env"));
 
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || "127.0.0.1";
 const PUBLIC_DIR = path.join(__dirname, "public");
+const SPELLS_JS = path.join(__dirname, "..", "spell-matching", "spells.js");
 const MISSING_KEY_MESSAGE =
-  "Live recognition needs the Deepgram API key. Set DEEPGRAM_API_KEY on the server, then restart. Typed spells still work.";
+  "Live recognition needs the Deepgram API key. Set DEEPGRAM_API_KEY on the server, then restart. Typed variants can still be added to the batch.";
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -39,7 +47,6 @@ function loadEnvFile(filePath) {
     ) {
       value = value.slice(1, -1);
     }
-    // Process environment wins. Restart the server to pick up a new .env value.
     if (process.env[name] === undefined) process.env[name] = value;
   }
 }
@@ -58,6 +65,34 @@ function sendJson(res, status, body) {
   res.end(payload);
 }
 
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > 8000) {
+        reject(new Error("too_large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      if (!chunks.length) {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
 function safePublicPath(urlPath) {
   const decoded = decodeURIComponent(urlPath.split("?")[0]);
   const relative = decoded === "/" ? "/index.html" : decoded;
@@ -73,10 +108,7 @@ function serveStatic(req, res) {
     res.end("Not found");
     return;
   }
-  const filePath =
-    urlPath === "/spells.js"
-      ? path.join(__dirname, "spells.js")
-      : safePublicPath(req.url || "/");
+  const filePath = urlPath === "/spells.js" ? SPELLS_JS : safePublicPath(req.url || "/");
   if (!filePath) {
     res.writeHead(400);
     res.end("Bad request");
@@ -127,6 +159,7 @@ function attachCastSocket(client) {
   let finals = [];
   let latest = "";
   let started = false;
+  let targetSpell = null;
 
   function send(payload) {
     if (client.readyState === WebSocket.OPEN) {
@@ -138,12 +171,15 @@ function attachCastSocket(client) {
     if (closed) return;
     closed = true;
     const transcript = (finals.join(" ") || latest).trim();
-    const matched = matchSpell(transcript);
     send({
       type: "result",
       transcript,
-      spell: matched.spell,
-      matched: Boolean(matched.spell),
+      spell: targetSpell,
+      matched: Boolean(targetSpell),
+      mode: "train",
+      targetSpell: targetSpell,
+      stored: null,
+      storeError: null,
       reason: reason || null,
     });
     try {
@@ -173,6 +209,12 @@ function attachCastSocket(client) {
 
       if (msg.type === "start" && !started) {
         started = true;
+        targetSpell = SPELLS.includes(msg.targetSpell) ? msg.targetSpell : null;
+        if (!targetSpell) {
+          send({ type: "error", message: "Pick a target spell before training." });
+          finishAndClose("missing_target");
+          return;
+        }
         const sampleRate = parseSampleRate(msg.sampleRate);
         upstream = new WebSocket(deepgramListenUrl(sampleRate), {
           headers: { Authorization: `Token ${key}` },
@@ -218,7 +260,7 @@ function attachCastSocket(client) {
         upstream.on("error", () => {
           send({
             type: "error",
-            message: "Deepgram connection failed. Typed spells still work.",
+            message: "Deepgram connection failed. Typed variants can still be added.",
           });
           finishAndClose("upstream_error");
         });
@@ -262,10 +304,9 @@ const server = http.createServer((req, res) => {
   if (req.method === "GET" && url.startsWith("/api/status")) {
     const hasKey = Boolean(deepgramKey());
     sendJson(res, 200, {
+      app: "voice-training",
       liveRecognition: hasKey,
-      message: hasKey
-        ? "Live recognition is ready."
-        : MISSING_KEY_MESSAGE,
+      message: hasKey ? "Live recognition is ready." : MISSING_KEY_MESSAGE,
       spells: SPELLS,
     });
     return;
@@ -278,6 +319,54 @@ const server = http.createServer((req, res) => {
       spell: matched.spell,
       matched: Boolean(matched.spell),
     });
+    return;
+  }
+  if (req.method === "GET" && url.startsWith("/api/variants")) {
+    sendJson(res, 200, listVariants());
+    return;
+  }
+  if (req.method === "POST" && url.startsWith("/api/variants/batch")) {
+    readJson(req)
+      .then((body) => {
+        const transcripts = Array.isArray(body.transcripts)
+          ? body.transcripts
+          : Array.isArray(body.variants)
+            ? body.variants
+            : [];
+        const result = addTrainedVariants(transcripts, body.spell);
+        sendJson(res, result.ok ? 200 : 400, result);
+      })
+      .catch(() => {
+        sendJson(res, 400, { ok: false, error: "Could not read the batch." });
+      });
+    return;
+  }
+  if (req.method === "POST" && url.startsWith("/api/variants")) {
+    readJson(req)
+      .then((body) => {
+        const result = addTrainedVariant(body.transcript || body.variant, body.spell);
+        sendJson(res, result.ok ? 200 : 400, result);
+      })
+      .catch(() => {
+        sendJson(res, 400, { ok: false, error: "Could not read the mapping." });
+      });
+    return;
+  }
+  if (req.method === "DELETE" && url.startsWith("/api/variants")) {
+    const query = new URL(url, "http://localhost").searchParams.get("variant") || "";
+    const finish = (variant) => {
+      const result = removeTrainedVariant(variant);
+      sendJson(res, result.ok ? 200 : 400, result);
+    };
+    if (query) {
+      finish(query);
+      return;
+    }
+    readJson(req)
+      .then((body) => finish(body.variant || body.transcript || ""))
+      .catch(() => {
+        sendJson(res, 400, { ok: false, error: "Could not read the mapping." });
+      });
     return;
   }
   if (req.method === "GET") {
@@ -305,7 +394,7 @@ server.listen(PORT, HOST, () => {
   const keyState = deepgramKey()
     ? "Deepgram key loaded from the environment."
     : "No DEEPGRAM_API_KEY set. The page will run; live recognition needs the key.";
-  console.log(`Spell voice v1: http://${HOST}:${PORT}`);
+  console.log(`Voice training: http://${HOST}:${PORT}`);
   console.log(keyState);
   console.log("Microphone capture needs localhost or HTTPS.");
 });

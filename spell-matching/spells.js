@@ -93,11 +93,32 @@ function closeEnough(heard, target) {
   return distance / target.length <= 0.28;
 }
 
+function lookupIndexed(transcript) {
+  if (typeof require === "function") {
+    try {
+      return require("./spell-index").lookupIndexedSpell(transcript);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 function matchSpell(transcript) {
   const raw = normalize(transcript);
   const heard = stripFillers(raw);
   if (!heard) {
     return { spell: null, transcript: String(transcript || ""), normalized: raw };
+  }
+
+  const indexed = lookupIndexed(transcript);
+  if (indexed) {
+    return {
+      spell: indexed,
+      transcript: String(transcript || ""),
+      normalized: raw,
+      source: "index",
+    };
   }
 
   for (const spell of SPELLS) {

@@ -1,0 +1,13 @@
+{
+  "name": "spell-matching",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Shared spell matching library and trained variant index. Used by voice training and game version one.",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node test-spells.js"
+  }
+}

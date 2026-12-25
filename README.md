@@ -1,3 +1,22 @@
+# Voice training and game version one
+
+Two separate applications live in this repository. They are not versioned releases of one app. Neither one is version two of the other.
+
+| App | Folder | Port | Start |
+| --- | --- | --- | --- |
+| Voice training | `voice-training/` | 8787 | `cd voice-training && npm install && npm start` |
+| Game version one | `game-version-one/` | 8788 | `cd game-version-one && npm install && npm start` |
+
+- Voice training: [http://localhost:8787](http://localhost:8787) — spell selection, batch variant capture, review and remove, Save to the variant index. No game scene.
+- Game version one: [http://localhost:8788](http://localhost:8788) — one room, a locked door, hold-to-cast. No training UI.
+
+Shared matching library: `spell-matching/`  
+Shared trained variants: `data/trained-variants.json`
+
+Both servers read `DEEPGRAM_API_KEY` on the server only. Do not commit `.env`.
+
+The old combined page in `spell-voice-v1/` is retired. Use the two apps above.
+
 # کلبه جادویی
 
 فروشگاه فارسی راست‌به‌چپ برای کالاهای جادویی کلبه: هری‌ پاتر، هالویین، کریسمس، اکسوری و سرامیک. هر کالا روی کارت پوستی تزئینی نمایش داده می‌شود. سفارش با پرداخت آنلاین ثبت می‌شود.

@@ -104,21 +104,6 @@ h2 {
   font-weight: 600;
 }
 
-.transcript,
-.match {
-  margin: 0 0 0.9rem;
-  min-height: 1.6rem;
-  font-size: 1.25rem;
-}
-
-.match.hit {
-  color: var(--good);
-}
-
-.match.miss {
-  color: var(--bad);
-}
-
 form {
   display: flex;
   gap: 0.5rem;
@@ -144,10 +129,123 @@ form button {
   font: inherit;
 }
 
-.spells ul {
+.field-label {
+  display: block;
+  margin: 0.6rem 0 0.35rem;
+  color: var(--muted);
+  font-family: system-ui, sans-serif;
+  font-size: 0.85rem;
+}
+
+.spell-pick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+}
+
+.spell-pick button {
+  padding: 0.65rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: #17130f;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+
+.spell-pick button.selected {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+#train-transcript {
+  width: 100%;
+  margin-top: 0.15rem;
+}
+
+#train-transcript[readonly] {
+  opacity: 1;
+}
+
+.train-batch {
+  margin: 0.4rem 0 0.8rem;
+  padding: 0;
+  list-style: none;
+}
+
+.train-batch li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+  font-family: system-ui, sans-serif;
+  font-size: 0.9rem;
+}
+
+.train-batch button,
+.save-batch {
+  padding: 0.45rem 0.8rem;
+  border: 0;
+  border-radius: 0.45rem;
+  font: inherit;
+}
+
+.train-batch button {
+  background: var(--bad);
+  color: #1a140c;
+}
+
+.save-batch {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.save-batch:disabled {
+  opacity: 0.5;
+}
+
+@media (max-width: 28rem) {
+  .spell-pick {
+    grid-template-columns: 1fr;
+  }
+
+  form {
+    flex-direction: column;
+  }
+}
+
+.variant-review h3 {
+  margin: 0.8rem 0 0.3rem;
+  font-size: 0.95rem;
+}
+
+.variant-review ul {
   margin: 0;
-  padding-left: 1.2rem;
-  columns: 2;
+  padding: 0;
+  list-style: none;
+}
+
+.variant-review li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+  font-family: system-ui, sans-serif;
+  font-size: 0.9rem;
+}
+
+.variant-review button {
+  padding: 0.3rem 0.6rem;
+  border: 0;
+  border-radius: 0.45rem;
+  background: var(--bad);
+  color: #1a140c;
+  font: inherit;
 }
 
 .sr-only {
@@ -156,14 +254,4 @@ form button {
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
-}
-
-@media (max-width: 28rem) {
-  .spells ul {
-    columns: 1;
-  }
-
-  form {
-    flex-direction: column;
-  }
 }
