@@ -2,7 +2,7 @@
   "name": "game-version-one",
   "private": true,
   "version": "1.0.0",
-  "description": "Game version one: one room, one puzzle using Lumos, Wingardium Leviosa, and Alohomora. No training UI.",
+  "description": "Game version one: Lantern Watch mini levels with spoken spells. No training UI.",
   "type": "commonjs",
   "engines": {
     "node": ">=22"

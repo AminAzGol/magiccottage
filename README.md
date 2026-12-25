@@ -8,7 +8,7 @@ Two separate applications live in this repository. They are independent apps tha
 | Game version one | `game-version-one/` | 8788 | `cd game-version-one && npm install && npm start` |
 
 - Voice training: [http://localhost:8787](http://localhost:8787) — spell selection, batch variant capture, review and remove, Save to the variant index. No game scene.
-- Game version one: [http://localhost:8788](http://localhost:8788) — full-screen mobile third-person view of Mira Vale's storeroom, one puzzle using Lumos, Wingardium Leviosa, and Alohomora, right-side joystick and left-side hold-to-cast. No training UI.
+- Game version one: [http://localhost:8788](http://localhost:8788) — full-screen mobile third-person Lantern Watch mini levels, starting in Mira Vale's storeroom, right-side joystick and left-side hold-to-cast. No training UI.
 
 Shared matching library: `spell-matching/`  
 Shared trained variants: `data/trained-variants.json`

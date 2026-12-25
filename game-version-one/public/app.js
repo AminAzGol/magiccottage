@@ -1,11 +1,6 @@
 (function () {
   const puzzle = window.LevelPuzzle;
   const STUN_MS = (puzzle && puzzle.WRONG_SPELL_PENALTY_MS) || 4000;
-  const LEVEL_SPELLS = (puzzle && puzzle.LEVEL_SPELLS) || [
-    "Lumos",
-    "Wingardium Leviosa",
-    "Alohomora",
-  ];
 
   const castButton = document.getElementById("cast");
   const listenState = document.getElementById("listen-state");
@@ -29,7 +24,6 @@
   const spells = (window.SpellMatch && window.SpellMatch.SPELLS) || [];
   if (spellList) {
     for (const spell of spells) {
-      if (LEVEL_SPELLS.includes(spell)) continue;
       const item = document.createElement("li");
       item.textContent = spell;
       spellList.appendChild(item);
@@ -42,7 +36,9 @@
   let holding = false;
   let session = null;
   let micDenied = false;
-  let puzzleState = puzzle ? puzzle.initialState() : { lit: false, crateMoved: false, doorOpen: false };
+  let puzzleState = puzzle
+    ? puzzle.initialState()
+    : { room: "storeroom", lit: false, crateMoved: false, doorOpen: false };
   let stunnedUntil = 0;
   let stunTimer = null;
   let bubbleTimer = null;
@@ -146,6 +142,7 @@
   }
 
   function roomHint() {
+    if (puzzle && puzzle.roomHint) return puzzle.roomHint(puzzleState);
     if (puzzleState.doorOpen) return "Mira's storeroom door is open.";
     if (!puzzleState.lit) return "Mira's storeroom is dark.";
     if (!puzzleState.crateMoved) return "Mira's trunk blocks the door she locked.";
@@ -165,35 +162,22 @@
     }
   }
 
+  function roomIsOpen() {
+    if (puzzle && puzzle.roomComplete) return puzzle.roomComplete(puzzleState);
+    return Boolean(puzzleState.doorOpen);
+  }
+
   function renderPuzzle() {
-    if (doorLabel) doorLabel.textContent = puzzleState.doorOpen ? "Open" : "Locked";
+    if (doorLabel) doorLabel.textContent = roomIsOpen() ? "Open" : "Locked";
     roomStatus.textContent = roomHint();
     renderKeeper();
     syncScene();
-    if (!stations) return;
-    const steps = [
-      { key: "lumos", done: puzzleState.lit },
-      { key: "leviosa", done: puzzleState.crateMoved },
-      { key: "alohomora", done: puzzleState.doorOpen },
-    ];
-    let currentSet = false;
-    for (const step of steps) {
-      const item = stations.querySelector('[data-step="' + step.key + '"]');
-      if (!item) continue;
-      item.classList.toggle("done", step.done);
-      item.classList.toggle("current", !step.done && !currentSet && !puzzleState.doorOpen);
-      if (!step.done) currentSet = true;
-    }
   }
 
-  function applyCast(transcript, spell) {
-    showMatch(transcript, spell, "(no speech heard)");
-    const result = puzzle
-      ? puzzle.applySpell(puzzleState, spell)
-      : { state: puzzleState, kind: "unmatched", penalty: false, message: "The puzzle is not ready." };
+  function applyResult(result) {
+    if (!result || result.kind === "idle") return;
     puzzleState = result.state;
     renderPuzzle();
-
     if (result.kind === "unmatched") {
       setOutcome(result.message);
       setListen("No spell matched");
@@ -205,13 +189,13 @@
       window.GameInput.y = 0;
       setCastEnabled(false);
       setOutcome(result.message, "miss");
-      roomStatus.textContent = "Wrong spell. Stunned — Mira's lock stays shut.";
+      roomStatus.textContent = "Wrong spell. Stunned — the room stays as it is.";
       setListen("Stunned");
       syncScene();
       if (stunTimer) clearTimeout(stunTimer);
       stunTimer = setTimeout(function () {
         setCastEnabled(true);
-        if (!puzzleState.doorOpen) {
+        if (!roomIsOpen()) {
           roomStatus.textContent = roomHint();
           setListen("Microphone idle");
         }
@@ -219,10 +203,43 @@
       }, STUN_MS);
       return;
     }
-
     setOutcome(result.message, result.kind === "blocked" ? "miss" : "hit");
-    setListen(result.kind === "complete" ? "Puzzle complete" : "Cast complete");
+    setListen(result.kind === "complete" || result.kind === "advance" ? "Puzzle complete" : "Cast complete");
   }
+
+  function applyCast(transcript, spell) {
+    showMatch(transcript, spell, "(no speech heard)");
+    const aim = window.GameScene && window.GameScene.getAim ? window.GameScene.getAim() : null;
+    const result = puzzle
+      ? puzzle.applySpell(puzzleState, spell, { target: aim, now: Date.now() })
+      : { state: puzzleState, kind: "unmatched", penalty: false, message: "The puzzle is not ready." };
+    applyResult(result);
+  }
+
+  window.GameChapter = {
+    tryAdvance: function () {
+      if (!puzzle) return;
+      const result = puzzle.advance(puzzleState);
+      if (result.kind === "advance") {
+        if (bubble) bubble.hidden = true;
+        applyResult(result);
+        setListen("Microphone idle");
+      }
+    },
+    onNear: function (near) {
+      if (!puzzle || isStunned()) return;
+      applyResult(puzzle.interact(puzzleState, near, { now: Date.now() }));
+    },
+    onBump: function (message) {
+      if (message) setOutcome(message, "miss");
+    },
+  };
+
+  setInterval(function () {
+    if (!puzzle || !puzzle.wakeDummy) return;
+    const woke = puzzle.wakeDummy(puzzleState, Date.now());
+    if (woke.kind !== "idle") applyResult(woke);
+  }, 400);
 
   async function loadStatus() {
     if (!isSecureEnough()) secureBanner.hidden = false;
