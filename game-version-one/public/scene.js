@@ -49,6 +49,7 @@ const player = {
   moving: false,
   height: 1.55,
 };
+let cameraYaw = Math.PI;
 
 let trunk = null;
 let doorRoot = null;
@@ -186,10 +187,16 @@ function placeBubble() {
   const height = canvas.clientHeight || window.innerHeight;
   let x = (headPoint.x * 0.5 + 0.5) * width;
   let y = (-headPoint.y * 0.5 + 0.5) * height;
-  const pad = 12;
+  const pad = 10;
   const half = Math.min(bubble.offsetWidth || 160, width - pad * 2) / 2;
+  const topHud = document.getElementById("hud-top");
+  const bottomHud = document.getElementById("hud-bottom");
+  const topLimit =
+    (topHud ? topHud.getBoundingClientRect().bottom : 0) + pad + (bubble.offsetHeight || 64);
+  const bottomLimit =
+    (bottomHud ? bottomHud.getBoundingClientRect().top : height) - pad;
   x = Math.max(pad + half, Math.min(width - pad - half, x));
-  y = Math.max(pad + (bubble.offsetHeight || 64), Math.min(height - pad, y));
+  y = Math.max(topLimit, Math.min(bottomLimit, y));
   bubble.style.left = x + "px";
   bubble.style.top = y + "px";
 }
@@ -201,13 +208,10 @@ function updatePlayer(dt) {
   player.moving = mag > 0.12 && !state.stunned;
   if (player.moving) {
     const speed = 2.4;
-    const camToPlayerX = player.x - camera.position.x;
-    const camToPlayerZ = player.z - camera.position.z;
-    const camLen = Math.hypot(camToPlayerX, camToPlayerZ) || 1;
-    const forwardX = camToPlayerX / camLen;
-    const forwardZ = camToPlayerZ / camLen;
-    const rightX = forwardZ;
-    const rightZ = -forwardX;
+    const forwardX = Math.sin(cameraYaw);
+    const forwardZ = Math.cos(cameraYaw);
+    const rightX = -Math.cos(cameraYaw);
+    const rightZ = Math.sin(cameraYaw);
     const dx = rightX * input.x + forwardX * input.y;
     const dz = rightZ * input.x + forwardZ * input.y;
     const nx = player.x + dx * speed * dt;
@@ -230,18 +234,18 @@ function updatePlayer(dt) {
   }
 
   const back = 4.15;
-  const shoulder = 0.42;
   const height = Math.max(2.15, player.height + 0.95);
-  const targetX =
-    player.x - Math.sin(player.yaw) * back + Math.cos(player.yaw) * shoulder;
-  const targetZ =
-    player.z - Math.cos(player.yaw) * back - Math.sin(player.yaw) * shoulder;
-  camera.position.lerp(new THREE.Vector3(targetX, height, targetZ), 1 - Math.pow(0.0008, dt));
-  camera.lookAt(
-    player.x + Math.sin(player.yaw) * 1.6,
-    player.height * 0.42,
-    player.z + Math.cos(player.yaw) * 1.6
+  let yawDelta = player.yaw - cameraYaw;
+  while (yawDelta > Math.PI) yawDelta -= Math.PI * 2;
+  while (yawDelta < -Math.PI) yawDelta += Math.PI * 2;
+  const follow = player.moving ? 0.42 : 0.015;
+  cameraYaw += yawDelta * (1 - Math.pow(follow, dt));
+  camera.position.set(
+    player.x - Math.sin(cameraYaw) * back,
+    height,
+    player.z - Math.cos(cameraYaw) * back
   );
+  camera.lookAt(player.x, player.height * 0.55, player.z);
   placeBubble();
 }
 
@@ -355,16 +359,13 @@ async function boot() {
 
   setLampPower(false);
   resize();
+  cameraYaw = player.yaw;
   camera.position.set(
-    player.x - Math.sin(player.yaw) * 4.15 + Math.cos(player.yaw) * 0.42,
+    player.x - Math.sin(cameraYaw) * 4.15,
     player.height + 0.95,
-    player.z - Math.cos(player.yaw) * 4.15 - Math.sin(player.yaw) * 0.42
+    player.z - Math.cos(cameraYaw) * 4.15
   );
-  camera.lookAt(
-    player.x + Math.sin(player.yaw) * 1.6,
-    player.height * 0.42,
-    player.z + Math.cos(player.yaw) * 1.6
-  );
+  camera.lookAt(player.x, player.height * 0.55, player.z);
 
   window.GameScene = {
     ready: true,

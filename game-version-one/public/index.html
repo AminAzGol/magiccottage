@@ -45,7 +45,7 @@
         </div>
       </div>
 
-      <div class="hud-top">
+      <div class="hud-top" id="hud-top">
         <p id="room-status" class="room-status">Mira's storeroom is dark.</p>
         <p id="keeper-line" class="keeper-line">
           I'm Mira Vale, keeper of this storeroom. My wall lamps died, and I locked the door from inside.
@@ -58,31 +58,35 @@
         Microphone needs HTTPS or localhost.
       </p>
 
-      <div class="hud-feedback" aria-live="polite">
-        <p id="outcome" class="outcome">Walk with the stick. Hold Cast.</p>
+      <div class="hud-bottom" id="hud-bottom">
+        <div class="hud-feedback" aria-live="polite">
+          <p id="outcome" class="outcome">Walk with the stick. Hold Cast.</p>
+        </div>
+
+        <details class="fallback">
+          <summary>Type a spell</summary>
+          <form id="typed-form">
+            <label class="sr-only" for="typed">Spell name</label>
+            <input id="typed" name="typed" type="text" autocomplete="off" placeholder="Spell name" />
+            <button type="submit">Cast</button>
+          </form>
+        </details>
+
+        <div class="controls">
+          <button id="cast" class="cast" type="button" aria-pressed="false">
+            Hold to cast
+          </button>
+
+          <div
+            id="stick"
+            class="stick"
+            role="application"
+            aria-label="Move"
+          >
+            <div id="stick-knob" class="stick-knob"></div>
+          </div>
+        </div>
       </div>
-
-      <div
-        id="stick"
-        class="stick"
-        role="application"
-        aria-label="Move"
-      >
-        <div id="stick-knob" class="stick-knob"></div>
-      </div>
-
-      <button id="cast" class="cast" type="button" aria-pressed="false">
-        Hold to cast
-      </button>
-
-      <details class="fallback">
-        <summary>Type a spell</summary>
-        <form id="typed-form">
-          <label class="sr-only" for="typed">Spell name</label>
-          <input id="typed" name="typed" type="text" autocomplete="off" placeholder="Spell name" />
-          <button type="submit">Cast</button>
-        </form>
-      </details>
 
       <p class="sr-only" id="door-label">Locked</p>
       <ol id="stations" class="sr-only" aria-label="Level one obstacles">

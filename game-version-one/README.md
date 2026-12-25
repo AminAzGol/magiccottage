@@ -1,6 +1,6 @@
 # Game version one
 
-Full-screen mobile third-person scene. Move with the left stick, hold the right button to cast, and read the speech bubble above your character. Level one is one puzzle in Mira Vale's storeroom:
+Full-screen mobile third-person scene. Move with the right stick, hold the left button to cast, and read the speech bubble above your character. Level one is one puzzle in Mira Vale's storeroom:
 
 1. Mira's wall lamps have died. **Lumos** lights the room.
 2. Mira dragged her traveling trunk against the door when the lamps went out. **Wingardium Leviosa** lifts it aside.
@@ -38,7 +38,7 @@ Typed spells still work if the microphone is denied.
 
 ## Play
 
-1. On a phone, open the page full screen. Move with the left stick. Hold **Hold to cast** on the right to start listening, then release to stop.
+1. On a phone, open the page full screen. Move with the right stick. Hold **Hold to cast** on the left to start listening, then release to stop. Stick left and right turn the character the same way.
 2. After a cast, a bubble above your character shows the raw heard text beside the matched spell. If nothing matches, the bubble still shows what was heard and says that no spell matched.
 3. Cast Lumos, then Wingardium Leviosa, then Alohomora. A later matched spell such as Stupefy stuns you. An unmatched phrase does nothing to the lock.
 
