@@ -141,6 +141,25 @@
     if (kind) outcomeEl.classList.add(kind);
   }
 
+  function clearRoomEntryFeedback() {
+    if (bubbleTimer) {
+      clearTimeout(bubbleTimer);
+      bubbleTimer = null;
+    }
+    if (bubble) {
+      bubble.hidden = true;
+      bubble.classList.remove("listening");
+    }
+    transcriptEl.textContent = "—";
+    matchEl.textContent = "—";
+    matchEl.classList.remove("hit", "miss");
+    typedInput.value = "";
+    const fallback = document.querySelector(".fallback");
+    if (fallback) fallback.open = false;
+    setOutcome("Walk with the stick. Hold Cast.");
+    setListen("Microphone idle");
+  }
+
   function roomHint() {
     if (puzzle && puzzle.roomHint) return puzzle.roomHint(puzzleState);
     if (puzzleState.doorOpen) return "Mira's storeroom door is open.";
@@ -221,9 +240,8 @@
       if (!puzzle) return;
       const result = puzzle.advance(puzzleState);
       if (result.kind === "advance") {
-        if (bubble) bubble.hidden = true;
         applyResult(result);
-        setListen("Microphone idle");
+        clearRoomEntryFeedback();
       }
     },
     onNear: function (near) {
