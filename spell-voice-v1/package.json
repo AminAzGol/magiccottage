@@ -1,0 +1,17 @@
+{
+  "name": "spell-voice-v1",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Minimal hold-to-cast spell recognition page. Not part of the Magic Cottage shop.",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test-spells.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  }
+}
