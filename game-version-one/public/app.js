@@ -17,20 +17,26 @@
   const typedForm = document.getElementById("typed-form");
   const typedInput = document.getElementById("typed");
   const spellList = document.getElementById("spell-list");
-  const room = document.getElementById("room");
-  const door = document.getElementById("door");
   const doorLabel = document.getElementById("door-label");
   const roomStatus = document.getElementById("room-status");
-  const crate = document.getElementById("crate");
   const stations = document.getElementById("stations");
+  const keeperLineEl = document.getElementById("keeper-line");
+  const bubble = document.getElementById("cast-bubble");
+  const stick = document.getElementById("stick");
+  const stickKnob = document.getElementById("stick-knob");
+  const gameRoot = document.getElementById("game");
 
   const spells = (window.SpellMatch && window.SpellMatch.SPELLS) || [];
-  for (const spell of spells) {
-    if (LEVEL_SPELLS.includes(spell)) continue;
-    const item = document.createElement("li");
-    item.textContent = spell;
-    spellList.appendChild(item);
+  if (spellList) {
+    for (const spell of spells) {
+      if (LEVEL_SPELLS.includes(spell)) continue;
+      const item = document.createElement("li");
+      item.textContent = spell;
+      spellList.appendChild(item);
+    }
   }
+
+  window.GameInput = window.GameInput || { x: 0, y: 0 };
 
   let liveRecognition = false;
   let holding = false;
@@ -39,6 +45,9 @@
   let puzzleState = puzzle ? puzzle.initialState() : { lit: false, crateMoved: false, doorOpen: false };
   let stunnedUntil = 0;
   let stunTimer = null;
+  let bubbleTimer = null;
+  let stickPointer = null;
+  let askedFullscreen = false;
 
   function setListen(text) {
     listenState.textContent = text;
@@ -57,20 +66,77 @@
     typedInput.disabled = !enabled;
   }
 
+  function requestPlayFullscreen() {
+    if (askedFullscreen) return;
+    askedFullscreen = true;
+    const root = document.documentElement;
+    const request =
+      root.requestFullscreen ||
+      root.webkitRequestFullscreen ||
+      root.webkitRequestFullScreen;
+    if (request && !document.fullscreenElement && !document.webkitFullscreenElement) {
+      Promise.resolve(request.call(root)).catch(function () {});
+    }
+  }
+
+  function showBubble() {
+    if (!bubble) return;
+    bubble.hidden = false;
+    if (bubbleTimer) {
+      clearTimeout(bubbleTimer);
+      bubbleTimer = null;
+    }
+  }
+
+  function hideBubbleLater() {
+    if (bubbleTimer) clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(function () {
+      if (!holding && bubble) bubble.hidden = true;
+    }, 5200);
+  }
+
+  function heardText(transcript, emptyLabel) {
+    const text = transcript && String(transcript).trim();
+    return text || emptyLabel || "—";
+  }
+
   function showMatch(transcript, spell, emptyLabel) {
-    transcriptEl.textContent = transcript && transcript.trim() ? transcript : emptyLabel || "—";
+    const heard = heardText(transcript, emptyLabel);
+    transcriptEl.textContent = heard;
     matchEl.classList.remove("hit", "miss");
+    if (bubble) bubble.classList.remove("listening");
     if (!transcript || !String(transcript).trim()) {
-      matchEl.textContent = "—";
+      matchEl.textContent = spell ? spell : "No spell matched";
+      matchEl.classList.add("miss");
+      showBubble();
+      hideBubbleLater();
       return;
     }
     if (spell) {
       matchEl.textContent = spell;
       matchEl.classList.add("hit");
     } else {
-      matchEl.textContent = "No match";
+      matchEl.textContent = "No spell matched";
       matchEl.classList.add("miss");
     }
+    showBubble();
+    hideBubbleLater();
+  }
+
+  function showListening(transcript, spell) {
+    transcriptEl.textContent = heardText(transcript, "Listening…");
+    matchEl.classList.remove("hit", "miss");
+    if (bubble) bubble.classList.add("listening");
+    if (spell) {
+      matchEl.textContent = spell;
+      matchEl.classList.add("hit");
+    } else if (transcript && String(transcript).trim()) {
+      matchEl.textContent = "No spell matched";
+      matchEl.classList.add("miss");
+    } else {
+      matchEl.textContent = "Listening…";
+    }
+    showBubble();
   }
 
   function setOutcome(text, kind) {
@@ -80,27 +146,31 @@
   }
 
   function roomHint() {
-    if (puzzleState.doorOpen) return "The way is open.";
-    if (!puzzleState.lit) return "The room is dark.";
-    if (!puzzleState.crateMoved) return "A heavy crate blocks the door.";
-    return "The door is locked.";
+    if (puzzleState.doorOpen) return "Mira's storeroom door is open.";
+    if (!puzzleState.lit) return "Mira's storeroom is dark.";
+    if (!puzzleState.crateMoved) return "Mira's trunk blocks the door she locked.";
+    return "Mira's lock is still sealed.";
+  }
+
+  function renderKeeper() {
+    if (!keeperLineEl) return;
+    keeperLineEl.textContent = puzzle && puzzle.keeperLine
+      ? puzzle.keeperLine(puzzleState)
+      : "Mira Vale is waiting in the storeroom.";
+  }
+
+  function syncScene() {
+    if (window.GameScene && window.GameScene.setPuzzle) {
+      window.GameScene.setPuzzle(puzzleState, isStunned());
+    }
   }
 
   function renderPuzzle() {
-    room.classList.toggle("dark", !puzzleState.lit);
-    room.classList.toggle("lit", puzzleState.lit);
-    crate.hidden = !puzzleState.lit;
-    crate.classList.toggle("lifted", puzzleState.crateMoved);
-    if (puzzleState.doorOpen) {
-      door.classList.remove("locked");
-      door.classList.add("open");
-      doorLabel.textContent = "Open";
-    } else {
-      door.classList.add("locked");
-      door.classList.remove("open");
-      doorLabel.textContent = "Locked";
-    }
+    if (doorLabel) doorLabel.textContent = puzzleState.doorOpen ? "Open" : "Locked";
     roomStatus.textContent = roomHint();
+    renderKeeper();
+    syncScene();
+    if (!stations) return;
     const steps = [
       { key: "lumos", done: puzzleState.lit },
       { key: "leviosa", done: puzzleState.crateMoved },
@@ -131,19 +201,21 @@
     }
     if (result.penalty) {
       stunnedUntil = Date.now() + STUN_MS;
-      room.classList.add("stunned");
+      window.GameInput.x = 0;
+      window.GameInput.y = 0;
       setCastEnabled(false);
       setOutcome(result.message, "miss");
-      roomStatus.textContent = "Wrong spell. Stunned — the lock stays shut.";
+      roomStatus.textContent = "Wrong spell. Stunned — Mira's lock stays shut.";
       setListen("Stunned");
+      syncScene();
       if (stunTimer) clearTimeout(stunTimer);
       stunTimer = setTimeout(function () {
-        room.classList.remove("stunned");
         setCastEnabled(true);
         if (!puzzleState.doorOpen) {
           roomStatus.textContent = roomHint();
           setListen("Microphone idle");
         }
+        syncScene();
       }, STUN_MS);
       return;
     }
@@ -210,9 +282,7 @@
     castButton.classList.add("listening");
     castButton.setAttribute("aria-pressed", "true");
     castButton.textContent = "Listening…";
-    transcriptEl.textContent = "—";
-    matchEl.textContent = "—";
-    matchEl.classList.remove("hit", "miss");
+    showListening("", null);
 
     if (!isSecureEnough()) {
       holding = false;
@@ -307,12 +377,8 @@
         return;
       }
       if (msg.type === "transcript") {
-        transcriptEl.textContent = msg.transcript || "—";
-        if (msg.spell) {
-          matchEl.textContent = msg.spell;
-          matchEl.classList.add("hit");
-          matchEl.classList.remove("miss");
-        }
+        transcriptEl.textContent = heardText(msg.transcript, "Listening…");
+        showListening(msg.transcript, msg.spell);
         return;
       }
       if (msg.type === "result") {
@@ -410,6 +476,7 @@
       } else if (!micDenied && !isStunned()) {
         setListen("Microphone idle");
       }
+      hideBubbleLater();
       return;
     }
     if (current.socket && current.socket.readyState === WebSocket.OPEN) {
@@ -421,8 +488,53 @@
     cleanupMedia(current);
   }
 
+  function setStick(clientX, clientY) {
+    const rect = stick.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const max = rect.width * 0.36;
+    const len = Math.hypot(dx, dy);
+    if (len > max) {
+      dx = (dx / len) * max;
+      dy = (dy / len) * max;
+    }
+    stickKnob.style.transform = "translate(" + dx + "px, " + dy + "px)";
+    window.GameInput.x = dx / max;
+    window.GameInput.y = -dy / max;
+  }
+
+  function resetStick() {
+    stickPointer = null;
+    stickKnob.style.transform = "translate(0px, 0px)";
+    window.GameInput.x = 0;
+    window.GameInput.y = 0;
+  }
+
+  stick.addEventListener("pointerdown", function (event) {
+    event.preventDefault();
+    requestPlayFullscreen();
+    stickPointer = event.pointerId;
+    stick.setPointerCapture(event.pointerId);
+    setStick(event.clientX, event.clientY);
+  });
+  stick.addEventListener("pointermove", function (event) {
+    if (stickPointer !== event.pointerId) return;
+    event.preventDefault();
+    setStick(event.clientX, event.clientY);
+  });
+  stick.addEventListener("pointerup", function (event) {
+    if (stickPointer !== event.pointerId) return;
+    resetStick();
+  });
+  stick.addEventListener("pointercancel", function () {
+    resetStick();
+  });
+
   castButton.addEventListener("pointerdown", function (event) {
     event.preventDefault();
+    requestPlayFullscreen();
     if (isStunned()) return;
     castButton.setPointerCapture(event.pointerId);
     startHold();
@@ -446,6 +558,17 @@
       stopHold();
     }
   });
+
+  if (gameRoot) {
+    gameRoot.addEventListener("pointerdown", requestPlayFullscreen, { once: false });
+  }
+
+  const sceneWait = setInterval(function () {
+    if (window.GameScene && window.GameScene.ready) {
+      syncScene();
+      clearInterval(sceneWait);
+    }
+  }, 80);
 
   renderPuzzle();
   loadStatus();

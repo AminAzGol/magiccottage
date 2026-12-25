@@ -2,93 +2,99 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Game version one" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Game version one</title>
     <link rel="stylesheet" href="/styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/vendor/three/three.module.js",
+          "three/addons/": "/vendor/three/examples/jsm/"
+        }
+      }
+    </script>
   </head>
   <body>
-    <main class="page">
-      <header>
-        <p class="kicker">Level one · one puzzle</p>
-        <h1>Game version one</h1>
-        <p class="lede">
-          Hold to cast. The dark room needs light, the crate needs lifting, and the lock needs opening.
-          A matched spell from a later level stuns you. An unmatched phrase leaves the room as it is.
+    <div id="game" class="game">
+      <canvas id="view" aria-label="Mira Vale's storeroom"></canvas>
+
+      <div
+        id="cast-bubble"
+        class="cast-bubble"
+        hidden
+        aria-live="polite"
+      >
+        <div class="cast-bubble-pair">
+          <div class="cast-bubble-col">
+            <span class="cast-bubble-label">Heard</span>
+            <p id="transcript" class="transcript">—</p>
+          </div>
+          <div class="cast-bubble-col">
+            <span class="cast-bubble-label">Spell</span>
+            <p id="match" class="match">—</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-top">
+        <p id="room-status" class="room-status">Mira's storeroom is dark.</p>
+        <p id="keeper-line" class="keeper-line">
+          I'm Mira Vale, keeper of this storeroom. My wall lamps died, and I locked the door from inside.
         </p>
-      </header>
+        <p id="listen-state" class="listen-state">Microphone idle</p>
+      </div>
 
       <p id="key-banner" class="banner" hidden></p>
       <p id="secure-banner" class="banner warn" hidden>
-        The microphone needs HTTPS or localhost. Open this page on
-        <code>http://localhost</code> or a secure URL.
+        Microphone needs HTTPS or localhost.
       </p>
 
-      <section id="room" class="room dark" aria-label="Castle room">
-        <div class="wall"></div>
-        <div class="floor"></div>
-        <div class="torch left" aria-hidden="true"></div>
-        <div class="torch right" aria-hidden="true"></div>
-        <div id="darkness" class="darkness" aria-hidden="true"></div>
-        <div id="crate" class="crate" hidden>
-          <span class="crate-label">Heavy crate</span>
-        </div>
-        <div id="door" class="door locked">
-          <div class="doorway"></div>
-          <div class="door-panel">
-            <div id="lock" class="lock" aria-hidden="true">
-              <span class="shackle"></span>
-              <span class="body"></span>
-            </div>
-          </div>
-          <p id="door-label" class="door-label">Locked</p>
-        </div>
-        <p id="room-status" class="room-status">The room is dark.</p>
-      </section>
+      <div class="hud-feedback" aria-live="polite">
+        <p id="outcome" class="outcome">Walk with the stick. Hold Cast.</p>
+      </div>
 
-      <ol id="stations" class="stations" aria-label="Level one obstacles">
-        <li data-step="lumos">Light the dark room</li>
-        <li data-step="leviosa">Move the heavy crate</li>
-        <li data-step="alohomora">Unlock the door</li>
-      </ol>
+      <div
+        id="stick"
+        class="stick"
+        role="application"
+        aria-label="Move"
+      >
+        <div id="stick-knob" class="stick-knob"></div>
+      </div>
 
       <button id="cast" class="cast" type="button" aria-pressed="false">
         Hold to cast
       </button>
-      <p id="listen-state" class="listen-state">Microphone idle</p>
 
-      <section class="panel" aria-live="polite">
-        <h2>Heard</h2>
-        <p id="transcript" class="transcript">—</p>
-        <h2>Matched spell</h2>
-        <p id="match" class="match">—</p>
-        <h2>Result</h2>
-        <p id="outcome" class="outcome">Face the dark room and cast.</p>
-      </section>
-
-      <section class="panel">
-        <h2>Typed fallback</h2>
-        <p class="hint">Use this if the microphone is denied, or to check a name without speaking.</p>
+      <details class="fallback">
+        <summary>Type a spell</summary>
         <form id="typed-form">
           <label class="sr-only" for="typed">Spell name</label>
-          <input id="typed" name="typed" type="text" autocomplete="off" placeholder="Type a spell, then Cast" />
+          <input id="typed" name="typed" type="text" autocomplete="off" placeholder="Spell name" />
           <button type="submit">Cast</button>
         </form>
-      </section>
+      </details>
 
-      <section class="panel spells">
-        <h2>Level one spells</h2>
-        <ul id="level-spell-list">
-          <li>Lumos</li>
-          <li>Wingardium Leviosa</li>
-          <li>Alohomora</li>
-        </ul>
-        <h2>Later spells</h2>
-        <p class="hint">These names still match. In this room they are the wrong spell.</p>
-        <ul id="spell-list"></ul>
-      </section>
-    </main>
+      <p class="sr-only" id="door-label">Locked</p>
+      <ol id="stations" class="sr-only" aria-label="Level one obstacles">
+        <li data-step="lumos">Light Mira's dead lamps</li>
+        <li data-step="leviosa">Lift Mira's trunk from the door</li>
+        <li data-step="alohomora">Open the lock Mira sealed</li>
+      </ol>
+      <ul id="spell-list" class="sr-only"></ul>
+    </div>
     <script src="/spells.js"></script>
     <script src="/puzzle.js"></script>
     <script src="/app.js"></script>
+    <script type="module" src="/scene.js"></script>
   </body>
 </html>

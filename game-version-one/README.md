@@ -1,10 +1,10 @@
 # Game version one
 
-Playable one-room scene. Hold to cast a spell. Level one is one puzzle with three obstacles:
+Full-screen mobile third-person scene. Move with the left stick, hold the right button to cast, and read the speech bubble above your character. Level one is one puzzle in Mira Vale's storeroom:
 
-1. The room is dark. **Lumos** lights the wand.
-2. A heavy crate blocks the door. **Wingardium Leviosa** lifts it aside.
-3. The door is locked. **Alohomora** opens it.
+1. Mira's wall lamps have died. **Lumos** lights the room.
+2. Mira dragged her traveling trunk against the door when the lamps went out. **Wingardium Leviosa** lifts it aside.
+3. Mira locked the storeroom from inside. **Alohomora** opens that lock so she can leave.
 
 A matched spell from a later level is a wrong-spell penalty: the lock stays shut and you are stunned for a few seconds. An unmatched phrase does nothing to the lock.
 
@@ -38,8 +38,10 @@ Typed spells still work if the microphone is denied.
 
 ## Play
 
-1. Hold **Hold to cast**, say a spell name, then release. Or type a spell in the fallback field.
-2. Cast Lumos, then Wingardium Leviosa, then Alohomora.
-3. A later matched spell such as Stupefy stuns you. An unmatched phrase does nothing to the lock.
+1. On a phone, open the page full screen. Move with the left stick. Hold **Hold to cast** on the right to start listening, then release to stop.
+2. After a cast, a bubble above your character shows the raw heard text beside the matched spell. If nothing matches, the bubble still shows what was heard and says that no spell matched.
+3. Cast Lumos, then Wingardium Leviosa, then Alohomora. A later matched spell such as Stupefy stuns you. An unmatched phrase does nothing to the lock.
+
+Open 3D models and licenses are listed in `public/models/ASSETS.md`.
 
 The ten spells are the same set used by voice training. Recognition uses the shared matching library and `data/trained-variants.json`.

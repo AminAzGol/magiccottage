@@ -12,6 +12,7 @@
     "test": "node test-puzzle.js && npm test --prefix ../spell-matching"
   },
   "dependencies": {
+    "three": "^0.170.0",
     "ws": "^8.18.3"
   }
 }

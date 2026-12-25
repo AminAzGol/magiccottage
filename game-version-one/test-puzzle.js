@@ -1,11 +1,13 @@
 "use strict";
 
 const assert = require("assert");
-const { applySpell, initialState, LEVEL_SPELLS } = require("./puzzle");
+const { applySpell, initialState, LEVEL_SPELLS, keeperLine } = require("./puzzle");
 
 assert.deepStrictEqual(LEVEL_SPELLS, ["Lumos", "Wingardium Leviosa", "Alohomora"]);
 
 let state = initialState();
+assert.match(keeperLine(state), /Mira Vale/);
+assert.match(keeperLine(state), /locked the door/);
 
 let result = applySpell(state, null);
 assert.strictEqual(result.kind, "unmatched");
