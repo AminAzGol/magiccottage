@@ -20,18 +20,58 @@ Optional: set `PORT` to change the listen port. The server binds to `127.0.0.1` 
 
 ## Deepgram key
 
-Live recognition reads `DEEPGRAM_API_KEY` from the environment. Do not put the key in the page, and do not commit it.
+The Node server reads the Deepgram key only from the environment variable **`DEEPGRAM_API_KEY`**. Do not hardcode a key. Do not put a key in HTML, JavaScript, or any committed file.
+
+### Where to set it
+
+Use either place. If both are set, the process environment wins over the `.env` file.
+
+**1. Gitignored `.env` file in this folder**
 
 ```bash
+cd spell-voice-v1
+cp .env.example .env
+```
+
+Edit `spell-voice-v1/.env` and set:
+
+```bash
+DEEPGRAM_API_KEY=your_key_here
+```
+
+`spell-voice-v1/.env` is gitignored by this folder’s `.gitignore` and by the repository `.gitignore`. Do not commit `.env`.
+
+**2. Server environment**
+
+```bash
+cd spell-voice-v1
 export DEEPGRAM_API_KEY=your_key_here
 npm start
 ```
 
-Or copy `.env.example` to `.env` and set the key there. `.env` is gitignored.
+Replace `your_key_here` with the real key only on the machine that runs the server. Do not paste the key into chat, the page, or a commit.
+
+### How to restart
+
+The server reads `DEEPGRAM_API_KEY` only at startup. After you add or change the key, stop the running process and start it again:
+
+1. In the terminal that is running the server, press `Ctrl+C`.
+2. Start it again:
+
+```bash
+cd spell-voice-v1
+npm start
+```
+
+On startup the server prints either `Deepgram key loaded from the environment.` or `No DEEPGRAM_API_KEY set.` It never prints the key value.
 
 If no key is set, the page and server still run. The page says that live recognition needs the key. Typed matching still works.
 
-The browser never talks to Deepgram. While the cast button is held, the page streams microphone audio to this server. The server proxies that audio to Deepgram Nova-3 with the ten spell names as keyterms, then returns the transcript. The key is not sent to the browser.
+### The page never receives the key
+
+The browser never talks to Deepgram and never receives `DEEPGRAM_API_KEY`. While the cast button is held, the page streams microphone audio to this Node server. The server proxies that audio to Deepgram Nova-3 with the ten spell names as keyterms, then returns the transcript.
+
+`GET /api/status` tells the page only whether live recognition is available. It does not return the key. There is no token or config endpoint that sends the key to the browser.
 
 ## Cast
 

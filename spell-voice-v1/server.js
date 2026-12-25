@@ -39,6 +39,7 @@ function loadEnvFile(filePath) {
     ) {
       value = value.slice(1, -1);
     }
+    // Process environment wins. Restart the server to pick up a new .env value.
     if (process.env[name] === undefined) process.env[name] = value;
   }
 }
@@ -67,6 +68,11 @@ function safePublicPath(urlPath) {
 
 function serveStatic(req, res) {
   const urlPath = (req.url || "/").split("?")[0];
+  if (path.basename(urlPath) === ".env" || urlPath.includes(".env")) {
+    res.writeHead(404);
+    res.end("Not found");
+    return;
+  }
   const filePath =
     urlPath === "/spells.js"
       ? path.join(__dirname, "spells.js")
