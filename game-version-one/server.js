@@ -13,6 +13,8 @@ const PORT = Number(process.env.PORT) || 8788;
 const HOST = process.env.HOST || "127.0.0.1";
 const PUBLIC_DIR = path.join(__dirname, "public");
 const SPELLS_JS = path.join(__dirname, "..", "spell-matching", "spells.js");
+const PUZZLE_JS = path.join(__dirname, "puzzle.js");
+const { LEVEL_SPELLS } = require("./puzzle");
 const MISSING_KEY_MESSAGE =
   "Live recognition needs the Deepgram API key. Set DEEPGRAM_API_KEY on the server, then restart. Typed spells still work.";
 
@@ -23,6 +25,9 @@ const MIME = {
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
+  ".png": "image/png",
+  ".glb": "model/gltf-binary",
+  ".webmanifest": "application/manifest+json",
 };
 
 function loadEnvFile(filePath) {
@@ -74,7 +79,12 @@ function serveStatic(req, res) {
     res.end("Not found");
     return;
   }
-  const filePath = urlPath === "/spells.js" ? SPELLS_JS : safePublicPath(req.url || "/");
+  const filePath =
+    urlPath === "/spells.js"
+      ? SPELLS_JS
+      : urlPath === "/puzzle.js"
+        ? PUZZLE_JS
+        : safePublicPath(req.url || "/");
   if (!filePath) {
     res.writeHead(400);
     res.end("Bad request");
@@ -265,6 +275,7 @@ const server = http.createServer((req, res) => {
       liveRecognition: hasKey,
       message: hasKey ? "Live recognition is ready." : MISSING_KEY_MESSAGE,
       spells: SPELLS,
+      levelSpells: LEVEL_SPELLS,
       unlockSpell: "Alohomora",
     });
     return;

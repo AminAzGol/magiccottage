@@ -1,0 +1,9 @@
+{
+  "name": "Game version one",
+  "short_name": "Storeroom",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0908",
+  "theme_color": "#0b0908"
+}

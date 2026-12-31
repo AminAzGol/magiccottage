@@ -1,6 +1,12 @@
 # Game version one
 
-Playable one-room scene. Hold to cast a spell. The locked door opens for **Alohomora**. Any other matched spell is a wrong-spell penalty: the door stays shut and you are stunned for a few seconds.
+Full-screen mobile third-person scene. Move with the right stick, hold the left button to cast, and read the speech bubble above your character. Level one is one puzzle in Mira Vale's storeroom:
+
+1. Mira's wall lamps have died. **Lumos** lights the room.
+2. Mira dragged her traveling trunk against the door when the lamps went out. **Wingardium Leviosa** lifts it aside.
+3. Mira locked the storeroom from inside. **Alohomora** opens that lock so she can leave.
+
+A matched spell from a later level is a wrong-spell penalty: the lock stays shut and you are stunned for a few seconds. An unmatched phrase does nothing to the lock.
 
 This app reads the trained variant index. It has no training UI and no training save flow. Voice training is a separate app.
 
@@ -32,8 +38,10 @@ Typed spells still work if the microphone is denied.
 
 ## Play
 
-1. Face the locked door.
-2. Hold **Hold to cast**, say one of the ten spell names, then release.
-3. Alohomora opens the lock. A different matched spell stuns you. An unmatched phrase does nothing to the lock.
+1. On a phone, open the page full screen. Move with the right stick. Hold **Hold to cast** on the left to start listening, then release to stop. Stick left and right turn the character the same way.
+2. After a cast, a bubble above your character shows the raw heard text beside the matched spell. If nothing matches, the bubble still shows what was heard and says that no spell matched.
+3. Cast Lumos, then Wingardium Leviosa, then Alohomora. A later matched spell such as Stupefy stuns you. An unmatched phrase does nothing to the lock.
+
+Open 3D models and licenses are listed in `public/models/ASSETS.md`.
 
 The ten spells are the same set used by voice training. Recognition uses the shared matching library and `data/trained-variants.json`.
