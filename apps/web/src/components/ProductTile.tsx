@@ -172,15 +172,17 @@ export function ProductTile({
 export function TileSkeleton() {
   return (
     <div className="tile tile--skeleton" aria-hidden="true">
-      <div className="tile-art skeleton-block" />
-      <div className="tile-text">
-        <span className="skeleton-line" style={{ width: "45%" }} />
-        <span className="skeleton-line" style={{ width: "80%", height: 15 }} />
-        <span className="skeleton-line" style={{ width: "60%" }} />
+      <div className="tile-body">
+        <div className="tile-art skeleton-block" />
+        <div className="tile-text">
+          <span className="skeleton-line tile-skel-eyebrow" />
+          <span className="skeleton-line tile-skel-name" />
+          <span className="skeleton-line tile-skel-sub" />
+        </div>
       </div>
       <div className="tile-foot">
-        <span className="skeleton-line" style={{ width: "50%", height: 15 }} />
-        <span className="skeleton-line" style={{ width: "100%", height: 40, marginTop: 8 }} />
+        <span className="skeleton-line tile-skel-price" />
+        <span className="skeleton-line tile-skel-add" />
       </div>
     </div>
   );

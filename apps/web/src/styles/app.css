@@ -1817,6 +1817,44 @@ html[data-cart-count]:not([data-cart-count="0"]) .checkout-pending {
   box-shadow: none;
 }
 
+.tile--skeleton .skeleton-line {
+  margin-inline: auto;
+}
+
+.tile--skeleton .tile-skel-eyebrow {
+  width: 42%;
+  height: 1.15em;
+  margin-block: 0 2px;
+  font-size: 0.64rem;
+}
+
+.tile--skeleton .tile-skel-name {
+  width: 78%;
+  height: 2.5em;
+  margin-block: 0;
+  font-size: 1.02rem;
+}
+
+.tile--skeleton .tile-skel-sub {
+  width: 54%;
+  height: 1.2em;
+  margin-block: 3px 0;
+  font-size: 0.76rem;
+}
+
+.tile--skeleton .tile-skel-price {
+  width: 46%;
+  height: 0.95rem;
+  margin-block: 0;
+}
+
+.tile--skeleton .tile-skel-add {
+  width: 100%;
+  height: 40px;
+  margin-block: 0;
+  border-radius: 999px;
+}
+
 .route-loading {
   display: grid;
   place-items: center;
