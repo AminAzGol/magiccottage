@@ -14,7 +14,7 @@ const HOST = process.env.HOST || "127.0.0.1";
 const PUBLIC_DIR = path.join(__dirname, "public");
 const SPELLS_JS = path.join(__dirname, "..", "spell-matching", "spells.js");
 const PUZZLE_JS = path.join(__dirname, "puzzle.js");
-const { LEVEL_SPELLS } = require("./puzzle");
+const { LEVEL_SPELLS, ROOM_SPELLS } = require("./puzzle");
 const MISSING_KEY_MESSAGE =
   "Live recognition needs the Deepgram API key. Set DEEPGRAM_API_KEY on the server, then restart. Typed spells still work.";
 
@@ -26,6 +26,8 @@ const MIME = {
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
   ".png": "image/png",
+  ".obj": "text/plain; charset=utf-8",
+  ".mtl": "text/plain; charset=utf-8",
   ".glb": "model/gltf-binary",
   ".webmanifest": "application/manifest+json",
 };
@@ -276,6 +278,7 @@ const server = http.createServer((req, res) => {
       message: hasKey ? "Live recognition is ready." : MISSING_KEY_MESSAGE,
       spells: SPELLS,
       levelSpells: LEVEL_SPELLS,
+      roomSpells: ROOM_SPELLS,
       unlockSpell: "Alohomora",
     });
     return;
