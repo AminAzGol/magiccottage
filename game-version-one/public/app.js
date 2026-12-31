@@ -1,13 +1,21 @@
 (function () {
+  const UNLOCK_SPELL = "Alohomora";
+  const STUN_MS = 4000;
+
   const castButton = document.getElementById("cast");
   const listenState = document.getElementById("listen-state");
   const transcriptEl = document.getElementById("transcript");
   const matchEl = document.getElementById("match");
+  const outcomeEl = document.getElementById("outcome");
   const keyBanner = document.getElementById("key-banner");
   const secureBanner = document.getElementById("secure-banner");
   const typedForm = document.getElementById("typed-form");
   const typedInput = document.getElementById("typed");
   const spellList = document.getElementById("spell-list");
+  const room = document.getElementById("room");
+  const door = document.getElementById("door");
+  const doorLabel = document.getElementById("door-label");
+  const roomStatus = document.getElementById("room-status");
 
   const spells = (window.SpellMatch && window.SpellMatch.SPELLS) || [];
   for (const spell of spells) {
@@ -20,6 +28,26 @@
   let holding = false;
   let session = null;
   let micDenied = false;
+  let doorOpen = false;
+  let stunnedUntil = 0;
+  let stunTimer = null;
+
+  function setListen(text) {
+    listenState.textContent = text;
+  }
+
+  function isSecureEnough() {
+    return window.isSecureContext === true;
+  }
+
+  function isStunned() {
+    return Date.now() < stunnedUntil;
+  }
+
+  function setCastEnabled(enabled) {
+    castButton.disabled = !enabled;
+    typedInput.disabled = !enabled;
+  }
 
   function showMatch(transcript, spell, emptyLabel) {
     transcriptEl.textContent = transcript && transcript.trim() ? transcript : emptyLabel || "—";
@@ -37,12 +65,51 @@
     }
   }
 
-  function setListen(text) {
-    listenState.textContent = text;
+  function setOutcome(text, kind) {
+    outcomeEl.textContent = text;
+    outcomeEl.classList.remove("hit", "miss");
+    if (kind) outcomeEl.classList.add(kind);
   }
 
-  function isSecureEnough() {
-    return window.isSecureContext === true;
+  function applyCast(transcript, spell) {
+    showMatch(transcript, spell, "(no speech heard)");
+    if (doorOpen) {
+      setOutcome("The door is already open.", "hit");
+      roomStatus.textContent = "The way is open.";
+      setListen(spell ? "Cast complete" : "No spell matched");
+      return;
+    }
+    if (!spell) {
+      setOutcome("Nothing happened. The lock stays shut.");
+      roomStatus.textContent = "The door is locked.";
+      setListen("No spell matched");
+      return;
+    }
+    if (spell === UNLOCK_SPELL) {
+      doorOpen = true;
+      door.classList.remove("locked");
+      door.classList.add("open");
+      doorLabel.textContent = "Open";
+      roomStatus.textContent = "Alohomora opened the lock.";
+      setOutcome("The lock clicks open.", "hit");
+      setListen("Cast complete");
+      return;
+    }
+    stunnedUntil = Date.now() + STUN_MS;
+    room.classList.add("stunned");
+    setCastEnabled(false);
+    setOutcome(spell + " is the wrong spell. You are stunned.", "miss");
+    roomStatus.textContent = "Wrong spell. Stunned — the lock stays shut.";
+    setListen("Stunned");
+    if (stunTimer) clearTimeout(stunTimer);
+    stunTimer = setTimeout(function () {
+      room.classList.remove("stunned");
+      setCastEnabled(true);
+      if (!doorOpen) {
+        roomStatus.textContent = "The door is locked.";
+        setListen("Microphone idle");
+      }
+    }, STUN_MS);
   }
 
   async function loadStatus() {
@@ -60,26 +127,27 @@
     } catch {
       keyBanner.hidden = false;
       keyBanner.textContent =
-        "Could not reach the spell server. Reload the page after starting it.";
+        "Could not reach the game server. Reload the page after starting it.";
     }
   }
 
-  function showTypedFallback(reason) {
-    typedInput.focus();
-    if (reason) setListen(reason);
+  async function serverMatch(text) {
+    try {
+      const res = await fetch("/api/match?q=" + encodeURIComponent(text));
+      return await res.json();
+    } catch {
+      if (window.SpellMatch) return window.SpellMatch.matchSpell(text);
+      return { spell: null };
+    }
   }
 
-  function localMatch(text) {
-    if (window.SpellMatch) return window.SpellMatch.matchSpell(text);
-    return { spell: null };
-  }
-
-  typedForm.addEventListener("submit", function (event) {
+  typedForm.addEventListener("submit", async function (event) {
     event.preventDefault();
+    if (isStunned()) return;
     const text = typedInput.value;
-    const matched = localMatch(text);
-    showMatch(text, matched.spell, "—");
-    setListen("Typed cast");
+    const matched = await serverMatch(text);
+    applyCast(text, matched.spell);
+    setListen(isStunned() ? "Stunned" : "Typed cast");
   });
 
   function wsUrl() {
@@ -97,7 +165,7 @@
   }
 
   async function startHold() {
-    if (holding) return;
+    if (holding || isStunned()) return;
     holding = true;
     castButton.classList.add("listening");
     castButton.setAttribute("aria-pressed", "true");
@@ -110,7 +178,8 @@
       holding = false;
       resetButton();
       secureBanner.hidden = false;
-      showTypedFallback("Microphone needs HTTPS or localhost. Type a spell instead.");
+      setListen("Microphone needs HTTPS or localhost. Type a spell instead.");
+      typedInput.focus();
       return;
     }
 
@@ -123,7 +192,8 @@
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       holding = false;
       resetButton();
-      showTypedFallback("This browser cannot open the microphone. Type a spell instead.");
+      setListen("This browser cannot open the microphone. Type a spell instead.");
+      typedInput.focus();
       return;
     }
 
@@ -142,11 +212,12 @@
       micDenied = true;
       const denied =
         err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError");
-      showTypedFallback(
+      setListen(
         denied
           ? "Microphone denied. Type a spell instead."
           : "Could not open the microphone. Type a spell instead."
       );
+      typedInput.focus();
       return;
     }
 
@@ -187,7 +258,7 @@
         keyBanner.hidden = false;
         keyBanner.textContent = msg.message;
         liveRecognition = false;
-        showTypedFallback("Live recognition needs the key. Type a spell instead.");
+        setListen("Live recognition needs the key. Type a spell instead.");
         stopHold();
         return;
       }
@@ -206,8 +277,7 @@
       }
       if (msg.type === "result") {
         if (msg.reason === "missing_key") return;
-        showMatch(msg.transcript, msg.spell, "(no speech heard)");
-        setListen(msg.spell ? "Cast complete" : "No spell matched");
+        applyCast(msg.transcript, msg.spell);
       }
     });
 
@@ -297,7 +367,7 @@
       if (!liveRecognition) {
         setListen("Live recognition needs the key. Type a spell instead.");
         typedInput.focus();
-      } else if (!micDenied) {
+      } else if (!micDenied && !isStunned()) {
         setListen("Microphone idle");
       }
       return;
@@ -313,6 +383,7 @@
 
   castButton.addEventListener("pointerdown", function (event) {
     event.preventDefault();
+    if (isStunned()) return;
     castButton.setPointerCapture(event.pointerId);
     startHold();
   });

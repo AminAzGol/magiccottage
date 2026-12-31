@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Voice training</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header>
+        <p class="kicker">Variant index</p>
+        <h1>Voice training</h1>
+        <p class="lede">
+          Select a spell, hold the button, and say as many variants as you want.
+          Transcripts stay on screen until you review them and click Save.
+        </p>
+      </header>
+
+      <p id="key-banner" class="banner" hidden></p>
+      <p id="secure-banner" class="banner warn" hidden>
+        The microphone needs HTTPS or localhost. Open this page on
+        <code>http://localhost</code> or a secure URL.
+      </p>
+
+      <section class="panel">
+        <h2>Training session</h2>
+        <p class="hint">
+          Select the target spell, then hold and speak. Each transcript is added
+          to the batch. Review the batch, remove any bad entry, then click Save
+          to store the remaining variants.
+        </p>
+        <p class="field-label" id="target-spell-label">Target spell</p>
+        <div id="target-spell-list" class="spell-pick" role="listbox" aria-labelledby="target-spell-label"></div>
+      </section>
+
+      <button id="cast" class="cast" type="button" aria-pressed="false">
+        Hold to train
+      </button>
+      <p id="listen-state" class="listen-state">Select a spell, then hold and speak.</p>
+
+      <section class="panel" aria-live="polite">
+        <h2>Heard variant</h2>
+        <label class="sr-only" for="train-transcript">Heard variant</label>
+        <input id="train-transcript" type="text" readonly placeholder="Hold and speak. The transcript appears here." />
+        <p id="train-state" class="hint">Select a spell from the list.</p>
+        <h2>Batch</h2>
+        <p class="hint">These variants are not stored until you click Save.</p>
+        <ul id="train-batch" class="train-batch"></ul>
+        <button id="save-batch" class="save-batch" type="button" disabled>Save</button>
+      </section>
+
+      <section class="panel">
+        <h2>Typed fallback</h2>
+        <p class="hint">Use this if the microphone is denied. The phrase is added to the batch. It is not stored until you click Save.</p>
+        <form id="typed-form">
+          <label class="sr-only" for="typed">Heard variant</label>
+          <input id="typed" name="typed" type="text" autocomplete="off" placeholder="Type a variant, then Add" />
+          <button type="submit">Add</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>Stored variants</h2>
+        <p class="hint">Trained mappings can be removed. Built-in seeds stay.</p>
+        <div id="variant-review" class="variant-review"></div>
+      </section>
+    </main>
+    <script src="/spells.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>

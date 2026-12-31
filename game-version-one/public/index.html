@@ -3,17 +3,17 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Spell voice v1</title>
+    <title>Game version one</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <main class="page">
       <header>
-        <p class="kicker">Hold to cast</p>
-        <h1>Spell recognition</h1>
+        <p class="kicker">One room</p>
+        <h1>Game version one</h1>
         <p class="lede">
-          Hold the button, say one of the ten spell names, then release. The
-          microphone stays off until you hold.
+          Hold to cast. The locked door opens for the unlocking charm.
+          A different matched spell stuns you. An unmatched phrase leaves the lock as it is.
         </p>
       </header>
 
@@ -23,16 +23,36 @@
         <code>http://localhost</code> or a secure URL.
       </p>
 
+      <section id="room" class="room" aria-label="Castle room">
+        <div class="wall"></div>
+        <div class="floor"></div>
+        <div class="torch left" aria-hidden="true"></div>
+        <div class="torch right" aria-hidden="true"></div>
+        <div id="door" class="door locked">
+          <div class="doorway"></div>
+          <div class="door-panel">
+            <div id="lock" class="lock" aria-hidden="true">
+              <span class="shackle"></span>
+              <span class="body"></span>
+            </div>
+          </div>
+          <p id="door-label" class="door-label">Locked</p>
+        </div>
+        <p id="room-status" class="room-status">The door is locked.</p>
+      </section>
+
       <button id="cast" class="cast" type="button" aria-pressed="false">
         Hold to cast
       </button>
       <p id="listen-state" class="listen-state">Microphone idle</p>
 
       <section class="panel" aria-live="polite">
-        <h2>Transcript</h2>
+        <h2>Heard</h2>
         <p id="transcript" class="transcript">—</p>
         <h2>Matched spell</h2>
         <p id="match" class="match">—</p>
+        <h2>Result</h2>
+        <p id="outcome" class="outcome">Face the lock and cast.</p>
       </section>
 
       <section class="panel">

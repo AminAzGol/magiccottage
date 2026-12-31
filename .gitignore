@@ -4,6 +4,10 @@ build
 .next
 .env
 .env.local
+data/*
+!data/.gitkeep
+spell-voice-v1/data/
+spell-voice-v1/node_modules/
 *.log
 .DS_Store
 apps/api/uploads/*
