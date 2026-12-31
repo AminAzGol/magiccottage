@@ -11,8 +11,12 @@ export function ShopFilterFallback() {
     <aside className="filter-panel panel" aria-hidden="true">
       <div className="filter-toggle">
         <FilterIcon />
-        پالایش و مرتب‌سازی
+        <span className="filter-toggle-label">پالایش و مرتب‌سازی</span>
         <ChevronIcon className="filter-chevron" />
+      </div>
+      <div className="stock-toggle stock-toggle--bar">
+        <span className="stock-toggle-label">فقط کالاهای موجود</span>
+        <span className="stock-toggle-knob" />
       </div>
       <div className="filter-body">
         <h2 className="filter-heading">پالایش</h2>
@@ -21,20 +25,6 @@ export function ShopFilterFallback() {
           <span className="field-shell">
             <SearchIcon className="field-shell-icon" />
             <span className="filter-fallback-field" />
-          </span>
-        </div>
-        <div className="form-row">
-          <span>دسته</span>
-          <span className="select-trigger">
-            <span>همهٔ دسته‌ها</span>
-            <ChevronIcon className="select-chevron" />
-          </span>
-        </div>
-        <div className="form-row">
-          <span>برچسب</span>
-          <span className="select-trigger">
-            <span>همهٔ برچسب‌ها</span>
-            <ChevronIcon className="select-chevron" />
           </span>
         </div>
         <fieldset className="choice-list">

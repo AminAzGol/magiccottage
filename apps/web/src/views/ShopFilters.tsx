@@ -1,14 +1,12 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { formatNumberFa } from "@magic-cottage/shared";
 import { ChevronIcon, FilterIcon, SearchIcon } from "../components/Icons";
 import { PriceRangePicker } from "../components/PriceRangePicker";
 import { RadioCards } from "../components/RadioCards";
-import { SearchSelect } from "../components/SearchSelect";
 import { parseShopSearchParams, shopFilterCount, shopHref, type ShopSearch } from "../lib/shop-query";
-import type { Category, Tag } from "../lib/types";
 
 const SORT_OPTIONS = [
   { value: "newest", label: "تازه‌ترین" },
@@ -20,23 +18,20 @@ const SORT_OPTIONS = [
 export function ShopFilters({
   pathname,
   search,
-  categorySlug,
-  categories,
-  tags,
   chipCount,
   priceBounds,
 }: {
   pathname: string;
   search: ShopSearch;
-  categorySlug?: string;
-  categories: Category[];
-  tags: Tag[];
   chipCount: number;
   priceBounds: { min: number; max: number };
 }) {
   const router = useRouter();
   const searchId = useId();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [stockPending, startStockTransition] = useTransition();
+  const [stockOverride, setStockOverride] = useState<boolean | null>(null);
+  const stockOn = stockOverride ?? search.inStock === "true";
   const [searchDraft, setSearchDraft] = useState(search.q);
   const [range, setRange] = useState(() => ({
     min: Number(search.minPrice) || priceBounds.min,
@@ -44,6 +39,10 @@ export function ShopFilters({
   }));
 
   useEffect(() => setSearchDraft(search.q), [search.q]);
+  useEffect(() => {
+    if (stockOverride === null) return;
+    if ((search.inStock === "true") === stockOverride) setStockOverride(null);
+  }, [search.inStock, stockOverride]);
   useEffect(() => {
     const next = {
       min: Number(search.minPrice) || priceBounds.min,
@@ -76,8 +75,13 @@ export function ShopFilters({
     router.push(shopHref(pathname, search, { ...next, page: "1" }), { scroll: false });
   }
 
-  function goCategory(slug: string) {
-    router.push(shopHref(slug ? `/shop/${slug}` : "/shop", search, { page: "1" }), { scroll: false });
+  function toggleStock() {
+    if (stockPending) return;
+    const next = !stockOn;
+    setStockOverride(next);
+    startStockTransition(() => {
+      go({ inStock: next ? "true" : "" });
+    });
   }
 
   return (
@@ -89,12 +93,34 @@ export function ShopFilters({
         onClick={() => setFiltersOpen((open) => !open)}
       >
         <FilterIcon />
-        پالایش و مرتب‌سازی
+        <span className="filter-toggle-label">پالایش و مرتب‌سازی</span>
         {chipCount > 0 ? <span className="filter-badge">{formatNumberFa(chipCount)}</span> : null}
         <ChevronIcon className="filter-chevron" />
       </button>
+      <button
+        type="button"
+        className={`stock-toggle stock-toggle--bar${stockOn ? " is-on" : ""}${stockPending ? " is-loading" : ""}`}
+        aria-pressed={stockOn}
+        aria-busy={stockPending}
+        disabled={stockPending}
+        onClick={toggleStock}
+      >
+        <span className="stock-toggle-label">فقط کالاهای موجود</span>
+        <span className="stock-toggle-knob" aria-hidden="true" />
+      </button>
       <div className="filter-body">
         <h2 className="filter-heading">پالایش</h2>
+        <button
+          type="button"
+          className={`stock-toggle${stockOn ? " is-on" : ""}${stockPending ? " is-loading" : ""}`}
+          aria-pressed={stockOn}
+          aria-busy={stockPending}
+          disabled={stockPending}
+          onClick={toggleStock}
+        >
+          <span className="stock-toggle-label">فقط کالاهای موجود</span>
+          <span className="stock-toggle-knob" aria-hidden="true" />
+        </button>
         <label className="form-row" htmlFor={searchId}>
           جستجو
           <span className="field-shell">
@@ -108,28 +134,6 @@ export function ShopFilters({
             />
           </span>
         </label>
-        <div className="form-row">
-          <span>دسته</span>
-          <SearchSelect
-            value={categorySlug ?? ""}
-            emptyLabel="همهٔ دسته‌ها"
-            placeholder="همهٔ دسته‌ها"
-            searchPlaceholder="جستجوی دسته…"
-            options={categories.map((item) => ({ value: item.slug, label: item.name }))}
-            onChange={goCategory}
-          />
-        </div>
-        <div className="form-row">
-          <span>برچسب</span>
-          <SearchSelect
-            value={search.tag}
-            emptyLabel="همهٔ برچسب‌ها"
-            placeholder="همهٔ برچسب‌ها"
-            searchPlaceholder="جستجوی برچسب…"
-            options={tags.map((item) => ({ value: item.slug, label: item.name }))}
-            onChange={(tag) => go({ tag })}
-          />
-        </div>
         <RadioCards
           legend="مرتب‌سازی"
           value={search.sort}
@@ -154,27 +158,21 @@ export function ShopFilters({
 }
 
 export function ShopFiltersFromUrl({
-  categories,
-  tags,
   priceBounds,
 }: {
-  categories: Category[];
-  tags: Tag[];
   priceBounds: { min: number; max: number };
 }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const search = parseShopSearchParams(params);
   const categorySlug = pathname.match(/^\/shop\/([^/]+)/)?.[1];
+  const subcategorySlug = pathname.match(/^\/shop\/[^/]+\/([^/]+)/)?.[1];
 
   return (
     <ShopFilters
       pathname={pathname}
       search={search}
-      categorySlug={categorySlug}
-      categories={categories}
-      tags={tags}
-      chipCount={shopFilterCount(search, categorySlug)}
+      chipCount={shopFilterCount(search, subcategorySlug ?? categorySlug)}
       priceBounds={priceBounds}
     />
   );

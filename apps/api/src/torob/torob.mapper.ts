@@ -103,9 +103,11 @@ export function toTorobProduct(
 
   const subtitle = product.subtitle?.trim() ? clampText(product.subtitle, 500) : undefined;
   const short_desc = product.description?.trim() ? clampText(product.description, 500) : undefined;
-  const category_name = product.shelves[0]?.name?.trim()
-    ? clampText(product.shelves[0].name, 200)
-    : undefined;
+  const category_name = product.primaryShelf?.name?.trim()
+    ? clampText(product.primaryShelf.name, 200)
+    : product.shelves[0]?.name?.trim()
+      ? clampText(product.shelves[0].name, 200)
+      : undefined;
 
   return {
     page_unique: clampText(product.id, 200),

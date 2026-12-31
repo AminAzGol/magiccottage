@@ -23,8 +23,10 @@ type AdminCollection = {
   discountPercent: number | null;
   sortOrder: number;
   isActive: boolean;
-  shelfId: string;
-  shelf: { id: string; name: string };
+  shelfId: string | null;
+  shelf: { id: string; name: string } | null;
+  isIndexable?: boolean;
+  warning?: string | null;
   products: { id: string; name: string }[];
 };
 
@@ -40,6 +42,7 @@ const empty = {
   sortOrder: 0,
   isActive: true,
   shelfId: "",
+  isIndexable: true,
   productIds: [] as string[],
 };
 
@@ -62,7 +65,7 @@ export function AdminCollectionsPage() {
     if (shelfFilter !== "all" && item.shelfId !== shelfFilter) return false;
     if (statusFilter === "active" && !item.isActive) return false;
     if (statusFilter === "inactive" && item.isActive) return false;
-    return matchesQuery(query, item.name, item.slug, item.shelf.name);
+    return matchesQuery(query, item.name, item.slug, item.shelf?.name);
   });
 
   const productOptions = (() => {
@@ -84,7 +87,7 @@ export function AdminCollectionsPage() {
   function closeSheet() {
     setSheetOpen(false);
     setEditing(null);
-    setForm({ ...empty, shelfId: shelves.data?.[0]?.id ?? "" });
+    setForm(empty);
   }
 
   const save = useMutation({
@@ -98,7 +101,8 @@ export function AdminCollectionsPage() {
           discountPercent: form.discountPercent === "" ? null : Number(form.discountPercent),
           sortOrder: Number(form.sortOrder),
           isActive: form.isActive,
-          shelfId: form.shelfId,
+          shelfId: form.shelfId || null,
+          isIndexable: form.isIndexable,
           productIds: form.productIds,
           mediaIds: form.media.map((item) => item.id),
         }),
@@ -119,7 +123,7 @@ export function AdminCollectionsPage() {
         addLabel="مجموعه تازه"
         onAdd={() => {
           setEditing(null);
-          setForm({ ...empty, shelfId: shelves.data?.[0]?.id ?? "" });
+          setForm(empty);
           setSheetOpen(true);
         }}
       >
@@ -148,8 +152,11 @@ export function AdminCollectionsPage() {
                 </span>
               </div>
               <div className="admin-card-meta">
-                <span className="admin-badge">{item.shelf.name}</span>
+                <span className="admin-badge">{item.shelf?.name ?? "بدون قفسه"}</span>
                 <span className="admin-badge">{item.products.length} کالا</span>
+                {item.isActive && (item.products.length < 3 || item.products.length > 7) ? (
+                  <span className="admin-badge is-off">خارج از بازهٔ ۳ تا ۷</span>
+                ) : null}
               </div>
               {item.discountPercent ? (
                 <p className="admin-card-row">تخفیف مجموعه {item.discountPercent}٪</p>
@@ -168,7 +175,8 @@ export function AdminCollectionsPage() {
                       discountPercent: item.discountPercent ?? "",
                       sortOrder: item.sortOrder,
                       isActive: item.isActive,
-                      shelfId: item.shelfId,
+                      shelfId: item.shelfId ?? "",
+                      isIndexable: item.isIndexable !== false,
                       productIds: item.products.map((product) => product.id),
                     });
                     setSheetOpen(true);
@@ -227,16 +235,20 @@ export function AdminCollectionsPage() {
               }}
             />
           </label>
+          <p className="field-hint">مجموعه = ست هماهنگ ۳ تا ۷ قلم که با هم ساخته شده‌اند و قرار است با هم خریداری شوند</p>
           <label className="form-row form-row--wide">شرح<textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
           <label className="form-row">
-            قفسه
-            <select value={form.shelfId} onChange={(e) => setForm({ ...form, shelfId: e.target.value, productIds: [] })}>
-              <option value="">انتخاب</option>
+            قفسه (اختیاری)
+            <select value={form.shelfId} onChange={(e) => setForm({ ...form, shelfId: e.target.value })}>
+              <option value="">بدون قفسه</option>
               {(shelves.data ?? []).map((shelf) => (
                 <option key={shelf.id} value={shelf.id}>{shelf.name}</option>
               ))}
             </select>
           </label>
+          {form.isActive && (form.productIds.length < 3 || form.productIds.length > 7) ? (
+            <p className="admin-error">مجموعهٔ فعال بهتر است ۳ تا ۷ قلم داشته باشد.</p>
+          ) : null}
           <label className="form-row">
             تخفیف٪
             <input

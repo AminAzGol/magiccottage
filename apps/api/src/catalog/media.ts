@@ -79,7 +79,7 @@ function orderedUnique(ids: string[]) {
 
 export async function syncGallery(
   tx: Tx,
-  listing: { productId: string } | { collectionId: string } | { shelfId: string } | { articleId: string },
+  listing: { productId: string } | { collectionId: string } | { shelfId: string } | { themeId: string } | { articleId: string },
   mediaIds: string[] | undefined,
 ) {
   if (mediaIds === undefined) return;
@@ -112,6 +112,15 @@ export async function syncGallery(
     if (ordered.length) {
       await tx.shelfMedia.createMany({
         data: ordered.map((mediaId, sortOrder) => ({ shelfId: listing.shelfId, mediaId, sortOrder })),
+      });
+    }
+    return;
+  }
+  if ("themeId" in listing) {
+    await tx.themeMedia.deleteMany({ where: { themeId: listing.themeId } });
+    if (ordered.length) {
+      await tx.themeMedia.createMany({
+        data: ordered.map((mediaId, sortOrder) => ({ themeId: listing.themeId, mediaId, sortOrder })),
       });
     }
     return;

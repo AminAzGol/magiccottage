@@ -174,7 +174,10 @@ export class McpToolsService {
   private async listCategories() {
     const rows = await this.prisma.shelf.findMany({
       orderBy: { sortOrder: "asc" },
-      include: { gallery: galleryInclude },
+      include: {
+        gallery: galleryInclude,
+        parent: { select: { id: true, slug: true, name: true } },
+      },
     });
     return rows.map(flattenGallery);
   }

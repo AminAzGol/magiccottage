@@ -23,6 +23,8 @@ import {
   upsertCategorySchema,
   upsertCollectionSchema,
   upsertProductSchema,
+  upsertRedirectSchema,
+  upsertThemeSchema,
   upsertPromotionSchema,
   upsertShippingSchema,
   upsertSiteSettingSchema,
@@ -32,7 +34,11 @@ import {
   type UpsertArticleInput,
   type UpsertProductInput,
   type UpsertPromotionInput,
+  type UpsertRedirectInput,
+  type UpsertThemeInput,
 } from "@magic-cottage/shared";
+import { Prisma } from "../generated/prisma/client.js";
+import { normalizeSitePath, shelfHierarchyIssues } from "../catalog/taxonomy";
 import { AdminAccessGuard } from "../oauth/admin-access.guard";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { PrismaService } from "../prisma/prisma.service";
@@ -62,6 +68,9 @@ import {
 const productInclude = {
   origin: true,
   shelves: true,
+  primaryShelf: true,
+  subcategory: true,
+  themes: true,
   collections: true,
   gallery: galleryInclude,
   tags: true,
@@ -76,7 +85,81 @@ const collectionInclude = {
   products: { select: { id: true, name: true } },
 };
 
-const shelfInclude = { gallery: galleryInclude };
+const shelfInclude = {
+  gallery: galleryInclude,
+  parent: { select: { id: true, slug: true, name: true } },
+  children: { select: { id: true, slug: true, name: true, kind: true, sortOrder: true } },
+  _count: { select: { products: true, primaryProducts: true, subcategoryProducts: true, collections: true, children: true } },
+};
+
+const themeInclude = {
+  gallery: galleryInclude,
+  products: { select: { id: true, name: true, slug: true } },
+  shelfLinks: { include: { shelf: { select: { id: true, slug: true, name: true } } } },
+};
+
+function faqValue(faq: UpsertThemeInput["faq"]): Prisma.InputJsonValue | typeof Prisma.JsonNull | undefined {
+  if (faq === undefined) return undefined;
+  if (faq === null) return Prisma.JsonNull;
+  return faq;
+}
+
+function collectionWarning(isActive: boolean, count: number) {
+  if (!isActive) return null;
+  if (count < 3 || count > 7) return "مجموعهٔ فعال بهتر است ۳ تا ۷ قلم داشته باشد";
+  return null;
+}
+
+async function redirectIssues(prisma: PrismaService, dto: UpsertRedirectInput, exceptId?: string): Promise<FieldIssue[]> {
+  const issues: FieldIssue[] = [];
+  const sourcePath = normalizeSitePath(dto.sourcePath);
+  const targetPath = normalizeSitePath(dto.targetPath);
+  if (sourcePath === targetPath) issues.push({ field: "targetPath", message: "مبدأ و مقصد نباید یکی باشند" });
+  const duplicate = await prisma.urlRedirect.findUnique({ where: { sourcePath }, select: { id: true } });
+  if (duplicate && duplicate.id !== exceptId) issues.push({ field: "sourcePath", message: "این مبدأ قبلاً ثبت شده" });
+  const targetIsSource = await prisma.urlRedirect.findFirst({
+    where: { sourcePath: targetPath, isActive: true, ...(exceptId ? { id: { not: exceptId } } : {}) },
+    select: { id: true },
+  });
+  if (targetIsSource) issues.push({ field: "targetPath", message: "مقصد نباید خودش مبدأ تغییرمسیر باشد" });
+  const sourceIsTarget = await prisma.urlRedirect.findFirst({
+    where: { targetPath: sourcePath, isActive: true, ...(exceptId ? { id: { not: exceptId } } : {}) },
+    select: { id: true },
+  });
+  if (sourceIsTarget) issues.push({ field: "sourcePath", message: "این مسیر مقصد تغییرمسیر دیگری است" });
+  if (!(await redirectTargetResolves(prisma, targetPath))) {
+    issues.push({ field: "targetPath", message: "مقصد باید یک صفحهٔ موجود باشد" });
+  }
+  return issues;
+}
+
+async function redirectTargetResolves(prisma: PrismaService, path: string) {
+  if (["/", "/shop", "/about", "/articles", "/cart", "/track"].includes(path)) return true;
+  const parts = path.split("/").filter(Boolean);
+  if (parts[0] === "shop" && parts.length === 2) {
+    return Boolean(await prisma.shelf.findFirst({ where: { slug: parts[1], isActive: true }, select: { id: true } }));
+  }
+  if (parts[0] === "shop" && parts.length === 3) {
+    const sub = await prisma.shelf.findFirst({
+      where: { slug: parts[2], isActive: true, kind: "SUBCATEGORY", parent: { slug: parts[1] } },
+      select: { id: true },
+    });
+    return Boolean(sub);
+  }
+  if (parts[0] === "theme" && parts.length === 2) {
+    return Boolean(await prisma.theme.findFirst({ where: { slug: parts[1], isActive: true }, select: { id: true } }));
+  }
+  if (parts[0] === "collection" && parts.length === 2) {
+    return Boolean(await prisma.collection.findFirst({ where: { slug: parts[1], isActive: true }, select: { id: true } }));
+  }
+  if (parts[0] === "product" && parts.length === 2) {
+    return Boolean(await prisma.product.findFirst({ where: { slug: parts[1], isActive: true }, select: { id: true } }));
+  }
+  if (parts[0] === "articles" && parts.length === 2) {
+    return Boolean(await prisma.article.findFirst({ where: { slug: parts[1], isPublished: true }, select: { id: true } }));
+  }
+  return false;
+}
 
 async function promotionIssues(prisma: PrismaService, dto: UpsertPromotionInput): Promise<FieldIssue[]> {
   const issues: FieldIssue[] = [];
@@ -184,7 +267,7 @@ export class AdminController {
   async createCategory(
     @Body(new ZodValidationPipe(upsertCategorySchema)) dto: ReturnType<typeof upsertCategorySchema.parse>,
   ) {
-    const { mediaIds, ...data } = dto;
+    const { mediaIds, faq, kind, parentId, isActive, isIndexable, showInNav, ...data } = dto;
     const row = await this.prisma.$transaction(async (tx) => {
       const issues: FieldIssue[] = [];
       const slugIssue = await duplicateSlugIssue(
@@ -199,8 +282,20 @@ export class AdminController {
         "یکی از پرونده‌های رسانه پیدا نشد",
       );
       if (mediaIssue) issues.push(mediaIssue);
+      const resolvedKind = kind ?? (parentId ? "SUBCATEGORY" : "PRODUCT_TYPE");
+      issues.push(...(await shelfHierarchyIssues(tx, { kind: resolvedKind, parentId: parentId ?? null })));
       assertIssues(issues);
-      const shelf = await tx.shelf.create({ data });
+      const shelf = await tx.shelf.create({
+        data: {
+          ...data,
+          kind: resolvedKind,
+          parentId: resolvedKind === "SUBCATEGORY" ? parentId ?? null : null,
+          isActive: isActive ?? true,
+          isIndexable: isIndexable ?? true,
+          showInNav: showInNav ?? true,
+          faq: faqValue(faq),
+        },
+      });
       await syncGallery(tx, { shelfId: shelf.id }, mediaIds);
       return tx.shelf.findUniqueOrThrow({ where: { id: shelf.id }, include: shelfInclude });
     });
@@ -212,9 +307,12 @@ export class AdminController {
     @Param("id") id: string,
     @Body(new ZodValidationPipe(upsertCategorySchema)) dto: ReturnType<typeof upsertCategorySchema.parse>,
   ) {
-    const { mediaIds, ...data } = dto;
+    const { mediaIds, faq, kind, parentId, isActive, isIndexable, showInNav, ...data } = dto;
     const row = await this.prisma.$transaction(async (tx) => {
-      const existing = await tx.shelf.findUnique({ where: { id }, select: { id: true } });
+      const existing = await tx.shelf.findUnique({
+        where: { id },
+        select: { id: true, kind: true, parentId: true },
+      });
       if (!existing) throw new NotFoundException("قفسه پیدا نشد");
       const issues: FieldIssue[] = [];
       const slugIssue = await duplicateSlugIssue(
@@ -230,8 +328,22 @@ export class AdminController {
         "یکی از پرونده‌های رسانه پیدا نشد",
       );
       if (mediaIssue) issues.push(mediaIssue);
+      const resolvedKind = kind ?? existing.kind;
+      const resolvedParent = parentId === undefined ? existing.parentId : parentId;
+      issues.push(...(await shelfHierarchyIssues(tx, { id, kind: resolvedKind, parentId: resolvedParent })));
       assertIssues(issues);
-      await tx.shelf.update({ where: { id }, data });
+      await tx.shelf.update({
+        where: { id },
+        data: {
+          ...data,
+          kind: resolvedKind,
+          parentId: resolvedKind === "SUBCATEGORY" ? resolvedParent : null,
+          ...(isActive !== undefined ? { isActive } : {}),
+          ...(isIndexable !== undefined ? { isIndexable } : {}),
+          ...(showInNav !== undefined ? { showInNav } : {}),
+          ...(faq !== undefined ? { faq: faqValue(faq) } : {}),
+        },
+      });
       await syncGallery(tx, { shelfId: id }, mediaIds);
       return tx.shelf.findUniqueOrThrow({ where: { id }, include: shelfInclude });
     });
@@ -242,11 +354,20 @@ export class AdminController {
   async deleteCategory(@Param("id") id: string) {
     const shelf = await this.prisma.shelf.findUnique({
       where: { id },
-      select: { id: true, _count: { select: { collections: true } } },
+      select: {
+        id: true,
+        _count: { select: { collections: true, children: true, primaryProducts: true, subcategoryProducts: true } },
+      },
     });
     if (!shelf) throw new NotFoundException("قفسه پیدا نشد");
     if (shelf._count.collections > 0) {
       throw new BadRequestException("این قفسه مجموعه دارد. اول مجموعه‌ها را جابه‌جا یا حذف کنید");
+    }
+    if (shelf._count.children > 0) {
+      throw new BadRequestException("این قفسه زیردسته دارد. اول زیردسته‌ها را جابه‌جا یا حذف کنید");
+    }
+    if (shelf._count.primaryProducts > 0 || shelf._count.subcategoryProducts > 0) {
+      throw new BadRequestException("این قفسه نوع اصلی یا زیردستهٔ کالا است. اول کالاها را جابه‌جا کنید");
     }
     return this.prisma.shelf.delete({ where: { id } });
   }
@@ -273,8 +394,10 @@ export class AdminController {
         dto.slug,
       );
       if (slugIssue) issues.push(slugIssue);
-      const shelf = await tx.shelf.findUnique({ where: { id: dto.shelfId }, select: { id: true } });
-      if (!shelf) issues.push({ field: "shelfId", message: "قفسه پیدا نشد" });
+      if (dto.shelfId) {
+        const shelf = await tx.shelf.findUnique({ where: { id: dto.shelfId }, select: { id: true } });
+        if (!shelf) issues.push({ field: "shelfId", message: "قفسه پیدا نشد" });
+      }
       const productIssue = await missingIdsIssue(
         (ids) => tx.product.count({ where: { id: { in: ids } } }),
         uniqueProductIds,
@@ -293,13 +416,16 @@ export class AdminController {
       const collection = await tx.collection.create({
         data: {
           ...data,
+          shelfId: dto.shelfId ?? null,
+          isIndexable: dto.isIndexable ?? true,
           products: uniqueProductIds.length ? { connect: uniqueProductIds.map((id) => ({ id })) } : undefined,
         },
       });
       await syncGallery(tx, { collectionId: collection.id }, mediaIds);
       return tx.collection.findUniqueOrThrow({ where: { id: collection.id }, include: collectionInclude });
     });
-    return flattenGallery(row);
+    const flat = flattenGallery(row);
+    return { ...flat, warning: collectionWarning(flat.isActive, flat.products.length) };
   }
 
   @Patch("collections/:id")
@@ -319,8 +445,10 @@ export class AdminController {
         id,
       );
       if (slugIssue) issues.push(slugIssue);
-      const shelf = await tx.shelf.findUnique({ where: { id: dto.shelfId }, select: { id: true } });
-      if (!shelf) issues.push({ field: "shelfId", message: "قفسه پیدا نشد" });
+      if (dto.shelfId) {
+        const shelf = await tx.shelf.findUnique({ where: { id: dto.shelfId }, select: { id: true } });
+        if (!shelf) issues.push({ field: "shelfId", message: "قفسه پیدا نشد" });
+      }
       const productIssue = await missingIdsIssue(
         (ids) => tx.product.count({ where: { id: { in: ids } } }),
         uniqueProductIds,
@@ -340,13 +468,15 @@ export class AdminController {
         where: { id },
         data: {
           ...data,
+          shelfId: dto.shelfId === undefined ? undefined : dto.shelfId,
           products: uniqueProductIds ? { set: uniqueProductIds.map((productId) => ({ id: productId })) } : undefined,
         },
       });
       await syncGallery(tx, { collectionId: id }, mediaIds);
       return tx.collection.findUniqueOrThrow({ where: { id }, include: collectionInclude });
     });
-    return flattenGallery(row);
+    const flat = flattenGallery(row);
+    return { ...flat, warning: collectionWarning(flat.isActive, flat.products.length) };
   }
 
   @Delete("collections/:id")
@@ -386,6 +516,178 @@ export class AdminController {
   @Delete("articles/:id")
   deleteArticle(@Param("id") id: string) {
     return this.prisma.article.delete({ where: { id } });
+  }
+
+  @Get("themes")
+  async themes() {
+    const rows = await this.prisma.theme.findMany({
+      orderBy: { sortOrder: "asc" },
+      include: themeInclude,
+    });
+    return rows.map(flattenGallery);
+  }
+
+  @Post("themes")
+  async createTheme(@Body(new ZodValidationPipe(upsertThemeSchema)) dto: UpsertThemeInput) {
+    const { mediaIds, productIds, shelfIds, faq, kind, isActive, isIndexable, showInNav, ...data } = dto;
+    const row = await this.prisma.$transaction(async (tx) => {
+      const issues: FieldIssue[] = [];
+      const slugIssue = await duplicateSlugIssue(
+        (slug) => tx.theme.findUnique({ where: { slug }, select: { id: true } }),
+        dto.slug,
+      );
+      if (slugIssue) issues.push(slugIssue);
+      const productIssue = await missingIdsIssue(
+        (ids) => tx.product.count({ where: { id: { in: ids } } }),
+        productIds,
+        "productIds",
+        "یکی از کالاها پیدا نشد",
+      );
+      if (productIssue) issues.push(productIssue);
+      const shelfIssue = await missingIdsIssue(
+        (ids) => tx.shelf.count({ where: { id: { in: ids } } }),
+        shelfIds,
+        "shelfIds",
+        "یکی از قفسه‌ها پیدا نشد",
+      );
+      if (shelfIssue) issues.push(shelfIssue);
+      const mediaIssue = await missingIdsIssue(
+        (ids) => tx.media.count({ where: { id: { in: ids } } }),
+        mediaIds,
+        "mediaIds",
+        "یکی از پرونده‌های رسانه پیدا نشد",
+      );
+      if (mediaIssue) issues.push(mediaIssue);
+      assertIssues(issues);
+      const theme = await tx.theme.create({
+        data: {
+          ...data,
+          kind: kind ?? "FANDOM",
+          isActive: isActive ?? true,
+          isIndexable: isIndexable ?? false,
+          showInNav: showInNav ?? true,
+          faq: faqValue(faq),
+          products: productIds?.length ? { connect: productIds.map((id) => ({ id })) } : undefined,
+        },
+      });
+      if (shelfIds?.length) {
+        await tx.themeShelfLink.createMany({ data: shelfIds.map((shelfId) => ({ themeId: theme.id, shelfId })) });
+      }
+      await syncGallery(tx, { themeId: theme.id }, mediaIds);
+      return tx.theme.findUniqueOrThrow({ where: { id: theme.id }, include: themeInclude });
+    });
+    return flattenGallery(row);
+  }
+
+  @Patch("themes/:id")
+  async updateTheme(
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(upsertThemeSchema)) dto: UpsertThemeInput,
+  ) {
+    const { mediaIds, productIds, shelfIds, faq, ...data } = dto;
+    const row = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.theme.findUnique({ where: { id }, select: { id: true } });
+      if (!existing) throw new NotFoundException("تم پیدا نشد");
+      const issues: FieldIssue[] = [];
+      const slugIssue = await duplicateSlugIssue(
+        (slug) => tx.theme.findUnique({ where: { slug }, select: { id: true } }),
+        dto.slug,
+        id,
+      );
+      if (slugIssue) issues.push(slugIssue);
+      const productIssue = await missingIdsIssue(
+        (ids) => tx.product.count({ where: { id: { in: ids } } }),
+        productIds,
+        "productIds",
+        "یکی از کالاها پیدا نشد",
+      );
+      if (productIssue) issues.push(productIssue);
+      const shelfIssue = await missingIdsIssue(
+        (ids) => tx.shelf.count({ where: { id: { in: ids } } }),
+        shelfIds,
+        "shelfIds",
+        "یکی از قفسه‌ها پیدا نشد",
+      );
+      if (shelfIssue) issues.push(shelfIssue);
+      const mediaIssue = await missingIdsIssue(
+        (ids) => tx.media.count({ where: { id: { in: ids } } }),
+        mediaIds,
+        "mediaIds",
+        "یکی از پرونده‌های رسانه پیدا نشد",
+      );
+      if (mediaIssue) issues.push(mediaIssue);
+      assertIssues(issues);
+      await tx.theme.update({
+        where: { id },
+        data: {
+          ...data,
+          ...(faq !== undefined ? { faq: faqValue(faq) } : {}),
+          products: productIds ? { set: productIds.map((productId) => ({ id: productId })) } : undefined,
+        },
+      });
+      if (shelfIds) {
+        await tx.themeShelfLink.deleteMany({ where: { themeId: id } });
+        if (shelfIds.length) {
+          await tx.themeShelfLink.createMany({ data: shelfIds.map((shelfId) => ({ themeId: id, shelfId })) });
+        }
+      }
+      await syncGallery(tx, { themeId: id }, mediaIds);
+      return tx.theme.findUniqueOrThrow({ where: { id }, include: themeInclude });
+    });
+    return flattenGallery(row);
+  }
+
+  @Delete("themes/:id")
+  async deleteTheme(@Param("id") id: string) {
+    const existing = await this.prisma.theme.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) throw new NotFoundException("تم پیدا نشد");
+    return this.prisma.theme.delete({ where: { id } });
+  }
+
+  @Get("redirects")
+  redirects() {
+    return this.prisma.urlRedirect.findMany({ orderBy: { sourcePath: "asc" } });
+  }
+
+  @Post("redirects")
+  async createRedirect(@Body(new ZodValidationPipe(upsertRedirectSchema)) dto: UpsertRedirectInput) {
+    assertIssues(await redirectIssues(this.prisma, dto));
+    return this.prisma.urlRedirect.create({
+      data: {
+        sourcePath: normalizeSitePath(dto.sourcePath),
+        targetPath: normalizeSitePath(dto.targetPath),
+        statusCode: dto.statusCode ?? 301,
+        isActive: dto.isActive ?? false,
+        note: dto.note ?? null,
+      },
+    });
+  }
+
+  @Patch("redirects/:id")
+  async updateRedirect(
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(upsertRedirectSchema)) dto: UpsertRedirectInput,
+  ) {
+    const existing = await this.prisma.urlRedirect.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) throw new NotFoundException("تغییرمسیر پیدا نشد");
+    assertIssues(await redirectIssues(this.prisma, dto, id));
+    return this.prisma.urlRedirect.update({
+      where: { id },
+      data: {
+        sourcePath: normalizeSitePath(dto.sourcePath),
+        targetPath: normalizeSitePath(dto.targetPath),
+        statusCode: dto.statusCode ?? 301,
+        isActive: dto.isActive ?? false,
+        note: dto.note ?? null,
+      },
+    });
+  }
+
+  @Delete("redirects/:id")
+  async deleteRedirect(@Param("id") id: string) {
+    const existing = await this.prisma.urlRedirect.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) throw new NotFoundException("تغییرمسیر پیدا نشد");
+    return this.prisma.urlRedirect.delete({ where: { id } });
   }
 
   @Get("origins")

@@ -30,6 +30,24 @@ enum MediaKind {
   VIDEO
 }
 
+enum ShelfKind {
+  PRODUCT_TYPE
+  SUBCATEGORY
+  LEGACY_THEME
+}
+
+enum ThemeKind {
+  FANDOM
+  OCCASION
+  PURPOSE
+  STYLE
+}
+
+enum CraftStyle {
+  SCULPTED
+  HAND_PAINTED
+}
+
 enum ArticleSectionLayout {
   SINGLE
   SPLIT
@@ -50,6 +68,7 @@ model Media {
   products        ProductMedia[]
   collections     CollectionMedia[]
   shelves         ShelfMedia[]
+  themes          ThemeMedia[]
   articles        ArticleMedia[]
   articleCovers   Article[]         @relation("ArticleCover")
   articleSections ArticleSection[]  @relation("ArticleSectionMedia")
@@ -96,19 +115,91 @@ model ShelfMedia {
 }
 
 model Shelf {
-  id          String       @id @default(uuid())
-  slug        String       @unique
-  name        String
-  description String?
-  sortOrder   Int          @default(0)
-  products    Product[]     @relation("ProductShelves")
-  collections Collection[]
-  promotions  Promotion[]
-  gallery     ShelfMedia[]
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  id             String           @id @default(uuid())
+  slug           String           @unique
+  name           String
+  description    String?
+  sortOrder      Int              @default(0)
+  kind           ShelfKind        @default(PRODUCT_TYPE)
+  parentId       String?
+  parent         Shelf?           @relation("ShelfHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children       Shelf[]          @relation("ShelfHierarchy")
+  isActive       Boolean          @default(true)
+  isIndexable    Boolean          @default(true)
+  showInNav      Boolean          @default(true)
+  intro          String?
+  seoContent     String?
+  faq            Json?
+  seoTitle       String?
+  seoDescription String?
+  products       Product[]        @relation("ProductShelves")
+  primaryProducts Product[]       @relation("ProductPrimaryShelf")
+  subcategoryProducts Product[]   @relation("ProductSubcategory")
+  collections    Collection[]
+  promotions     Promotion[]
+  gallery        ShelfMedia[]
+  themeLinks     ThemeShelfLink[]
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
 
+  @@index([parentId, sortOrder])
+  @@index([kind, isActive])
   @@map("Category")
+}
+
+model Theme {
+  id             String           @id @default(uuid())
+  slug           String           @unique
+  name           String
+  kind           ThemeKind        @default(FANDOM)
+  intro          String?
+  seoContent     String?
+  faq            Json?
+  seoTitle       String?
+  seoDescription String?
+  sortOrder      Int              @default(0)
+  isActive       Boolean          @default(true)
+  isIndexable    Boolean          @default(false)
+  showInNav      Boolean          @default(true)
+  products       Product[]        @relation("ProductThemes")
+  shelfLinks     ThemeShelfLink[]
+  gallery        ThemeMedia[]
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
+model ThemeMedia {
+  id        String @id @default(uuid())
+  sortOrder Int    @default(0)
+  themeId   String
+  theme     Theme  @relation(fields: [themeId], references: [id], onDelete: Cascade)
+  mediaId   String
+  media     Media  @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@unique([themeId, mediaId])
+  @@index([themeId, sortOrder])
+}
+
+model ThemeShelfLink {
+  themeId String
+  shelfId String
+  theme   Theme  @relation(fields: [themeId], references: [id], onDelete: Cascade)
+  shelf   Shelf  @relation(fields: [shelfId], references: [id], onDelete: Cascade)
+
+  @@id([themeId, shelfId])
+}
+
+model UrlRedirect {
+  id         String   @id @default(uuid())
+  sourcePath String   @unique
+  targetPath String
+  statusCode Int      @default(301)
+  isActive   Boolean  @default(false)
+  note       String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 }
 
 model Collection {
@@ -119,8 +210,11 @@ model Collection {
   discountPercent Int?
   sortOrder       Int               @default(0)
   isActive        Boolean           @default(true)
-  shelfId         String
-  shelf           Shelf             @relation(fields: [shelfId], references: [id])
+  isIndexable     Boolean           @default(true)
+  intro           String?
+  seoContent      String?
+  shelfId         String?
+  shelf           Shelf?            @relation(fields: [shelfId], references: [id])
   products        Product[]         @relation("ProductCollections")
   promotions      Promotion[]
   orderItems      OrderItem[]
@@ -166,6 +260,12 @@ model Product {
   originId        String
   origin          Origin          @relation(fields: [originId], references: [id])
   shelves         Shelf[]         @relation("ProductShelves")
+  primaryShelfId  String?
+  primaryShelf    Shelf?          @relation("ProductPrimaryShelf", fields: [primaryShelfId], references: [id], onDelete: SetNull)
+  subcategoryId   String?
+  subcategory     Shelf?          @relation("ProductSubcategory", fields: [subcategoryId], references: [id], onDelete: SetNull)
+  themes          Theme[]         @relation("ProductThemes")
+  craftStyle      CraftStyle?
   collections     Collection[]    @relation("ProductCollections")
   gallery         ProductMedia[]
   tags            Tag[]
@@ -179,6 +279,8 @@ model Product {
 
   @@index([originId])
   @@index([isActive, isFeatured])
+  @@index([primaryShelfId])
+  @@index([subcategoryId])
 }
 
 model ProductOption {

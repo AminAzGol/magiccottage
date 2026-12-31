@@ -14,6 +14,8 @@ import { MediaLightbox, VideoPoster } from "../components/MediaGallery";
 import { listingMedia, type MediaItem } from "../lib/media";
 import { CRAFTING_MAX_QTY, cartLineKey, isCraftingLine, useCart, useCartReady } from "../lib/cart";
 import { useCraftingDays } from "../lib/crafting";
+import { JsonLd } from "../components/JsonLd";
+import { breadcrumbJsonLd } from "../lib/seo";
 import type { ProductCard } from "../lib/types";
 
 function initialOptionValues(product: ProductCard) {
@@ -312,23 +314,70 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
 
   return (
     <>
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "خانه", path: "/" },
+          { name: "فروشگاه", path: "/shop" },
+          ...(product.primaryShelf || product.shelf
+            ? [{ name: (product.primaryShelf ?? product.shelf)!.name, path: `/shop/${(product.primaryShelf ?? product.shelf)!.slug}` }]
+            : []),
+          ...(product.subcategory && (product.primaryShelf || product.subcategory.parentSlug)
+            ? [
+                {
+                  name: product.subcategory.name,
+                  path: `/shop/${product.subcategory.parentSlug ?? product.primaryShelf?.slug}/${product.subcategory.slug}`,
+                },
+              ]
+            : []),
+          { name: product.name, path: `/product/${product.slug}` },
+        ])}
+      />
       <nav className="breadcrumb" aria-label="مسیر">
+        <Link href="/">خانه</Link>
+        <span aria-hidden="true">›</span>
         <Link href="/shop">فروشگاه</Link>
-        {product.shelf ? (
+        {product.primaryShelf || product.shelf ? (
           <>
             <span aria-hidden="true">›</span>
-            <Link href={encodeSitePath(`/shop/${product.shelf.slug}`)}>{product.shelf.name}</Link>
+            <Link href={encodeSitePath(`/shop/${(product.primaryShelf ?? product.shelf)!.slug}`)}>
+              {(product.primaryShelf ?? product.shelf)!.name}
+            </Link>
           </>
         ) : null}
-        {product.collection ? (
+        {product.subcategory ? (
           <>
             <span aria-hidden="true">›</span>
-            <Link href={encodeSitePath(`/collection/${product.collection.slug}`)}>{product.collection.name}</Link>
+            <Link
+              href={encodeSitePath(
+                `/shop/${product.subcategory.parentSlug ?? product.primaryShelf?.slug ?? product.shelf?.slug}/${product.subcategory.slug}`,
+              )}
+            >
+              {product.subcategory.name}
+            </Link>
           </>
         ) : null}
         <span aria-hidden="true">›</span>
         <span aria-current="page">{product.name}</span>
       </nav>
+      {product.collection ? (
+        <p className="shop-intro">
+          بخشی از ست هماهنگ{" "}
+          <Link href={encodeSitePath(`/collection/${product.collection.slug}`)}>{product.collection.name}</Link>
+        </p>
+      ) : null}
+      {product.themes?.some((theme) => theme.isIndexable) ? (
+        <ul className="chip-row">
+          {product.themes
+            .filter((theme) => theme.isIndexable)
+            .map((theme) => (
+              <li key={theme.id}>
+                <Link href={encodeSitePath(`/theme/${theme.slug}`)} className="chip chip--link">
+                  {theme.name}
+                </Link>
+              </li>
+            ))}
+        </ul>
+      ) : null}
 
       <div className="product-layout">
         <div className="product-art">
@@ -481,11 +530,11 @@ export function ProductPage({ product, related }: { product: ProductCard; relate
         <section aria-labelledby="related-title">
           <div className="section-head">
             <h2 className="section-title" id="related-title">
-              {product.shelf ? "از همین قفسه" : "کالاهای دیگر"}
+              {product.primaryShelf || product.shelf ? "از همین نوع محصول" : "کالاهای دیگر"}
             </h2>
-            {product.shelf ? (
-              <Link href={encodeSitePath(`/shop/${product.shelf.slug}`)} className="section-link">
-                همهٔ {product.shelf.name}
+            {product.primaryShelf || product.shelf ? (
+              <Link href={encodeSitePath(`/shop/${(product.primaryShelf ?? product.shelf)!.slug}`)} className="section-link">
+                همهٔ {(product.primaryShelf ?? product.shelf)!.name}
               </Link>
             ) : (
               <Link href="/shop" className="section-link">

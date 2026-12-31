@@ -101,8 +101,38 @@
 
 .admin-drawer nav {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.admin-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-nav-group + .admin-nav-group {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgb(216 179 102 / 18%);
+}
+
+.admin-nav-group-label {
+  margin: 0;
+  padding: 4px 14px 2px;
+  color: rgb(216 179 102 / 72%);
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+}
+
+.admin-drawer nav > a[href="/"] {
+  margin-top: 10px;
+  padding-top: 4px;
+  border-top: 1px solid rgb(216 179 102 / 18%);
 }
 
 .admin-drawer nav a {

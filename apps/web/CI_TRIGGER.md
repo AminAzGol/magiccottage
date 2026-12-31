@@ -1,1 +1,1 @@
-CI trigger: rebuild web image (no functional change).
+CI trigger: rebuild staging image (no functional change).

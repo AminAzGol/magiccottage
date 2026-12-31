@@ -1,5 +1,5 @@
 import { HomePage } from "@/views/HomePage";
-import { getCategories, getCollections, getFeaturedProducts, getHomeSettings } from "@/lib/catalog";
+import { getCollections, getFeaturedProducts, getHomeSettings, getThemes } from "@/lib/catalog";
 import { canonicalMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -7,15 +7,15 @@ export const dynamic = "force-dynamic";
 export const metadata = canonicalMetadata("/");
 
 export default async function Page() {
-  const [categories, collections, featured, home] = await Promise.all([
-    getCategories(),
+  const [themes, collections, featured, home] = await Promise.all([
+    getThemes(),
     getCollections(),
     getFeaturedProducts(),
     getHomeSettings(),
   ]);
   return (
     <HomePage
-      categories={categories}
+      themes={themes}
       collections={collections}
       featured={featured}
       promoText={home?.promoText ?? ""}

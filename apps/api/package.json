@@ -12,7 +12,8 @@
     "prisma:seed": "tsx prisma/seed.ts",
     "prisma:studio": "prisma studio",
     "test": "tsc -p ../../packages/shared/tsconfig.json && tsc -p tsconfig.json && tsx --test --test-concurrency=1 test/*.test.ts",
-    "media:migrate-s3": "tsx scripts/migrate-uploads-to-s3.ts"
+    "media:migrate-s3": "tsx scripts/migrate-uploads-to-s3.ts",
+    "taxonomy:migrate": "tsx scripts/migrate-taxonomy.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.899.0",

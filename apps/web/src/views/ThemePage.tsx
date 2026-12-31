@@ -1,0 +1,137 @@
+import Link from "next/link";
+import { encodeSitePath, formatNumberFa } from "@magic-cottage/shared";
+import { ShopChipRails } from "../components/ShopChipRails";
+import { ShopFilterSlot } from "../components/ShopFilterSlot";
+import { ShopInfiniteGrid } from "../components/ShopInfiniteGrid";
+import { JsonLd } from "../components/JsonLd";
+import { ArticleMarkdown } from "../components/ArticleMarkdown";
+import { shopProductQuery, type ShopSearch } from "../lib/shop-query";
+import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd, listingHasFacets } from "../lib/seo";
+import type { Category, CollectionCard, FaqItem, Paginated, ProductCard, ThemeCard } from "../lib/types";
+
+function asFaq(value: ThemeCard["faq"]): FaqItem[] {
+  return Array.isArray(value) ? value.filter((item) => item?.question && item?.answer) : [];
+}
+
+export function ThemePage({
+  theme,
+  search,
+  products,
+  collections,
+  relatedThemes,
+  categories = [],
+}: {
+  theme: ThemeCard;
+  search: ShopSearch;
+  products: Paginated<ProductCard> | null;
+  collections: CollectionCard[];
+  relatedThemes: ThemeCard[];
+  categories?: Category[];
+}) {
+  const pathname = `/theme/${theme.slug}`;
+  const current = Number(search.page) || 1;
+  const hideSeoCopy = current > 1 || listingHasFacets(search);
+  const faq = asFaq(theme.faq);
+  const intro = theme.intro;
+  const productQuery = shopProductQuery({ ...search, themeSlug: theme.slug }).toString();
+
+  return (
+    <div className="shop-results">
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "خانه", path: "/" },
+          { name: "فروشگاه", path: "/shop" },
+          { name: theme.name, path: pathname },
+        ])}
+      />
+      {products?.items.length ? (
+        <JsonLd
+          data={itemListJsonLd({
+            name: theme.name,
+            path: pathname,
+            items: products.items.map((item) => ({ name: item.name, path: `/product/${item.slug}` })),
+          })}
+        />
+      ) : null}
+      {!hideSeoCopy && faq.length ? <JsonLd data={faqJsonLd(faq)} /> : null}
+
+      <nav className="breadcrumb" aria-label="مسیر">
+        <Link href="/">خانه</Link>
+        <span aria-hidden="true">›</span>
+        <Link href="/shop">فروشگاه</Link>
+        <span aria-hidden="true">›</span>
+        <span aria-current="page">{theme.name}</span>
+      </nav>
+
+      <div className="shop-body">
+        <aside className="shop-side">
+          <ShopFilterSlot />
+          <ShopChipRails types={categories} themes={relatedThemes} />
+        </aside>
+        <div className="shop-main">
+      <div className="section-head">
+        <h1 className="section-title">
+          {theme.name}
+          {current > 1 ? ` — صفحه ${formatNumberFa(current)}` : ""}
+        </h1>
+        {products ? <p className="result-count">{formatNumberFa(products.total)} قلم</p> : null}
+      </div>
+
+      {!hideSeoCopy && intro ? <p className="shop-intro">{intro}</p> : null}
+
+      {products === null ? (
+        <p className="notice">قفسه باز نشد؛ کمی بعد دوباره تلاش کنید.</p>
+      ) : products.items.length ? (
+        <ShopInfiniteGrid key={productQuery} initial={products} query={productQuery} />
+      ) : (
+        <div className="empty-state">
+          <p>چیزی در این تم پیدا نشد.</p>
+        </div>
+      )}
+
+      <section className="shop-crosslinks">
+        <h2 className="shop-subhead">مجموعه‌ها و تم‌های مرتبط</h2>
+        <ul className="chip-row">
+          {collections.slice(0, 8).map((collection) => (
+            <li key={collection.id}>
+              <a href={encodeSitePath(`/collection/${collection.slug}`)} className="chip chip--link">
+                {collection.name}
+              </a>
+            </li>
+          ))}
+          {relatedThemes
+            .filter((item) => item.slug !== theme.slug)
+            .slice(0, 8)
+            .map((item) => (
+              <li key={item.id}>
+                <a href={encodeSitePath(`/theme/${item.slug}`)} className="chip chip--link">
+                  {item.name}
+                </a>
+              </li>
+            ))}
+        </ul>
+      </section>
+
+      {!hideSeoCopy && theme.seoContent ? (
+        <section className="shop-guide">
+          <h2 className="shop-subhead">راهنمای خرید</h2>
+          <ArticleMarkdown markdown={theme.seoContent} media={theme.media ?? []} />
+        </section>
+      ) : null}
+
+      {!hideSeoCopy && faq.length ? (
+        <section className="shop-faq">
+          <h2 className="shop-subhead">پرسش‌های پرتکرار</h2>
+          {faq.map((item) => (
+            <details key={item.question} className="shop-faq-item">
+              <summary>{item.question}</summary>
+              <p>{item.answer}</p>
+            </details>
+          ))}
+        </section>
+      ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
