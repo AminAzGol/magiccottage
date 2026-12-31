@@ -7,24 +7,33 @@ import { NavLink } from "../../components/NavLink";
 import { CloseIcon, MenuIcon } from "../../components/Icons";
 import { clearAdminToken, getAdminToken } from "../../lib/api";
 
-const links = [
-  { href: "/admin", label: "آمار", end: true },
-  { href: "/admin/products", label: "کالاها" },
-  { href: "/admin/categories", label: "قفسه‌ها" },
-  { href: "/admin/themes", label: "تم‌ها" },
-  { href: "/admin/collections", label: "مجموعه‌ها" },
-  { href: "/admin/redirects", label: "تغییرمسیرها" },
-  { href: "/admin/articles", label: "مقالات" },
-  { href: "/admin/media", label: "رسانه" },
-  { href: "/admin/promotions", label: "پروموشن‌ها" },
-  { href: "/admin/tags", label: "برچسب‌ها" },
-  { href: "/admin/shipping", label: "ارسال" },
-  { href: "/admin/orders", label: "سفارش‌ها" },
-  { href: "/admin/payments", label: "پرداخت‌ها" },
-  { href: "/admin/sms", label: "پیامک‌ها" },
-  { href: "/admin/notifications", label: "اعلان‌ها" },
-  { href: "/admin/oauth", label: "برنامه‌های متصل" },
-  { href: "/", label: "فروشگاه", end: true },
+const groups = [
+  {
+    label: "عملیات",
+    links: [
+      { href: "/admin", label: "آمار", end: true },
+      { href: "/admin/products", label: "کالاها" },
+      { href: "/admin/categories", label: "قفسه‌ها" },
+      { href: "/admin/themes", label: "تم‌ها" },
+      { href: "/admin/collections", label: "مجموعه‌ها" },
+      { href: "/admin/articles", label: "مقالات" },
+      { href: "/admin/media", label: "رسانه" },
+      { href: "/admin/promotions", label: "پروموشن‌ها" },
+      { href: "/admin/tags", label: "برچسب‌ها" },
+      { href: "/admin/shipping", label: "ارسال" },
+      { href: "/admin/orders", label: "سفارش‌ها" },
+      { href: "/admin/payments", label: "پرداخت‌ها" },
+    ],
+  },
+  {
+    label: "فنی",
+    links: [
+      { href: "/admin/redirects", label: "تغییرمسیرها" },
+      { href: "/admin/sms", label: "پیامک‌ها" },
+      { href: "/admin/notifications", label: "اعلان‌ها" },
+      { href: "/admin/oauth", label: "برنامه‌های متصل" },
+    ],
+  },
 ];
 
 export function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -97,11 +106,19 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           </button>
         </div>
         <nav>
-          {links.map((link) => (
-            <NavLink key={link.href} href={link.href} end={link.end}>
-              {link.label}
-            </NavLink>
+          {groups.map((group) => (
+            <div key={group.label} className="admin-nav-group">
+              <p className="admin-nav-group-label">{group.label}</p>
+              {group.links.map((link) => (
+                <NavLink key={link.href} href={link.href} end={link.end}>
+                  {link.label}
+                </NavLink>
+              ))}
+            </div>
           ))}
+          <NavLink href="/" end>
+            فروشگاه
+          </NavLink>
         </nav>
       </aside>
       <main className="admin-main">{children}</main>
