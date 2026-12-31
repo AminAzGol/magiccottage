@@ -90,6 +90,7 @@ h3 {
   display: grid;
   grid-template-areas:
     "name basket"
+    "nav nav"
     "tax tax";
   grid-template-columns: 1fr auto;
   align-items: center;
@@ -3237,8 +3238,8 @@ html[data-cart-count]:not([data-cart-count="0"]) .checkout-pending {
 
 @media (min-width: 760px) {
   .shop-header-inner {
-    grid-template-areas: "name tax basket";
-    grid-template-columns: auto 1fr auto;
+    grid-template-areas: "name nav tax basket";
+    grid-template-columns: auto 1fr auto auto;
     gap: 10px 12px;
     padding: 4px 0;
   }

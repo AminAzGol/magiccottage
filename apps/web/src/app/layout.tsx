@@ -8,7 +8,7 @@ import "@/styles/ornaments.css";
 import "@/styles/app.css";
 import "@/styles/shop-designs.css";
 
-const SHOP_DESIGN_BOOT = `(function(){try{var d=new URLSearchParams(location.search).get("design")||sessionStorage.getItem("shopDesign")||"1";if(["1","2","3","4","5"].indexOf(d)<0)d="1";document.documentElement.dataset.shopDesign=d;sessionStorage.setItem("shopDesign",d);}catch(e){}})();`;
+const SHOP_DESIGN_BOOT = `(function(){try{var d=new URLSearchParams(location.search).get("design")||sessionStorage.getItem("shopDesign")||"7";if(["1","2","3","4","5","6","7"].indexOf(d)<0)d="7";document.documentElement.dataset.shopDesign=d;sessionStorage.setItem("shopDesign",d);}catch(e){}})();`;
 
 const vazirmatn = Vazirmatn({
   subsets: ["arabic", "latin"],

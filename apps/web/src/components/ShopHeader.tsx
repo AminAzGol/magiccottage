@@ -5,11 +5,18 @@ import { usePathname } from "next/navigation";
 import { encodeSitePath, formatNumberFa, THEME_KIND_LABELS, THEME_KINDS } from "@magic-cottage/shared";
 import { BasketIcon } from "./Icons";
 import { NavLink } from "./NavLink";
-import { ShopChipIcon } from "./ShopChipIcons";
+import { ShopChipRails } from "./ShopChipRails";
 import { ShopWordmark } from "./ShopWordmark";
 import { readStoredCartCount } from "../lib/cart-badge-boot";
 import { useCart, useCartReady } from "../lib/cart";
 import type { Category, ThemeCard } from "../lib/types";
+
+const links = [
+  { href: "/", label: "خانه" },
+  { href: "/shop", label: "فروشگاه" },
+  { href: "/about", label: "درباره ما" },
+  { href: "/track", label: "سفارش من" },
+];
 
 function closeSiblingMenus(current: HTMLDetailsElement) {
   current.parentElement?.querySelectorAll("details.shop-menu").forEach((node) => {
@@ -69,6 +76,13 @@ export function ShopHeader({ types = [], themes = [] }: { types?: Category[]; th
         <NavLink href="/" className="shop-name" end>
           <ShopWordmark />
         </NavLink>
+        <nav className="shop-nav" aria-label="ناوبری اصلی">
+          {links.map((link) => (
+            <NavLink key={link.href} href={link.href} end={link.href === "/"}>
+              {link.label}
+            </NavLink>
+          ))}
+        </nav>
         <nav className="shop-nav-tax" aria-label="خرید بر اساس محصول و تم">
           <details
             className="shop-menu"
@@ -152,32 +166,7 @@ export function ShopHeader({ types = [], themes = [] }: { types?: Category[]; th
             </div>
           </details>
         </nav>
-        <div className="shop-chip-rails">
-          <div className="shop-chip-rail" aria-label="نوع محصول">
-            {navTypes.map((item) => {
-              const href = encodeSitePath(`/shop/${item.slug}`);
-              const active = pathname === href || pathname.startsWith(`${href}/`);
-              return (
-                <a key={item.id} href={href} className={`shop-chip${active ? " is-active" : ""}`}>
-                  <ShopChipIcon slug={item.slug} kind="type" />
-                  {item.name}
-                </a>
-              );
-            })}
-          </div>
-          <div className="shop-chip-rail shop-chip-rail--themes" aria-label="تم">
-            {navThemes.map((theme) => {
-              const href = encodeSitePath(`/theme/${theme.slug}`);
-              const active = pathname === href || pathname.startsWith(`${href}/`);
-              return (
-                <a key={theme.id} href={href} className={`shop-chip${active ? " is-active" : ""}`}>
-                  <ShopChipIcon slug={theme.slug} kind="theme" />
-                  {theme.name}
-                </a>
-              );
-            })}
-          </div>
-        </div>
+        <ShopChipRails types={navTypes} themes={navThemes} />
         <NavLink href="/cart" className="basket-link">
           <BasketIcon />
           <span className="basket-text">سبد حصیری</span>

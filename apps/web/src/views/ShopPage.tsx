@@ -2,6 +2,7 @@ import Link from "next/link";
 import { encodeSitePath, formatNumberFa } from "@magic-cottage/shared";
 import { JsonLd } from "../components/JsonLd";
 import { ArticleMarkdown } from "../components/ArticleMarkdown";
+import { ShopChipRails } from "../components/ShopChipRails";
 import { ShopFilterSlot } from "../components/ShopFilterSlot";
 import { ShopInfiniteGrid } from "../components/ShopInfiniteGrid";
 import { shopProductQuery, type ShopSearch } from "../lib/shop-query";
@@ -21,6 +22,7 @@ export function ShopPage({
   collections,
   category,
   subcategory,
+  themes = [],
 }: {
   categorySlug?: string;
   subcategorySlug?: string;
@@ -97,8 +99,12 @@ export function ShopPage({
         ) : null}
       </nav>
 
-      <ShopFilterSlot />
-
+      <div className="shop-body">
+        <aside className="shop-side">
+          <ShopFilterSlot />
+          <ShopChipRails types={categories} themes={themes} />
+        </aside>
+        <div className="shop-main">
       <div className="section-head">
         <h1 className="section-title">
           {title}
@@ -172,6 +178,8 @@ export function ShopPage({
           ))}
         </section>
       ) : null}
+        </div>
+      </div>
     </div>
   );
 }
