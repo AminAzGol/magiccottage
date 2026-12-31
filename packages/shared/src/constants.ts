@@ -49,6 +49,33 @@ export const THEME_KIND_LABELS: Record<ThemeKind, string> = {
   STYLE: "سبک",
 };
 
+/** Themes that also open a mug listing at `/shop/mugs/{themeSlug}`. */
+export const MUG_THEME_SLUGS = [
+  "harry-potter",
+  "halloween-gothic",
+  "anime-ghibli",
+  "cottagecore-nature",
+  "movies-games",
+  "christmas",
+] as const;
+export type MugThemeSlug = (typeof MUG_THEME_SLUGS)[number];
+
+/** Old mug subcategory slugs that now share the theme slug. */
+export const LEGACY_MUG_THEME_SLUGS: Record<string, MugThemeSlug> = {
+  halloween: "halloween-gothic",
+  anime: "anime-ghibli",
+  "fantasy-nature": "cottagecore-nature",
+};
+
+export function isMugThemeSlug(slug: string): slug is MugThemeSlug {
+  return (MUG_THEME_SLUGS as readonly string[]).includes(slug);
+}
+
+export function canonicalMugThemeSlug(slug: string): MugThemeSlug | null {
+  if (isMugThemeSlug(slug)) return slug;
+  return LEGACY_MUG_THEME_SLUGS[slug] ?? null;
+}
+
 export const CRAFT_STYLES = ["SCULPTED", "HAND_PAINTED"] as const;
 export type CraftStyle = (typeof CRAFT_STYLES)[number];
 

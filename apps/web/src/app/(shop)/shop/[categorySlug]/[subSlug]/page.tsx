@@ -1,5 +1,5 @@
 import { permanentRedirect } from "next/navigation";
-import { encodeSitePath } from "@magic-cottage/shared";
+import { canonicalMugThemeSlug, encodeSitePath } from "@magic-cottage/shared";
 import { ShopPage } from "@/views/ShopPage";
 import {
   getCategory,
@@ -51,6 +51,12 @@ export default async function Page({ params, searchParams }: PageProps) {
   const search = resolved.search;
   if (!categorySlug || !subcategorySlug) redirectMissingPage();
   await applyConfiguredRedirect(`/shop/${categorySlug}/${subcategorySlug}`);
+  if (categorySlug === "mugs") {
+    const canonical = canonicalMugThemeSlug(subcategorySlug);
+    if (canonical && canonical !== subcategorySlug) {
+      permanentRedirect(encodeSitePath(`/shop/mugs/${canonical}`));
+    }
+  }
 
   const subcategory = await getSubcategory(categorySlug, subcategorySlug);
   if (!subcategory) {

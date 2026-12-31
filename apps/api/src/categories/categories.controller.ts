@@ -1,5 +1,5 @@
 import { Controller, Get, NotFoundException, Param, Query } from "@nestjs/common";
-import { normalizeSlug } from "@magic-cottage/shared";
+import { canonicalMugThemeSlug, isMugThemeSlug, MUG_THEME_SLUGS, normalizeSlug } from "@magic-cottage/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { flattenGallery, galleryInclude } from "../catalog/media";
 
@@ -46,11 +46,15 @@ export class CategoriesController {
       },
     });
     if (tree === "1" || tree === "true") {
+      const mugThemes = await this.mugThemeListings();
       return rows
         .filter((row) => row.kind === "PRODUCT_TYPE" && !row.parentId)
         .map((row) => ({
           ...presentShelf(row),
-          children: row.children.filter((child) => child.kind === "SUBCATEGORY").map(presentShelf),
+          children:
+            row.slug === "mugs"
+              ? mugThemes
+              : row.children.filter((child) => child.kind === "SUBCATEGORY").map(presentShelf),
         }));
     }
     return rows.map(presentShelf);
@@ -60,6 +64,13 @@ export class CategoriesController {
   async subcategory(@Param("parentSlug") parentSlug: string, @Param("subSlug") subSlug: string) {
     const parentKey = normalizeSlug(parentSlug) || parentSlug;
     const subKey = normalizeSlug(subSlug) || subSlug;
+    if (parentKey === "mugs") {
+      const themeSlug = canonicalMugThemeSlug(subKey);
+      if (themeSlug) {
+        const listing = (await this.mugThemeListings()).find((row) => row.slug === themeSlug);
+        if (listing) return listing;
+      }
+    }
     const sub = await this.prisma.shelf.findFirst({
       where: { slug: subKey, isActive: true, kind: "SUBCATEGORY" },
       include: {
@@ -115,5 +126,50 @@ export class CategoriesController {
       collections: shelf.collections,
       themes: shelf.themeLinks.map((link) => link.theme).filter((theme) => theme.isActive),
     };
+  }
+
+  private async mugThemeListings() {
+    const mugs = await this.prisma.shelf.findFirst({
+      where: { slug: "mugs", isActive: true },
+      select: { id: true, slug: true, name: true },
+    });
+    if (!mugs) return [];
+    const themes = await this.prisma.theme.findMany({
+      where: { slug: { in: [...MUG_THEME_SLUGS] }, isActive: true },
+      orderBy: { sortOrder: "asc" },
+    });
+    const listings = [];
+    for (const theme of themes) {
+      if (!isMugThemeSlug(theme.slug)) continue;
+      const mugCount = await this.prisma.product.count({
+        where: {
+          isActive: true,
+          primaryShelf: { slug: "mugs" },
+          themes: { some: { slug: theme.slug } },
+        },
+      });
+      listings.push({
+        id: theme.id,
+        slug: theme.slug,
+        name: theme.name,
+        description: theme.intro,
+        intro: theme.intro,
+        seoContent: theme.seoContent,
+        faq: theme.faq,
+        seoTitle: theme.seoTitle,
+        seoDescription: theme.seoDescription,
+        sortOrder: theme.sortOrder,
+        kind: "SUBCATEGORY" as const,
+        parentId: mugs.id,
+        parent: { id: mugs.id, slug: mugs.slug, name: mugs.name },
+        isActive: theme.isActive,
+        isIndexable: true,
+        showInNav: theme.showInNav,
+        imageUrl: null,
+        gallery: [],
+        _count: { products: mugCount, primaryProducts: 0, subcategoryProducts: mugCount, collections: 0 },
+      });
+    }
+    return listings;
   }
 }

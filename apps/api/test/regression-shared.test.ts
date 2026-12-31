@@ -237,8 +237,9 @@ describe("pre-oauth shared and shop logic", () => {
   test("theme chips open the mug subcategory only while browsing mugs", () => {
     assert.equal(themeChipHref("harry-potter", "/shop"), "/theme/harry-potter");
     assert.equal(themeChipHref("harry-potter", "/shop/mugs"), "/shop/mugs/harry-potter");
-    assert.equal(themeChipHref("halloween-gothic", "/shop/mugs"), "/shop/mugs/halloween");
-    assert.equal(themeChipHref("anime-ghibli", "/shop/mugs/harry-potter"), "/shop/mugs/anime");
+    assert.equal(themeChipHref("halloween-gothic", "/shop/mugs"), "/shop/mugs/halloween-gothic");
+    assert.equal(themeChipHref("anime-ghibli", "/shop/mugs/harry-potter"), "/shop/mugs/anime-ghibli");
+    assert.equal(themeChipHref("cottagecore-nature", "/shop/mugs"), "/shop/mugs/cottagecore-nature");
     assert.equal(themeChipHref("gift-ideas", "/shop/mugs"), "/theme/gift-ideas");
     assert.equal(themeChipHref("harry-potter", "/shop/cups-and-shots"), "/theme/harry-potter");
     assert.equal(themeChipIsActive("harry-potter", "/shop/mugs/harry-potter"), true);

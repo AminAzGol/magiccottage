@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client.js";
-import { normalizeSlug, ProductQuery, toLatinDigits, toPersianDigits } from "@magic-cottage/shared";
+import { canonicalMugThemeSlug, normalizeSlug, ProductQuery, toLatinDigits, toPersianDigits } from "@magic-cottage/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { presentProduct, productCatalogInclude, type ProductRecord, type PromoRow } from "../catalog/present";
 import { craftStyleFromQuery, inStockWhere } from "../catalog/taxonomy";
@@ -47,7 +47,17 @@ export class ProductsService {
         ],
       });
     }
-    if (query.subcategory) and.push({ subcategory: { slug: query.subcategory } });
+    if (query.subcategory) {
+      const mugTheme = canonicalMugThemeSlug(query.subcategory);
+      if (mugTheme) {
+        and.push({
+          primaryShelf: { slug: "mugs" },
+          themes: { some: { slug: mugTheme } },
+        });
+      } else {
+        and.push({ subcategory: { slug: query.subcategory } });
+      }
+    }
     if (query.theme) and.push({ themes: { some: { slug: query.theme } } });
     if (query.collection) and.push({ collections: { some: { slug: query.collection, isActive: true } } });
     const craftStyle = craftStyleFromQuery(query.craft);
@@ -128,16 +138,28 @@ export class ProductsService {
     const key = normalizeSlug(slug) || slug;
     const current = await this.prisma.product.findFirst({
       where: { slug: key, isActive: true },
-      select: { id: true, primaryShelfId: true, subcategoryId: true, shelves: { select: { id: true } } },
+      select: {
+        id: true,
+        primaryShelfId: true,
+        subcategoryId: true,
+        primaryShelf: { select: { slug: true } },
+        themes: { select: { slug: true } },
+        shelves: { select: { id: true } },
+      },
     });
     if (!current) return [];
-    const relatedWhere: Prisma.ProductWhereInput = current.subcategoryId
-      ? { isActive: true, subcategoryId: current.subcategoryId, id: { not: current.id } }
-      : current.primaryShelfId
-        ? { isActive: true, primaryShelfId: current.primaryShelfId, id: { not: current.id } }
-        : current.shelves.length
-          ? { isActive: true, shelves: { some: { id: { in: current.shelves.map((shelf) => shelf.id) } } }, id: { not: current.id } }
-          : { isActive: true, id: { not: current.id } };
+    const mugTheme = current.primaryShelf?.slug === "mugs"
+      ? current.themes.map((theme) => canonicalMugThemeSlug(theme.slug)).find(Boolean)
+      : null;
+    const relatedWhere: Prisma.ProductWhereInput = mugTheme
+      ? { isActive: true, primaryShelf: { slug: "mugs" }, themes: { some: { slug: mugTheme } }, id: { not: current.id } }
+      : current.subcategoryId
+        ? { isActive: true, subcategoryId: current.subcategoryId, id: { not: current.id } }
+        : current.primaryShelfId
+          ? { isActive: true, primaryShelfId: current.primaryShelfId, id: { not: current.id } }
+          : current.shelves.length
+            ? { isActive: true, shelves: { some: { id: { in: current.shelves.map((shelf) => shelf.id) } } }, id: { not: current.id } }
+            : { isActive: true, id: { not: current.id } };
     const [rows, promos] = await Promise.all([
       this.prisma.product.findMany({
         where: relatedWhere,

@@ -312,7 +312,7 @@ export function AdminProductEditorPage({
         isActive: form.isActive,
         shelfIds: form.shelfIds,
         primaryShelfId: form.primaryShelfId || null,
-        subcategoryId: form.subcategoryId || null,
+        subcategoryId: null,
         themeIds: form.themeIds,
         craftStyle: form.craftStyle || null,
         collectionIds: form.collectionIds,
@@ -437,29 +437,12 @@ export function AdminProductEditorPage({
             نوع اصلی محصول
             <select
               value={form.primaryShelfId}
-              onChange={(event) => setForm({ ...form, primaryShelfId: event.target.value, subcategoryId: "" })}
+              onChange={(event) => setForm({ ...form, primaryShelfId: event.target.value })}
               required={form.isActive}
             >
               <option value="">انتخاب نوع محصول</option>
               {(shelves.data ?? [])
                 .filter((shelf) => (shelf.kind ?? "PRODUCT_TYPE") === "PRODUCT_TYPE")
-                .map((shelf) => (
-                  <option key={shelf.id} value={shelf.id}>
-                    {shelf.name}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label className="admin-field">
-            زیردسته
-            <select
-              value={form.subcategoryId}
-              onChange={(event) => setForm({ ...form, subcategoryId: event.target.value })}
-              disabled={!form.primaryShelfId}
-            >
-              <option value="">بدون زیردسته</option>
-              {(shelves.data ?? [])
-                .filter((shelf) => shelf.kind === "SUBCATEGORY" && shelf.parentId === form.primaryShelfId)
                 .map((shelf) => (
                   <option key={shelf.id} value={shelf.id}>
                     {shelf.name}

@@ -24,13 +24,13 @@ const PRODUCT_TYPES = [
   { slug: "accessories", name: "اکسسوری", sortOrder: 8, isIndexable: false },
 ] as const;
 
-const MUG_SUBCATEGORIES = [
-  { slug: "harry-potter", name: "هری پاتر", sortOrder: 1 },
-  { slug: "halloween", name: "هالووین", sortOrder: 2 },
-  { slug: "anime", name: "انیمه", sortOrder: 3 },
-  { slug: "christmas", name: "کریسمس", sortOrder: 4 },
-  { slug: "movies-games", name: "فیلم و بازی", sortOrder: 5 },
-  { slug: "fantasy-nature", name: "فانتزی و طبیعت", sortOrder: 6 },
+const MUG_THEME_SLUGS = [
+  "harry-potter",
+  "halloween-gothic",
+  "anime-ghibli",
+  "cottagecore-nature",
+  "movies-games",
+  "christmas",
 ] as const;
 
 const THEMES = [
@@ -51,13 +51,18 @@ const LEGACY_RENAMES: Record<string, string> = {
   christmas: "legacy-christmas",
 };
 
-const LEGACY_KEEP = ["movie-game", "lord-of-the-r"] as const;
+const LEGACY_RETIRE = ["movie-game", "lord-of-the-r"] as const;
 
 const LEGACY_REDIRECTS: Record<string, string> = {
-  "/shop/harry-potter": "/shop/mugs/harry-potter",
-  "/shop/anime": "/shop/mugs/anime",
-  "/shop/halloween": "/shop/mugs/halloween",
-  "/shop/christmas": "/shop/mugs/christmas",
+  "/shop/harry-potter": "/theme/harry-potter",
+  "/shop/anime": "/theme/anime-ghibli",
+  "/shop/halloween": "/theme/halloween-gothic",
+  "/shop/christmas": "/theme/christmas",
+  "/shop/movie-game": "/theme/movies-games",
+  "/shop/lord-of-the-r": "/theme/movies-games",
+  "/shop/mugs/halloween": "/shop/mugs/halloween-gothic",
+  "/shop/mugs/anime": "/shop/mugs/anime-ghibli",
+  "/shop/mugs/fantasy-nature": "/shop/mugs/cottagecore-nature",
 };
 
 const THEME_FROM_LEGACY: Record<string, string> = {
@@ -67,19 +72,6 @@ const THEME_FROM_LEGACY: Record<string, string> = {
   "legacy-halloween": "halloween-gothic",
   anime: "anime-ghibli",
   "legacy-anime": "anime-ghibli",
-  christmas: "christmas",
-  "legacy-christmas": "christmas",
-  "movie-game": "movies-games",
-  "lord-of-the-r": "movies-games",
-};
-
-const SUB_FROM_LEGACY: Record<string, string> = {
-  "harry-potter": "harry-potter",
-  "legacy-harry-potter": "harry-potter",
-  halloween: "halloween",
-  "legacy-halloween": "halloween",
-  anime: "anime",
-  "legacy-anime": "anime",
   christmas: "christmas",
   "legacy-christmas": "christmas",
   "movie-game": "movies-games",
@@ -201,53 +193,37 @@ async function main() {
       }
     }
 
-    for (const slug of LEGACY_KEEP) {
+    for (const slug of LEGACY_RETIRE) {
       const current = bySlug.get(slug);
       if (!current) continue;
       if (current.kind === "SUBCATEGORY" || PRODUCT_TYPES.some((type) => type.slug === current.slug)) {
-        log(`skip legacy keep ${slug}: already used by the new taxonomy`);
+        log(`skip legacy retire ${slug}: already used by the new taxonomy`);
         continue;
       }
-      log(`mark ${slug} as LEGACY_THEME (keep live until GSC review)`);
+      log(`retire ${slug} as LEGACY_THEME; old /shop/${slug} will 301 to a theme`);
       if (!dryRun) {
         await prisma.shelf.update({
           where: { id: current.id },
-          data: { kind: "LEGACY_THEME", showInNav: false },
+          data: { kind: "LEGACY_THEME", isIndexable: false, showInNav: false },
         });
       }
     }
 
-    const mugs = dryRun
-      ? bySlug.get("mugs") ?? { id: "dry-mugs" }
-      : await prisma.shelf.findUniqueOrThrow({ where: { slug: "mugs" } });
-
-    for (const sub of MUG_SUBCATEGORIES) {
-      const current = await prisma.shelf.findUnique({ where: { slug: sub.slug } });
-      if (current) {
-        log(`keep subcategory ${sub.slug}`);
-        if (!dryRun && (current.kind !== "SUBCATEGORY" || current.parentId !== mugs.id)) {
-          await prisma.shelf.update({
-            where: { id: current.id },
-            data: { kind: "SUBCATEGORY", parentId: mugs.id, isIndexable: true, showInNav: true, isActive: true },
-          });
-        }
-        continue;
-      }
-      log(`create mug subcategory ${sub.slug}`);
+    const leftoverSubs = await prisma.shelf.findMany({
+      where: { kind: "SUBCATEGORY" },
+      select: { id: true, slug: true },
+    });
+    for (const sub of leftoverSubs) {
+      log(`retire leftover mug subcategory shelf ${sub.slug}; mug pages now use the theme slug`);
       if (!dryRun) {
-        await prisma.shelf.create({
-          data: {
-            slug: sub.slug,
-            name: sub.name,
-            sortOrder: sub.sortOrder,
-            kind: "SUBCATEGORY",
-            parentId: mugs.id,
-            isIndexable: true,
-            showInNav: true,
-            isActive: true,
-          },
+        await prisma.shelf.update({
+          where: { id: sub.id },
+          data: { isActive: false, isIndexable: false, showInNav: false },
         });
       }
+    }
+    if (!leftoverSubs.length) {
+      log("mug listings will be derived from mugs ∩ theme; no subcategory shelves to create");
     }
 
     for (const theme of THEMES) {
@@ -288,11 +264,9 @@ async function main() {
     const csvRows: MappingRow[] = products.map((product) => {
       const legacy = product.shelves.map((shelf) => shelf.slug);
       const primary = guessPrimary(product.name, product.slug);
-      const subcategory =
-        primary === "mugs" ? legacy.map((slug) => SUB_FROM_LEGACY[slug]).find(Boolean) ?? "" : "";
       const themes = [...new Set(legacy.map((slug) => THEME_FROM_LEGACY[slug]).filter(Boolean))];
       if (legacy.length === 0 && primary === "mugs") themes.push("cottagecore-nature");
-      return { slug: product.slug, primary, subcategory, themes: themes.join("|") };
+      return { slug: product.slug, primary, subcategory: "", themes: themes.join("|") };
     });
 
     if (csvOut) {
@@ -308,10 +282,8 @@ async function main() {
 
     if (!dryRun) {
       const types = await prisma.shelf.findMany({ where: { kind: "PRODUCT_TYPE" } });
-      const subs = await prisma.shelf.findMany({ where: { kind: "SUBCATEGORY" } });
       const themes = await prisma.theme.findMany();
       const typeBySlug = new Map(types.map((row) => [row.slug, row]));
-      const subBySlug = new Map(subs.map((row) => [row.slug, row]));
       const themeBySlug = new Map(themes.map((row) => [row.slug, row]));
 
       for (const product of products) {
@@ -321,10 +293,6 @@ async function main() {
         if (!primary) {
           log(`skip ${product.slug}: unknown primary ${row.primary}`);
           continue;
-        }
-        const subcategory = row.subcategory ? subBySlug.get(row.subcategory) : undefined;
-        if (row.subcategory && (!subcategory || subcategory.parentId !== primary.id)) {
-          log(`skip subcategory for ${product.slug}: ${row.subcategory} is not under ${row.primary}`);
         }
         const themeIds = row.themes
           .split("|")
@@ -336,16 +304,20 @@ async function main() {
           where: { id: product.id },
           data: {
             primaryShelfId: primary.id,
-            subcategoryId: subcategory && subcategory.parentId === primary.id ? subcategory.id : null,
+            subcategoryId: null,
             themes: { set: themeIds.map((id) => ({ id })) },
-            shelves: {
-              connect: [{ id: primary.id }, ...(subcategory ? [{ id: subcategory.id }] : [])],
-            },
+            shelves: { connect: [{ id: primary.id }] },
           },
         });
       }
     } else {
-      log(`would assign primary/subcategory/themes for ${mapping.length} products`);
+      log(`would assign primary type and themes for ${mapping.length} products`);
+      for (const themeSlug of MUG_THEME_SLUGS) {
+        const count = mapping.filter(
+          (row) => row.primary === "mugs" && row.themes.split("|").map((slug) => slug.trim()).includes(themeSlug),
+        ).length;
+        log(`would list ${count} mugs at /shop/mugs/${themeSlug}`);
+      }
     }
 
     for (const [sourcePath, targetPath] of Object.entries(LEGACY_REDIRECTS)) {
@@ -361,7 +333,7 @@ async function main() {
             targetPath,
             statusCode: 301,
             isActive: activateRedirects,
-            note: "Overlapping legacy theme URL; activate atomically with slug rename after GSC target pick.",
+            note: "Legacy shelf URL; 301 to the matching theme hub. Do not keep the old /shop/{slug} page live.",
           },
           update: {
             targetPath,
@@ -374,14 +346,16 @@ async function main() {
 
     if (!dryRun) {
       const missing = await prisma.product.count({ where: { isActive: true, primaryShelfId: null } });
-      const badSub = await prisma.product.findMany({
-        where: { isActive: true, subcategoryId: { not: null } },
-        select: { slug: true, primaryShelfId: true, subcategory: { select: { parentId: true, slug: true } } },
-      });
-      const mismatched = badSub.filter((row) => row.subcategory?.parentId !== row.primaryShelfId);
+      const leftoverAssigned = await prisma.product.count({ where: { isActive: true, subcategoryId: { not: null } } });
       log(`verify: active products without primaryShelfId = ${missing}`);
-      log(`verify: subcategory parent mismatches = ${mismatched.length}`);
-      if (missing || mismatched.length) process.exitCode = 1;
+      log(`verify: active products still assigned a subcategory = ${leftoverAssigned}`);
+      for (const themeSlug of MUG_THEME_SLUGS) {
+        const count = await prisma.product.count({
+          where: { isActive: true, primaryShelf: { slug: "mugs" }, themes: { some: { slug: themeSlug } } },
+        });
+        log(`verify: /shop/mugs/${themeSlug} mugs = ${count}`);
+      }
+      if (missing || leftoverAssigned) process.exitCode = 1;
     }
   } finally {
     await prisma.$disconnect();

@@ -161,22 +161,6 @@ async function main() {
   const typeBySlug = Object.fromEntries(productTypes.map((row) => [row.slug, row]));
   const mugs = typeBySlug.mugs;
 
-  const mugSubs = await Promise.all(
-    [
-      { slug: "harry-potter", name: "هری پاتر", sortOrder: 1 },
-      { slug: "halloween", name: "هالووین", sortOrder: 2 },
-      { slug: "anime", name: "انیمه", sortOrder: 3 },
-      { slug: "christmas", name: "کریسمس", sortOrder: 4 },
-      { slug: "movies-games", name: "فیلم و بازی", sortOrder: 5 },
-      { slug: "fantasy-nature", name: "فانتزی و طبیعت", sortOrder: 6 },
-    ].map((sub) =>
-      prisma.shelf.create({
-        data: { ...sub, kind: "SUBCATEGORY", parentId: mugs.id, isActive: true, isIndexable: true, showInNav: true },
-      }),
-    ),
-  );
-  const subBySlug = Object.fromEntries(mugSubs.map((row) => [row.slug, row]));
-
   const themes = await Promise.all(
     [
       { slug: "harry-potter", name: "هری پاتر", kind: "FANDOM" as const, sortOrder: 1 },
@@ -520,9 +504,9 @@ async function main() {
     data: { username, passwordHash: await argon2.hash(password) },
   });
 
-  const assignments: Record<string, { primary: string; subcategory?: string; themes: string[] }> = {
-    "rabbit-mug": { primary: "mugs", subcategory: "fantasy-nature", themes: ["cottagecore-nature", "harry-potter"] },
-    "stoneware-bowl": { primary: "mugs", subcategory: "fantasy-nature", themes: ["cottagecore-nature"] },
+  const assignments: Record<string, { primary: string; themes: string[] }> = {
+    "rabbit-mug": { primary: "mugs", themes: ["cottagecore-nature", "harry-potter"] },
+    "stoneware-bowl": { primary: "mugs", themes: ["cottagecore-nature"] },
     "hearth-candle": { primary: "incense-and-candle-holders", themes: ["halloween-gothic"] },
     "midnight-cocoa": { primary: "accessories", themes: ["cottagecore-nature"] },
     "felix-brew": { primary: "accessories", themes: ["harry-potter"] },
@@ -540,14 +524,13 @@ async function main() {
     const row = assignments[product.slug];
     if (!row) continue;
     const primary = typeBySlug[row.primary];
-    const subcategory = row.subcategory ? subBySlug[row.subcategory] : undefined;
     await prisma.product.update({
       where: { id: product.id },
       data: {
         primaryShelfId: primary.id,
-        subcategoryId: subcategory?.id ?? null,
+        subcategoryId: null,
         themes: { connect: row.themes.map((slug) => ({ id: themeBySlug[slug].id })) },
-        shelves: { connect: [{ id: primary.id }, ...(subcategory ? [{ id: subcategory.id }] : [])] },
+        shelves: { connect: [{ id: primary.id }] },
       },
     });
   }
@@ -562,10 +545,6 @@ async function main() {
       intro: "ماگ‌های سرامیکی دست‌ساز کلبه برای چای، قهوه و یادگاری. هر قطعه لعاب و نقش خودش را دارد.",
       seoContent: "ماگ دست‌ساز را با توجه به حجم، لعاب و کاربرد انتخاب کنید. برای هدیه، ست هماهنگ را هم ببینید.",
     },
-  });
-  await prisma.shelf.update({
-    where: { id: subBySlug["fantasy-nature"].id },
-    data: { intro: "ماگ‌های فانتزی و طبیعت با نقش گیاه، جانور و جنگل." },
   });
 
   console.log("Seed complete. Admin:", username, "variant product:", rabbitMug.slug);

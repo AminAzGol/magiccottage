@@ -1,4 +1,4 @@
-import { computeSellPrice, isPromotionLive, type PromoInput } from "@magic-cottage/shared";
+import { computeSellPrice, isMugThemeSlug, isPromotionLive, type PromoInput } from "@magic-cottage/shared";
 import type { ProductKind } from "../generated/prisma/client.js";
 import { coverUrl, galleryInclude, presentMedia, presentMediaItem, type GalleryJoin } from "./media";
 
@@ -55,7 +55,7 @@ export type ProductRecord = {
   shelves: { id: string; slug: string; name: string }[];
   primaryShelf?: { id: string; slug: string; name: string } | null;
   subcategory?: { id: string; slug: string; name: string; parent?: { slug: string } | null } | null;
-  themes?: { id: string; slug: string; name: string; isIndexable?: boolean; isActive?: boolean }[];
+  themes?: { id: string; slug: string; name: string; isIndexable?: boolean; isActive?: boolean; sortOrder?: number }[];
   craftStyle?: "SCULPTED" | "HAND_PAINTED" | null;
   collections: { id: string; slug: string; name: string; isActive?: boolean; _count?: { products: number } }[];
   gallery: GalleryJoin[];
@@ -65,12 +65,21 @@ export type ProductRecord = {
   pieces: Piece[];
 };
 
+function derivedMugTheme(product: ProductRecord) {
+  if (product.primaryShelf?.slug !== "mugs") return null;
+  const theme = [...(product.themes ?? [])]
+    .filter((row) => row.isActive !== false && isMugThemeSlug(row.slug))
+    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))[0];
+  if (!theme) return null;
+  return { id: theme.id, slug: theme.slug, name: theme.name, parentSlug: "mugs" };
+}
+
 export const productCatalogInclude = {
   origin: { select: { name: true } },
   shelves: { select: { id: true, slug: true, name: true } },
   primaryShelf: { select: { id: true, slug: true, name: true } },
   subcategory: { select: { id: true, slug: true, name: true, parent: { select: { slug: true } } } },
-  themes: { select: { id: true, slug: true, name: true, isIndexable: true, isActive: true } },
+  themes: { select: { id: true, slug: true, name: true, isIndexable: true, isActive: true, sortOrder: true } },
   collections: {
     select: {
       id: true,
@@ -179,14 +188,14 @@ export function presentProduct(product: ProductRecord, promos: PromoRow[]) {
     shelves: product.shelves,
     collections: activeCollections.map(({ id, slug, name }) => ({ id, slug, name })),
     primaryShelf: product.primaryShelf ?? null,
-    subcategory: product.subcategory
+    subcategory: derivedMugTheme(product) ?? (product.subcategory
       ? {
           id: product.subcategory.id,
           slug: product.subcategory.slug,
           name: product.subcategory.name,
           parentSlug: product.subcategory.parent?.slug ?? null,
         }
-      : null,
+      : null),
     themes: (product.themes ?? []).map(({ id, slug, name, isIndexable }) => ({ id, slug, name, isIndexable })),
     craftStyle: product.craftStyle ?? null,
     shelf: primary,
