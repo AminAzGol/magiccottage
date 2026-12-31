@@ -37,6 +37,7 @@ import { discountPercent } from "../../web/src/components/Price.tsx";
 import { orderAwaitingPayment, orderNeedsPayment } from "../../web/src/components/OrderDetails.tsx";
 import { parseShopSearch, shopFilterCount, shopHref, shopProductQuery } from "../../web/src/lib/shop-query.ts";
 import { homepageShelfThemes } from "../../web/src/lib/home-shelves.ts";
+import { themeChipHref, themeChipIsActive } from "../../web/src/lib/theme-shop-path.ts";
 import { productTileEyebrow } from "../../web/src/lib/tile-eyebrow.ts";
 
 const productId = "00000000-0000-4000-8000-000000000101";
@@ -231,6 +232,17 @@ describe("pre-oauth shared and shop logic", () => {
       ["harry-potter", "anime"],
     );
     assert.deepEqual(homepageShelfThemes(null), []);
+  });
+
+  test("theme chips open the mug subcategory only while browsing mugs", () => {
+    assert.equal(themeChipHref("harry-potter", "/shop"), "/theme/harry-potter");
+    assert.equal(themeChipHref("harry-potter", "/shop/mugs"), "/shop/mugs/harry-potter");
+    assert.equal(themeChipHref("halloween-gothic", "/shop/mugs"), "/shop/mugs/halloween");
+    assert.equal(themeChipHref("anime-ghibli", "/shop/mugs/harry-potter"), "/shop/mugs/anime");
+    assert.equal(themeChipHref("gift-ideas", "/shop/mugs"), "/theme/gift-ideas");
+    assert.equal(themeChipHref("harry-potter", "/shop/cups-and-shots"), "/theme/harry-potter");
+    assert.equal(themeChipIsActive("harry-potter", "/shop/mugs/harry-potter"), true);
+    assert.equal(themeChipIsActive("harry-potter", "/theme/harry-potter"), true);
   });
 
   test("product tiles hide the active category eyebrow and keep collection names", () => {

@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { encodeSitePath, formatNumberFa } from "@magic-cottage/shared";
+import { ShopChipRails } from "../components/ShopChipRails";
+import { ShopFilterSlot } from "../components/ShopFilterSlot";
 import { ShopInfiniteGrid } from "../components/ShopInfiniteGrid";
 import { JsonLd } from "../components/JsonLd";
 import { ArticleMarkdown } from "../components/ArticleMarkdown";
 import { shopProductQuery, type ShopSearch } from "../lib/shop-query";
 import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd, listingHasFacets } from "../lib/seo";
-import type { CollectionCard, FaqItem, Paginated, ProductCard, ThemeCard } from "../lib/types";
+import type { Category, CollectionCard, FaqItem, Paginated, ProductCard, ThemeCard } from "../lib/types";
 
 function asFaq(value: ThemeCard["faq"]): FaqItem[] {
   return Array.isArray(value) ? value.filter((item) => item?.question && item?.answer) : [];
@@ -17,12 +19,14 @@ export function ThemePage({
   products,
   collections,
   relatedThemes,
+  categories = [],
 }: {
   theme: ThemeCard;
   search: ShopSearch;
   products: Paginated<ProductCard> | null;
   collections: CollectionCard[];
   relatedThemes: ThemeCard[];
+  categories?: Category[];
 }) {
   const pathname = `/theme/${theme.slug}`;
   const current = Number(search.page) || 1;
@@ -59,6 +63,12 @@ export function ThemePage({
         <span aria-current="page">{theme.name}</span>
       </nav>
 
+      <div className="shop-body">
+        <aside className="shop-side">
+          <ShopFilterSlot />
+          <ShopChipRails types={categories} themes={relatedThemes} />
+        </aside>
+        <div className="shop-main">
       <div className="section-head">
         <h1 className="section-title">
           {theme.name}
@@ -120,6 +130,8 @@ export function ThemePage({
           ))}
         </section>
       ) : null}
+        </div>
+      </div>
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { encodeSitePath } from "@magic-cottage/shared";
 import { ShopChipIcon } from "./ShopChipIcons";
+import { themeChipHref, themeChipIsActive } from "../lib/theme-shop-path";
 import type { Category, ThemeCard } from "../lib/types";
 
 export function ShopChipRails({ types = [], themes = [] }: { types?: Category[]; themes?: ThemeCard[] }) {
@@ -26,8 +27,8 @@ export function ShopChipRails({ types = [], themes = [] }: { types?: Category[];
       </div>
       <div className="shop-chip-rail shop-chip-rail--themes" aria-label="تم">
         {navThemes.map((theme) => {
-          const href = encodeSitePath(`/theme/${theme.slug}`);
-          const active = pathname === href || pathname.startsWith(`${href}/`);
+          const href = encodeSitePath(themeChipHref(theme.slug, pathname));
+          const active = themeChipIsActive(theme.slug, pathname);
           return (
             <a key={theme.id} href={href} className={`shop-chip${active ? " is-active" : ""}`}>
               <ShopChipIcon slug={theme.slug} kind="theme" />

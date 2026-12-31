@@ -1,5 +1,5 @@
 import { ThemePage } from "@/views/ThemePage";
-import { getCollections, getProducts, getTheme, getThemes, shopProductQuery } from "@/lib/catalog";
+import { getCategoryTree, getCollections, getProducts, getTheme, getThemes, shopProductQuery } from "@/lib/catalog";
 import { applyConfiguredRedirect } from "@/lib/catalog-redirect";
 import { redirectCanonicalSlug } from "@/lib/canonical-slug";
 import { redirectMissingPage } from "@/lib/missing-page";
@@ -35,10 +35,11 @@ export default async function Page({ params, searchParams }: PageProps) {
   await applyConfiguredRedirect(`/theme/${slug}`);
   const theme = await getTheme(slug);
   if (!theme) redirectMissingPage();
-  const [products, collections, themes] = await Promise.all([
+  const [products, collections, themes, categories] = await Promise.all([
     getProducts(shopProductQuery({ ...search, themeSlug: slug })),
     getCollections(),
     getThemes(),
+    getCategoryTree(),
   ]);
   return (
     <ThemePage
@@ -47,6 +48,7 @@ export default async function Page({ params, searchParams }: PageProps) {
       products={products}
       collections={(collections ?? []).filter((collection) => theme.collections?.some((item) => item.id === collection.id))}
       relatedThemes={themes ?? []}
+      categories={categories ?? []}
     />
   );
 }
