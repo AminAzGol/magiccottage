@@ -141,14 +141,23 @@ const nextConfig: NextConfig = {
   agentRules: false,
   transpilePackages: ["@magic-cottage/shared"],
   async redirects() {
-    return [
-      {
-        source: "/:path*",
-        has: [{ type: "host", value: "(?:www\\.)?magiccottage\\.ir" }],
-        destination: "https://magiccotage.ir/:path*",
-        permanent: true,
-      },
-    ];
+    const site = (envValue("NEXT_PUBLIC_SITE_URL") || "https://magiccotage.ir").replace(/\/$/, "");
+    let origin: URL;
+    try {
+      origin = new URL(site);
+    } catch {
+      return [];
+    }
+    // Staging and local builds must not emit production host redirects.
+    if (origin.hostname !== "magiccotage.ir") return [];
+    const destination = `${origin.origin}/:path*`;
+    const hosts = ["www.magiccotage.ir", "magiccottage.ir", "www.magiccottage.ir"];
+    return hosts.map((host) => ({
+      source: "/:path*",
+      has: [{ type: "host" as const, value: host }],
+      destination,
+      statusCode: 301 as const,
+    }));
   },
   images: {
     formats: ["image/avif", "image/webp"],
@@ -187,16 +196,19 @@ const nextConfig: NextConfig = {
   async rewrites() {
     const apiOrigin = (envValue("API_ORIGIN") || "http://localhost:3000").replace(/\/$/, "");
     const uploadsOrigin = (envValue("UPLOADS_ORIGIN") || apiOrigin).replace(/\/$/, "");
-    return [
-      { source: "/api/:path*", destination: `${apiOrigin}/api/:path*` },
-      { source: "/oauth/:path*", destination: `${apiOrigin}/oauth/:path*` },
-      { source: "/.well-known/oauth-authorization-server", destination: `${apiOrigin}/.well-known/oauth-authorization-server` },
-      { source: "/.well-known/oauth-protected-resource", destination: `${apiOrigin}/.well-known/oauth-protected-resource` },
-      { source: "/.well-known/oauth-protected-resource/:path*", destination: `${apiOrigin}/.well-known/oauth-protected-resource/:path*` },
-      { source: "/mcp", destination: `${apiOrigin}/mcp` },
-      { source: "/torob_api/:path*", destination: `${apiOrigin}/torob_api/:path*` },
-      { source: "/uploads/:path*", destination: `${uploadsOrigin}/uploads/:path*` },
-    ];
+    // beforeFiles so the unmatched-path catch-all cannot swallow API, OAuth, or uploads.
+    return {
+      beforeFiles: [
+        { source: "/api/:path*", destination: `${apiOrigin}/api/:path*` },
+        { source: "/oauth/:path*", destination: `${apiOrigin}/oauth/:path*` },
+        { source: "/.well-known/oauth-authorization-server", destination: `${apiOrigin}/.well-known/oauth-authorization-server` },
+        { source: "/.well-known/oauth-protected-resource", destination: `${apiOrigin}/.well-known/oauth-protected-resource` },
+        { source: "/.well-known/oauth-protected-resource/:path*", destination: `${apiOrigin}/.well-known/oauth-protected-resource/:path*` },
+        { source: "/mcp", destination: `${apiOrigin}/mcp` },
+        { source: "/torob_api/:path*", destination: `${apiOrigin}/torob_api/:path*` },
+        { source: "/uploads/:path*", destination: `${uploadsOrigin}/uploads/:path*` },
+      ],
+    };
   },
   turbopack: {
     resolveAlias: {

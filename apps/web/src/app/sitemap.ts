@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { encodeSitePath } from "@magic-cottage/shared";
 import { getArticles, getCategories, getCategoryTree, getCollections, getProducts, getThemes } from "@/lib/catalog";
-import { canonicalOrigin } from "@/lib/seo";
+import { siteUrl } from "@/lib/seo";
 
 export const revalidate = 3600;
 
@@ -24,7 +24,7 @@ async function productPaths(): Promise<string[]> {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const origin = canonicalOrigin();
+  const origin = siteUrl();
 
   const [tree, flat, collections, articles, products, themes] = await Promise.all([
     getCategoryTree(),

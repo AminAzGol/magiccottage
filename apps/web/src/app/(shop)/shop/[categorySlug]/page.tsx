@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import { ShopPage } from "@/views/ShopPage";
 import {
   getCategories,
@@ -12,6 +11,7 @@ import {
 } from "@/lib/catalog";
 import { applyConfiguredRedirect, redirectSubcategoryAtWrongLevel } from "@/lib/catalog-redirect";
 import { redirectCanonicalShop } from "@/lib/canonical-slug";
+import { redirectMissingPage } from "@/lib/missing-page";
 import { listingMetadata } from "@/lib/seo";
 import { parseShopSearch } from "@/lib/shop-query";
 
@@ -26,13 +26,14 @@ export async function generateMetadata({ params, searchParams }: PageProps) {
   const search = parseShopSearch(await searchParams);
   const { categorySlug } = redirectCanonicalShop((await params).categorySlug, search);
   const category = categorySlug ? await getCategory(categorySlug) : null;
-  const products = categorySlug ? await getProducts(shopProductQuery({ ...search, categorySlug })) : null;
+  if (!category) redirectMissingPage();
+  const products = await getProducts(shopProductQuery({ ...search, categorySlug }));
   return listingMetadata({
-    path: categorySlug ? `/shop/${categorySlug}` : "/shop",
+    path: `/shop/${categorySlug}`,
     search,
-    title: category?.seoTitle || category?.name,
-    description: category?.seoDescription || category?.intro || category?.description || undefined,
-    indexable: category?.isIndexable !== false && category?.kind !== "LEGACY_THEME",
+    title: category.seoTitle || category.name,
+    description: category.seoDescription || category.intro || category.description || undefined,
+    indexable: category.isIndexable !== false && category.kind !== "LEGACY_THEME",
     empty: (products?.items.length ?? 0) === 0,
   });
 }
@@ -42,10 +43,10 @@ export default async function Page({ params, searchParams }: PageProps) {
   const resolved = redirectCanonicalShop(raw.categorySlug, parseShopSearch(await searchParams));
   const categorySlug = resolved.categorySlug;
   const search = resolved.search;
-  if (!categorySlug) notFound();
+  if (!categorySlug) redirectMissingPage();
   await applyConfiguredRedirect(`/shop/${categorySlug}`);
   const category = await redirectSubcategoryAtWrongLevel(categorySlug);
-  if (!category) notFound();
+  if (!category) redirectMissingPage();
 
   const [categories, tree, tags, products, collections, themes] = await Promise.all([
     getCategories(),
@@ -55,6 +56,9 @@ export default async function Page({ params, searchParams }: PageProps) {
     getCollections(),
     getThemes(),
   ]);
+  if (categories && !categories.some((item) => item.slug === categorySlug) && category.kind !== "SUBCATEGORY") {
+    redirectMissingPage();
+  }
 
   const treeCategory = tree?.find((item) => item.slug === categorySlug) ?? category;
 

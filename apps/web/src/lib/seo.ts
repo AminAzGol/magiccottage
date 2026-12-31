@@ -1,6 +1,7 @@
 import { encodeSitePath } from "@magic-cottage/shared";
 import type { Metadata } from "next";
 import type { ShopSearch } from "./shop-query";
+import { canonicalSiteOrigin } from "./site-redirect";
 
 export function googleSiteVerification(): string | undefined {
   const token = process.env.GOOGLE_SITE_VERIFICATION?.trim();
@@ -8,29 +9,23 @@ export function googleSiteVerification(): string | undefined {
   return token;
 }
 
-export function siteUrl(): string | undefined {
-  const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, "");
-  if (!raw) return undefined;
-  try {
-    const url = new URL(raw);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
-    return url.origin;
-  } catch {
-    return undefined;
-  }
+export function siteUrl(): string {
+  return canonicalSiteOrigin();
 }
 
 export function canonicalOrigin(): string {
-  return siteUrl() ?? "https://magiccotage.ir";
+  return siteUrl();
 }
 
 export function canonicalUrl(path: string): string {
-  return `${canonicalOrigin()}${encodeSitePath(path)}`;
+  return `${siteUrl()}${encodeSitePath(path)}`;
 }
 
 export function canonicalMetadata(path: string): Metadata {
+  const canonical = canonicalUrl(path);
   return {
-    alternates: { canonical: canonicalUrl(path) },
+    alternates: { canonical },
+    openGraph: { url: canonical },
   };
 }
 
@@ -59,11 +54,13 @@ export function listingMetadata(input: {
   const paginatedOnly = page > 1 && !facets;
   const robotsIndex = input.indexable !== false && !input.empty && !facets;
   const canonicalPath = facets ? input.path : paginatedOnly ? `${input.path}?page=${page}` : input.path;
+  const canonical = canonicalUrl(canonicalPath);
   return {
     ...(input.title ? { title: input.title } : {}),
     ...(input.description ? { description: input.description } : {}),
     robots: { index: robotsIndex, follow: true },
-    alternates: { canonical: canonicalUrl(canonicalPath) },
+    alternates: { canonical },
+    openGraph: { url: canonical },
   };
 }
 

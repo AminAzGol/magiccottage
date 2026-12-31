@@ -1,8 +1,8 @@
-import { notFound } from "next/navigation";
 import { ThemePage } from "@/views/ThemePage";
 import { getCollections, getProducts, getTheme, getThemes, shopProductQuery } from "@/lib/catalog";
 import { applyConfiguredRedirect } from "@/lib/catalog-redirect";
 import { redirectCanonicalSlug } from "@/lib/canonical-slug";
+import { redirectMissingPage } from "@/lib/missing-page";
 import { listingMetadata } from "@/lib/seo";
 import { parseShopSearch } from "@/lib/shop-query";
 
@@ -17,7 +17,8 @@ export async function generateMetadata({ params, searchParams }: PageProps) {
   const slug = redirectCanonicalSlug("/theme", (await params).slug);
   const search = parseShopSearch(await searchParams);
   const theme = await getTheme(slug);
-  const products = theme ? await getProducts(shopProductQuery({ ...search, themeSlug: slug })) : null;
+  if (!theme) redirectMissingPage();
+  const products = await getProducts(shopProductQuery({ ...search, themeSlug: slug }));
   return listingMetadata({
     path: `/theme/${slug}`,
     search,
@@ -33,7 +34,7 @@ export default async function Page({ params, searchParams }: PageProps) {
   const search = parseShopSearch(await searchParams);
   await applyConfiguredRedirect(`/theme/${slug}`);
   const theme = await getTheme(slug);
-  if (!theme) notFound();
+  if (!theme) redirectMissingPage();
   const [products, collections, themes] = await Promise.all([
     getProducts(shopProductQuery({ ...search, themeSlug: slug })),
     getCollections(),

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { canonicalHostRedirectUrl, requestHostname, requestProtocol } from "@/lib/site-redirect";
 
 const API_ORIGIN = process.env.API_ORIGIN ?? "http://localhost:3000";
 
@@ -50,6 +51,19 @@ async function wrongLevelSubcategory(path: string) {
 }
 
 export async function proxy(request: NextRequest) {
+  const host = requestHostname(request.headers, request.nextUrl.host);
+  const protocol = requestProtocol(request.headers, request.nextUrl.protocol);
+  const hostDestination = canonicalHostRedirectUrl({
+    host,
+    protocol,
+    pathname: request.nextUrl.pathname,
+    search: request.nextUrl.search,
+  });
+  if (hostDestination) {
+    const current = `${protocol}://${host}${request.nextUrl.pathname}${request.nextUrl.search}`;
+    if (hostDestination !== current) return NextResponse.redirect(hostDestination, 301);
+  }
+
   const path = request.nextUrl.pathname;
   if (path.startsWith("/api") || path.startsWith("/admin") || path.startsWith("/_next") || path.startsWith("/uploads")) {
     return NextResponse.next();
@@ -66,5 +80,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/shop/:path*", "/theme/:path*", "/collection/:path*", "/product/:path*", "/articles/:path*"],
+  matcher: ["/((?!_next/static|_next/image).*)"],
 };

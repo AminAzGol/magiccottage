@@ -1,4 +1,4 @@
-import { notFound, permanentRedirect } from "next/navigation";
+import { permanentRedirect } from "next/navigation";
 import { encodeSitePath } from "@magic-cottage/shared";
 import { ShopPage } from "@/views/ShopPage";
 import {
@@ -13,6 +13,7 @@ import {
 } from "@/lib/catalog";
 import { applyConfiguredRedirect } from "@/lib/catalog-redirect";
 import { redirectCanonicalShop } from "@/lib/canonical-slug";
+import { redirectMissingPage } from "@/lib/missing-page";
 import { listingMetadata } from "@/lib/seo";
 import { parseShopSearch } from "@/lib/shop-query";
 
@@ -48,7 +49,7 @@ export default async function Page({ params, searchParams }: PageProps) {
   const categorySlug = resolved.categorySlug;
   const subcategorySlug = resolved.subcategorySlug;
   const search = resolved.search;
-  if (!categorySlug || !subcategorySlug) notFound();
+  if (!categorySlug || !subcategorySlug) redirectMissingPage();
   await applyConfiguredRedirect(`/shop/${categorySlug}/${subcategorySlug}`);
 
   const subcategory = await getSubcategory(categorySlug, subcategorySlug);
@@ -57,7 +58,7 @@ export default async function Page({ params, searchParams }: PageProps) {
     if (maybe?.kind === "SUBCATEGORY" && maybe.parent?.slug) {
       permanentRedirect(encodeSitePath(`/shop/${maybe.parent.slug}/${maybe.slug}`));
     }
-    notFound();
+    redirectMissingPage();
   }
 
   const [tree, tags, products, collections, themes, category] = await Promise.all([
