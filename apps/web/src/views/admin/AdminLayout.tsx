@@ -13,7 +13,7 @@ const groups = [
     links: [
       { href: "/admin", label: "آمار", end: true },
       { href: "/admin/products", label: "کالاها" },
-      { href: "/admin/categories", label: "قفسه‌ها" },
+      { href: "/admin/categories", label: "قفسه‌ها (به‌زودی حذف می‌شود)" },
       { href: "/admin/themes", label: "تم‌ها" },
       { href: "/admin/collections", label: "مجموعه‌ها" },
       { href: "/admin/articles", label: "مقالات" },

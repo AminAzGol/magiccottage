@@ -291,12 +291,18 @@
   overflow: hidden;
 }
 
+.admin-card:has(> .admin-card-photo) {
+  padding: 10px 10px 0;
+}
+
 .admin-card-photo {
   position: relative;
   width: 100%;
   aspect-ratio: 4 / 3;
   padding: 0;
+  overflow: hidden;
   border: 0;
+  border-radius: 8px;
   background: #2a1c16;
   color: inherit;
 }
@@ -322,6 +328,10 @@ button.admin-card-photo {
   display: grid;
   gap: 8px;
   padding: 0 14px 14px;
+}
+
+.admin-card:has(> .admin-card-photo) .admin-card-body {
+  padding: 0 4px 10px;
 }
 
 .admin-card-title {
@@ -1375,6 +1385,23 @@ button.admin-card-photo {
   visibility: hidden;
 }
 
+.admin-pick-chips.is-wrap {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.admin-pick-option-key {
+  display: block;
+  color: var(--muted-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.admin-faq-item {
+  display: grid;
+  gap: 8px;
+}
+
 .admin-chip {
   display: inline-flex;
   flex: none;
@@ -1420,6 +1447,8 @@ button.admin-card-photo {
 }
 
 .admin-pick-results button {
+  display: grid;
+  gap: 2px;
   width: 100%;
   min-height: 44px;
   padding: 8px 10px;
@@ -1564,8 +1593,8 @@ button.admin-card-photo {
 .admin-media-tile {
   position: relative;
   display: grid;
-  gap: 6px;
-  padding: 0;
+  gap: 8px;
+  padding: 10px;
   overflow: hidden;
   border: 1.5px solid transparent;
   border-radius: 14px;
@@ -1589,8 +1618,12 @@ button.admin-card-photo {
 }
 
 .admin-media-tile > span {
-  padding: 0 10px 10px;
+  padding: 0 2px;
   font-size: 0.8rem;
+}
+
+.admin-media-tile .admin-photo {
+  border-radius: 8px;
 }
 
 .admin-media-tile img,
@@ -2149,7 +2182,7 @@ button.admin-card-photo {
 }
 
 .admin-media-tile.is-upload .admin-upload-preview {
-  border-radius: 14px 14px 0 0;
+  border-radius: 8px;
 }
 
 @keyframes admin-upload-pulse {

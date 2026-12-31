@@ -21,6 +21,8 @@ export function AdminSearchPick({
   disabledHint,
   requireQuery = false,
   allowCreate = false,
+  wrapChips = false,
+  showKeywords = false,
 }: {
   options: SearchPickOption[];
   values: string[];
@@ -32,31 +34,33 @@ export function AdminSearchPick({
   disabledHint?: string;
   requireQuery?: boolean;
   allowCreate?: boolean;
+  wrapChips?: boolean;
+  showKeywords?: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
 
-  const selected = values.map(
+  const selected: SearchPickOption[] = values.map(
     (id) => options.find((option) => option.value === id) ?? { value: id, label: id },
   );
 
   const results = useMemo(() => {
     const q = query.trim();
     if (requireQuery && !q) {
-      const clear = emptyLabel && !multiple && values.length > 0 ? [{ value: "", label: emptyLabel }] : [];
+      const clear: SearchPickOption[] = emptyLabel && !multiple && values.length > 0 ? [{ value: "", label: emptyLabel }] : [];
       return { list: clear, more: false };
     }
     const pool = options.filter((option) => !values.includes(option.value));
     const filtered = pool.filter((option) => matchesQuery(query, option.label, option.keywords));
-    const clear =
+    const clear: SearchPickOption[] =
       emptyLabel && !multiple && values.length > 0 && matchesQuery(query, emptyLabel)
         ? [{ value: "", label: emptyLabel }]
         : [];
     const exact = options.some((option) => option.label === q || option.value === q);
-    const create =
+    const create: SearchPickOption[] =
       allowCreate && q && !exact && !values.includes(q) ? [{ value: q, label: `افزودن «${q}»` }] : [];
-    const list = [...create, ...clear, ...filtered];
+    const list: SearchPickOption[] = [...create, ...clear, ...filtered];
     const limit = q ? 20 : 12;
     return { list: list.slice(0, limit), more: list.length > limit };
   }, [allowCreate, emptyLabel, multiple, options, query, requireQuery, values]);
@@ -127,7 +131,8 @@ export function AdminSearchPick({
               results.list.map((item) => (
                 <li key={`${item.value}-${item.label}`}>
                   <button type="button" onClick={() => pick(item.value)}>
-                    {item.label}
+                    <span>{item.label}</span>
+                    {showKeywords && item.keywords ? <span className="admin-pick-option-key" dir="auto">{item.keywords}</span> : null}
                   </button>
                 </li>
               ))
@@ -138,11 +143,14 @@ export function AdminSearchPick({
           </ul>
         ) : null}
       </div>
-      <ul className={`admin-pick-chips${selected.length ? "" : " is-empty"}`}>
+      <ul className={`admin-pick-chips${selected.length ? "" : " is-empty"}${wrapChips ? " is-wrap" : ""}`}>
         {selected.map((item) => (
           <li key={item.value}>
             <span className="admin-chip">
-              {item.label}
+              <span>
+                {item.label}
+                {showKeywords && item.keywords ? <span className="admin-pick-option-key" dir="auto">{item.keywords}</span> : null}
+              </span>
               <button
                 type="button"
                 aria-label={`حذف ${item.label}`}
