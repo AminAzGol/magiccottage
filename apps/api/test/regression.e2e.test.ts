@@ -675,7 +675,9 @@ describe("pre-oauth product surface", { concurrency: 1, timeout: 180_000 }, () =
     assert.equal(badAudit.status, 400, JSON.stringify(badAudit.body));
     const adminOrders = await auth().get("/api/admin/orders").query({ status: "PENDING_REVIEW" });
     assert.equal(adminOrders.status, 200);
-    assert.ok(adminOrders.body.some((row: { id: string }) => row.id === placed.body.id));
+    const listed = adminOrders.body.find((row: { id: string }) => row.id === placed.body.id);
+    assert.ok(listed);
+    assert.equal(listed.paymentProvider, "zibal");
   });
 
   test("cancelling an order puts the unique piece back, and a crafted line does not reserve it", async () => {

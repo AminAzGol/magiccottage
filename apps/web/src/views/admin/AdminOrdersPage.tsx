@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ORDER_STATUSES,
   ORDER_STATUS_LABELS,
+  PAYMENT_PROVIDER_LABELS,
   formatJalali,
   formatNumberFa,
   formatToman,
@@ -14,6 +15,7 @@ import { api } from "../../lib/api";
 import { matchesQuery } from "../../lib/admin-search";
 import { AdminListBar } from "../../components/admin/AdminListBar";
 import { AdminOrderDialog, type OrderPanel } from "../../components/admin/AdminOrderDialog";
+import { paymentMethodLabel } from "../../lib/payment-method-label";
 import type { Order } from "../../lib/types";
 
 export function AdminOrdersPage() {
@@ -35,6 +37,8 @@ export function AdminOrdersPage() {
       order.city,
       order.province,
       order.addressLine,
+      order.paymentProvider,
+      order.paymentProvider ? (PAYMENT_PROVIDER_LABELS[order.paymentProvider] ?? order.paymentProvider) : "پرداخت نشده",
       ...order.items.map((item) => item.productName),
     );
   });
@@ -77,6 +81,9 @@ export function AdminOrdersPage() {
                     {ORDER_STATUS_LABELS[status] ?? order.status}
                   </span>
                   {order.isCrafting ? <span className="admin-badge admin-badge--crafting">سفارش ساخت</span> : null}
+                  <span className={`admin-badge${order.paidAt && order.paymentProvider ? " is-on" : " is-off"}`}>
+                    {paymentMethodLabel(order)}
+                  </span>
                 </div>
                 <p className="admin-order-meta">
                   <span>{order.fullName}</span>

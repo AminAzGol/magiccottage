@@ -184,6 +184,7 @@ export type Order = {
   isCrafting?: boolean;
   craftingDays?: number | null;
   paidAt?: string | null;
+  paymentProvider?: string | null;
   paymentRefNumber?: string | null;
   paymentUrl?: string;
   canPay?: boolean;

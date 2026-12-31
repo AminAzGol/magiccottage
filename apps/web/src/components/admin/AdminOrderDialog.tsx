@@ -17,6 +17,7 @@ import {
   type OrderStatus,
 } from "@magic-cottage/shared";
 import { api, formatApiError } from "../../lib/api";
+import { paymentMethodLabel } from "../../lib/payment-method-label";
 import type { Order } from "../../lib/types";
 import { AdminSheet } from "./AdminSheet";
 import { AdminSearchPick } from "./AdminSearchPick";
@@ -546,6 +547,9 @@ export function AdminOrderDialog({
             ) : null}
             <span className="admin-order-meta">{formatJalali(order.createdAt)}</span>
             <span className="admin-order-meta">{order.paidAt ? "پرداخت آنلاین شده" : "پرداخت نشده"}</span>
+            <span className={`admin-badge${order.paidAt && order.paymentProvider ? " is-on" : " is-off"}`}>
+              {paymentMethodLabel(order)}
+            </span>
           </div>
           <section className="admin-order-block">
             <h3>نشانی</h3>

@@ -37,6 +37,7 @@ import { discountPercent } from "../../web/src/components/Price.tsx";
 import { orderAwaitingPayment, orderNeedsPayment } from "../../web/src/components/OrderDetails.tsx";
 import { parseShopSearch, shopFilterCount, shopHref, shopProductQuery } from "../../web/src/lib/shop-query.ts";
 import { homepageShelfThemes } from "../../web/src/lib/home-shelves.ts";
+import { paymentMethodLabel } from "../../web/src/lib/payment-method-label.ts";
 import { themeChipHref, themeChipIsActive } from "../../web/src/lib/theme-shop-path.ts";
 import { productTileEyebrow } from "../../web/src/lib/tile-eyebrow.ts";
 
@@ -232,6 +233,14 @@ describe("pre-oauth shared and shop logic", () => {
       ["harry-potter", "anime"],
     );
     assert.deepEqual(homepageShelfThemes(null), []);
+  });
+
+  test("admin order cards name the payment provider and do not guess Zibal when unpaid", () => {
+    assert.equal(paymentMethodLabel({ paidAt: "2026-12-31T00:00:00.000Z", paymentProvider: "zibal" }), "زیبال");
+    assert.equal(paymentMethodLabel({ paidAt: "2026-12-31T00:00:00.000Z", paymentProvider: "torobpay" }), "ترب‌پی");
+    assert.equal(paymentMethodLabel({ paidAt: null, paymentProvider: "torobpay" }), "ترب‌پی · پرداخت نشده");
+    assert.equal(paymentMethodLabel({ paidAt: null, paymentProvider: null }), "پرداخت نشده");
+    assert.equal(paymentMethodLabel({ paidAt: "2026-12-31T00:00:00.000Z", paymentProvider: "other-gateway" }), "other-gateway");
   });
 
   test("theme chips open the mug subcategory only while browsing mugs", () => {

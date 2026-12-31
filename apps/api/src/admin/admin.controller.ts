@@ -920,14 +920,22 @@ export class AdminController {
   }
 
   @Get("orders")
-  ordersList(@Query("status") status?: string) {
-    return this.prisma.order.findMany({
+  async ordersList(@Query("status") status?: string) {
+    const orders = await this.prisma.order.findMany({
       where: status ? { status: status as never } : undefined,
       orderBy: { createdAt: "desc" },
       include: {
         items: { include: { collection: { select: { id: true, name: true } } } },
+        paymentAudits: {
+          select: { provider: true, status: true, createdAt: true },
+          orderBy: { createdAt: "desc" },
+        },
       },
     });
+    return orders.map(({ paymentAudits, ...order }) => ({
+      ...order,
+      paymentProvider: paymentProviderOf(paymentAudits),
+    }));
   }
 
   @Patch("orders/:id")
@@ -953,4 +961,8 @@ export class AdminController {
   ) {
     return this.orders.replaceItems(id, dto.items);
   }
+}
+
+function paymentProviderOf(audits: { provider: string; status: string }[]) {
+  return audits.find((audit) => audit.status === "PAID")?.provider ?? audits[0]?.provider ?? null;
 }
