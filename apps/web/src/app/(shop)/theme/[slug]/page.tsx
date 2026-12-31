@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { ThemePage } from "@/views/ThemePage";
-import { getCategoryTree, getCollections, getProducts, getTheme, getThemes, shopProductQuery } from "@/lib/catalog";
+import { getCollections, getProducts, getTheme, getThemes, shopProductQuery } from "@/lib/catalog";
 import { applyConfiguredRedirect } from "@/lib/catalog-redirect";
 import { redirectCanonicalSlug } from "@/lib/canonical-slug";
 import { listingMetadata } from "@/lib/seo";
@@ -34,9 +34,8 @@ export default async function Page({ params, searchParams }: PageProps) {
   await applyConfiguredRedirect(`/theme/${slug}`);
   const theme = await getTheme(slug);
   if (!theme) notFound();
-  const [products, types, collections, themes] = await Promise.all([
+  const [products, collections, themes] = await Promise.all([
     getProducts(shopProductQuery({ ...search, themeSlug: slug })),
-    getCategoryTree(),
     getCollections(),
     getThemes(),
   ]);
@@ -45,7 +44,6 @@ export default async function Page({ params, searchParams }: PageProps) {
       theme={theme}
       search={search}
       products={products}
-      types={types ?? []}
       collections={(collections ?? []).filter((collection) => theme.collections?.some((item) => item.id === collection.id))}
       relatedThemes={themes ?? []}
     />

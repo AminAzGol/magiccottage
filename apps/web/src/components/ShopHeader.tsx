@@ -5,17 +5,11 @@ import { usePathname } from "next/navigation";
 import { encodeSitePath, formatNumberFa, THEME_KIND_LABELS, THEME_KINDS } from "@magic-cottage/shared";
 import { BasketIcon } from "./Icons";
 import { NavLink } from "./NavLink";
+import { ShopChipIcon } from "./ShopChipIcons";
 import { ShopWordmark } from "./ShopWordmark";
 import { readStoredCartCount } from "../lib/cart-badge-boot";
 import { useCart, useCartReady } from "../lib/cart";
 import type { Category, ThemeCard } from "../lib/types";
-
-const links = [
-  { href: "/", label: "خانه" },
-  { href: "/shop", label: "فروشگاه" },
-  { href: "/about", label: "درباره ما" },
-  { href: "/track", label: "سفارش من" },
-];
 
 function closeSiblingMenus(current: HTMLDetailsElement) {
   current.parentElement?.querySelectorAll("details.shop-menu").forEach((node) => {
@@ -25,6 +19,14 @@ function closeSiblingMenus(current: HTMLDetailsElement) {
 
 function shelfCount(item: Category) {
   return item._count?.primaryProducts ?? item._count?.products ?? 0;
+}
+
+function MenuMark({ name }: { name: string }) {
+  return (
+    <span className="shop-menu-mark" aria-hidden="true">
+      {name.trim().slice(0, 1)}
+    </span>
+  );
 }
 
 export function ShopHeader({ types = [], themes = [] }: { types?: Category[]; themes?: ThemeCard[] }) {
@@ -67,13 +69,6 @@ export function ShopHeader({ types = [], themes = [] }: { types?: Category[]; th
         <NavLink href="/" className="shop-name" end>
           <ShopWordmark />
         </NavLink>
-        <nav className="shop-nav" aria-label="ناوبری اصلی">
-          {links.map((link) => (
-            <NavLink key={link.href} href={link.href} end={link.href === "/"}>
-              {link.label}
-            </NavLink>
-          ))}
-        </nav>
         <nav className="shop-nav-tax" aria-label="خرید بر اساس محصول و تم">
           <details
             className="shop-menu"
@@ -85,15 +80,19 @@ export function ShopHeader({ types = [], themes = [] }: { types?: Category[]; th
           >
             <summary>خرید بر اساس محصول</summary>
             <div className="shop-menu-panel">
-              <p className="shop-menu-kicker">نوع محصول</p>
+              <div className="shop-menu-head">
+                <p className="shop-menu-kicker">نوع محصول</p>
+                <span className="shop-menu-hint">قفسه را انتخاب کنید</span>
+              </div>
               <ul className="shop-menu-grid">
                 {navTypes.map((item) => {
                   const children = (item.children ?? []).filter((child) => child.showInNav !== false);
                   const total = shelfCount(item);
                   return (
-                    <li key={item.id} className="shop-menu-group">
+                    <li key={item.id} className="shop-menu-group shop-menu-card">
                       <a href={encodeSitePath(`/shop/${item.slug}`)}>
-                        <span>{item.name}</span>
+                        <MenuMark name={item.name} />
+                        <span className="shop-menu-label">{item.name}</span>
                         {total > 0 ? <small>{formatNumberFa(total)}</small> : null}
                       </a>
                       {children.length ? (
@@ -133,13 +132,14 @@ export function ShopHeader({ types = [], themes = [] }: { types?: Category[]; th
                 return (
                   <div key={kind} className="shop-menu-theme-group">
                     <p className="shop-menu-kicker">{THEME_KIND_LABELS[kind]}</p>
-                    <ul>
+                    <ul className="shop-menu-theme-list">
                       {group.map((theme) => {
                         const total = theme._count?.products ?? 0;
                         return (
-                          <li key={theme.id}>
+                          <li key={theme.id} className="shop-menu-card">
                             <a href={encodeSitePath(`/theme/${theme.slug}`)}>
-                              <span>{theme.name}</span>
+                              <MenuMark name={theme.name} />
+                              <span className="shop-menu-label">{theme.name}</span>
                               {total > 0 ? <small>{formatNumberFa(total)}</small> : null}
                             </a>
                           </li>
@@ -152,6 +152,32 @@ export function ShopHeader({ types = [], themes = [] }: { types?: Category[]; th
             </div>
           </details>
         </nav>
+        <div className="shop-chip-rails">
+          <div className="shop-chip-rail" aria-label="نوع محصول">
+            {navTypes.map((item) => {
+              const href = encodeSitePath(`/shop/${item.slug}`);
+              const active = pathname === href || pathname.startsWith(`${href}/`);
+              return (
+                <a key={item.id} href={href} className={`shop-chip${active ? " is-active" : ""}`}>
+                  <ShopChipIcon slug={item.slug} kind="type" />
+                  {item.name}
+                </a>
+              );
+            })}
+          </div>
+          <div className="shop-chip-rail shop-chip-rail--themes" aria-label="تم">
+            {navThemes.map((theme) => {
+              const href = encodeSitePath(`/theme/${theme.slug}`);
+              const active = pathname === href || pathname.startsWith(`${href}/`);
+              return (
+                <a key={theme.id} href={href} className={`shop-chip${active ? " is-active" : ""}`}>
+                  <ShopChipIcon slug={theme.slug} kind="theme" />
+                  {theme.name}
+                </a>
+              );
+            })}
+          </div>
+        </div>
         <NavLink href="/cart" className="basket-link">
           <BasketIcon />
           <span className="basket-text">سبد حصیری</span>

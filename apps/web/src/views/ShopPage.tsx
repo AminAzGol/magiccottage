@@ -2,17 +2,11 @@ import Link from "next/link";
 import { encodeSitePath, formatNumberFa } from "@magic-cottage/shared";
 import { JsonLd } from "../components/JsonLd";
 import { ArticleMarkdown } from "../components/ArticleMarkdown";
+import { ShopFilterSlot } from "../components/ShopFilterSlot";
 import { ShopInfiniteGrid } from "../components/ShopInfiniteGrid";
-import { shopHref, shopProductQuery, type ShopSearch } from "../lib/shop-query";
+import { shopProductQuery, type ShopSearch } from "../lib/shop-query";
 import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd, listingHasFacets } from "../lib/seo";
 import type { Category, CollectionCard, FaqItem, Paginated, ProductCard, Tag, ThemeCard } from "../lib/types";
-
-const SORT_LABELS: Record<string, string> = {
-  newest: "تازه‌ترین",
-  "price-asc": "ارزان‌ترین",
-  "price-desc": "گران‌ترین",
-  name: "بر اساس نام",
-};
 
 function asFaq(value: Category["faq"] | ThemeCard["faq"]): FaqItem[] {
   return Array.isArray(value) ? value.filter((item) => item?.question && item?.answer) : [];
@@ -23,18 +17,16 @@ export function ShopPage({
   subcategorySlug,
   search,
   categories,
-  tags,
   products,
   collections,
   category,
   subcategory,
-  themes = [],
 }: {
   categorySlug?: string;
   subcategorySlug?: string;
   search: ShopSearch;
   categories: Category[];
-  tags: Tag[];
+  tags?: Tag[];
   products: Paginated<ProductCard> | null;
   collections: CollectionCard[];
   category?: Category | null;
@@ -49,7 +41,6 @@ export function ShopPage({
   const hideSeoCopy = current > 1 || listingHasFacets(search);
   const intro = listing?.intro || listing?.description;
   const faq = asFaq(listing?.faq);
-  const children = (category?.children ?? listing?.children ?? []).filter((child) => child.kind !== "LEGACY_THEME");
   const relatedCollections = collections.filter((collection) => {
     if (subcategory) return collection.products?.some((product) => product.subcategory?.slug === subcategory.slug);
     if (category) {
@@ -66,43 +57,6 @@ export function ShopPage({
     categorySlug,
     subcategorySlug,
   }).toString();
-
-  const chips = [
-    search.q ? { key: "q", label: `«${search.q}»`, href: shopHref(pathname, search, { q: "", page: "1" }) } : null,
-    search.tag
-      ? {
-          key: "tag",
-          label: tags.find((item) => item.slug === search.tag)?.name ?? search.tag,
-          href: shopHref(pathname, search, { tag: "", page: "1" }),
-        }
-      : null,
-    search.craft
-      ? { key: "craft", label: search.craft === "sculpted" ? "برجسته" : "نقاشی دست", href: shopHref(pathname, search, { craft: "", page: "1" }) }
-      : null,
-    search.inStock ? { key: "inStock", label: "فقط موجود", href: shopHref(pathname, search, { inStock: "", page: "1" }) } : null,
-    search.minPrice || search.maxPrice
-      ? {
-          key: "price",
-          label:
-            search.minPrice && search.maxPrice
-              ? `${formatNumberFa(Number(search.minPrice))} تا ${formatNumberFa(Number(search.maxPrice))} تومان`
-              : search.minPrice
-                ? `از ${formatNumberFa(Number(search.minPrice))} تومان`
-                : `تا ${formatNumberFa(Number(search.maxPrice))} تومان`,
-          href: shopHref(pathname, search, { minPrice: "", maxPrice: "", page: "1" }),
-        }
-      : null,
-    search.sort !== "newest"
-      ? { key: "sort", label: SORT_LABELS[search.sort], href: shopHref(pathname, search, { sort: "newest", page: "1" }) }
-      : null,
-    search.theme
-      ? {
-          key: "theme",
-          label: themes.find((theme) => theme.slug === search.theme)?.name ?? search.theme,
-          href: shopHref(pathname, search, { theme: "", page: "1" }),
-        }
-      : null,
-  ].filter((chip): chip is { key: string; label: string; href: string } => Boolean(chip));
 
   const crumbs = [
     { name: "خانه", path: "/" },
@@ -143,6 +97,8 @@ export function ShopPage({
         ) : null}
       </nav>
 
+      <ShopFilterSlot />
+
       <div className="section-head">
         <h1 className="section-title">
           {title}
@@ -152,32 +108,6 @@ export function ShopPage({
       </div>
 
       {!hideSeoCopy && intro ? <p className="shop-intro">{intro}</p> : null}
-
-      {children.length > 0 && !subcategory ? (
-        <ul className="chip-row shop-subcats">
-          {children.map((child) => (
-            <li key={child.id}>
-              <a href={encodeSitePath(`/shop/${categorySlug}/${child.slug}`)} className="chip chip--link">
-                {child.name}
-              </a>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      {chips.length > 0 ? (
-        <ul className="chip-row">
-          {chips.map((chip) => (
-            <li key={chip.key}>
-              <Link href={chip.href} className="chip" scroll={false}>
-                {chip.label}
-                <span aria-hidden="true">×</span>
-                <span className="sr-only">حذف این پالایش</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : null}
 
       {products === null ? (
         <p className="notice">قفسه باز نشد؛ کمی بعد دوباره تلاش کنید.</p>
@@ -199,7 +129,7 @@ export function ShopPage({
             ✦
           </p>
           <p>چیزی در این قفسه پیدا نشد.</p>
-          {chips.length > 0 ? (
+          {listingHasFacets(search) ? (
             <Link href={categorySlug ? pathname : "/shop"} className="wax-seal">
               پاک کردن پالایش‌ها
             </Link>

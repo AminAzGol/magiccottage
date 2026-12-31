@@ -5,7 +5,7 @@ import { JsonLd } from "../components/JsonLd";
 import { ArticleMarkdown } from "../components/ArticleMarkdown";
 import { shopProductQuery, type ShopSearch } from "../lib/shop-query";
 import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd, listingHasFacets } from "../lib/seo";
-import type { Category, CollectionCard, FaqItem, Paginated, ProductCard, ThemeCard } from "../lib/types";
+import type { CollectionCard, FaqItem, Paginated, ProductCard, ThemeCard } from "../lib/types";
 
 function asFaq(value: ThemeCard["faq"]): FaqItem[] {
   return Array.isArray(value) ? value.filter((item) => item?.question && item?.answer) : [];
@@ -15,14 +15,12 @@ export function ThemePage({
   theme,
   search,
   products,
-  types,
   collections,
   relatedThemes,
 }: {
   theme: ThemeCard;
   search: ShopSearch;
   products: Paginated<ProductCard> | null;
-  types: Category[];
   collections: CollectionCard[];
   relatedThemes: ThemeCard[];
 }) {
@@ -31,7 +29,6 @@ export function ThemePage({
   const hideSeoCopy = current > 1 || listingHasFacets(search);
   const faq = asFaq(theme.faq);
   const intro = theme.intro;
-  const typeChips = (theme.shelves?.length ? theme.shelves : types).filter((item) => item.kind !== "LEGACY_THEME");
   const productQuery = shopProductQuery({ ...search, themeSlug: theme.slug }).toString();
 
   return (
@@ -71,24 +68,6 @@ export function ThemePage({
       </div>
 
       {!hideSeoCopy && intro ? <p className="shop-intro">{intro}</p> : null}
-
-      {typeChips.length ? (
-        <ul className="chip-row shop-subcats">
-          {typeChips.map((item) => {
-            const href =
-              item.kind === "SUBCATEGORY" && item.parent?.slug
-                ? `/shop/${item.parent.slug}/${item.slug}`
-                : `/shop/${item.slug}`;
-            return (
-              <li key={item.id}>
-                <a href={encodeSitePath(href)} className="chip chip--link">
-                  {item.name}
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
 
       {products === null ? (
         <p className="notice">قفسه باز نشد؛ کمی بعد دوباره تلاش کنید.</p>

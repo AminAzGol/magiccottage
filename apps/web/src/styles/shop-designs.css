@@ -1,0 +1,439 @@
+/* Five mobile shop redesigns. Switch with ?design=1..5 */
+
+.shop-chip-rail,
+.shop-chip-rails,
+.shop-menu-head,
+.shop-menu-hint,
+.shop-menu-mark {
+  display: none;
+}
+
+.shop-menu-label {
+  flex: 1;
+}
+
+/* Shared mobile polish used by every redesign */
+@media (max-width: 759px) {
+  html[data-shop-design] .shop-header-inner {
+    width: min(1180px, calc(100% - 20px));
+    gap: 8px 10px;
+    padding: 8px 0 10px;
+  }
+
+  html[data-shop-design] .shop-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  html[data-shop-design] .shop-nav a {
+    min-height: 38px;
+    padding: 0 4px;
+    font-size: 0.92rem;
+    text-align: center;
+  }
+
+  html[data-shop-design] .shop-nav-tax {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  html[data-shop-design] .shop-menu summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 8px;
+    border: 1px solid rgb(216 179 102 / 35%);
+    border-radius: 12px;
+    text-align: center;
+    font-size: 0.86rem;
+    line-height: 1.25;
+  }
+
+  html[data-shop-design] .shop-menu-mark {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    border-radius: 10px;
+    background: rgb(216 179 102 / 16%);
+    color: #f8e7c2;
+    font-family: var(--font-display);
+    font-size: 1rem;
+  }
+
+  html[data-shop-design] .shop-menu-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  html[data-shop-design] .shop-menu-hint {
+    display: inline;
+    color: rgb(224 189 117 / 62%);
+    font-size: 0.75rem;
+  }
+
+  html[data-shop-design] .shop-menu-card > a,
+  html[data-shop-design] .shop-menu-theme-list a {
+    align-items: center;
+    min-height: 48px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgb(255 248 230 / 4%);
+  }
+
+  html[data-shop-design] .shop-menu-group ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0 0;
+    padding: 0;
+  }
+
+  html[data-shop-design] .shop-menu-group ul a {
+    min-height: 32px;
+    padding: 4px 10px;
+    border: 1px solid rgb(216 179 102 / 22%);
+    border-radius: 999px;
+    background: rgb(216 179 102 / 8%);
+    font-size: 0.82rem;
+  }
+
+  html[data-shop-design] .filter-panel {
+    border-radius: 18px;
+  }
+}
+
+/* ── 1. Aligned cottage: even nav, pill tax, card menu ─────────────── */
+
+@media (max-width: 759px) {
+  html[data-shop-design="1"] .shop-menu-panel {
+    position: absolute;
+    inset-inline: 0;
+    top: calc(100% + 8px);
+    max-height: min(68vh, 560px);
+    padding: 14px;
+    border-radius: 16px;
+    background:
+      linear-gradient(#3a271c, #2a1c16);
+  }
+
+  html[data-shop-design="1"] .shop-menu-grid,
+  html[data-shop-design="1"] .shop-menu-theme-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  html[data-shop-design="1"] .shop-menu-card {
+    padding: 4px;
+    border: 1px solid rgb(216 179 102 / 18%);
+    border-radius: 14px;
+    background: rgb(0 0 0 / 16%);
+  }
+
+  html[data-shop-design="1"] .shop-menu-card > a {
+    background: transparent;
+  }
+
+  html[data-shop-design="1"] .filter-toggle {
+    background: linear-gradient(#f0d7a2, #ddc38d);
+  }
+}
+
+/* ── 2. Chip rail: product types always visible ───────────────────── */
+
+@media (max-width: 759px) {
+  html[data-shop-design="2"] .shop-header-inner {
+    grid-template-areas:
+      "name basket"
+      "chips chips";
+  }
+
+  html[data-shop-design="2"] .shop-nav-tax {
+    display: none;
+  }
+
+  html[data-shop-design="2"] .shop-chip-rails {
+    grid-area: chips;
+    display: grid;
+    gap: 8px;
+  }
+
+  html[data-shop-design="2"] .shop-chip-rail {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 0 4px;
+    scrollbar-width: none;
+  }
+
+  html[data-shop-design="2"] .shop-chip-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  html[data-shop-design="2"] .shop-chip {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border: 1px solid rgb(216 179 102 / 35%);
+    border-radius: 999px;
+    color: #f8e7c2;
+    text-decoration: none;
+    font-family: var(--font-display);
+    font-size: 0.88rem;
+    background: rgb(216 179 102 / 10%);
+  }
+
+  html[data-shop-design="2"] .shop-chip-icon {
+    flex: 0 0 auto;
+  }
+
+  html[data-shop-design="2"] .shop-chip.is-active,
+  html[data-shop-design="2"] .shop-chip-rail--themes .shop-chip.is-active {
+    background: #e0bd75;
+    border-color: #f8e7c2;
+    color: #2a1c16;
+    box-shadow: 0 0 0 1px rgb(248 231 194 / 35%);
+  }
+
+  html[data-shop-design="2"] .shop-chip-rail--themes .shop-chip {
+    background: rgb(138 64 48 / 28%);
+    border-color: rgb(216 179 102 / 28%);
+  }
+
+  html[data-shop-design="2"] .shop-menu-panel {
+    position: fixed;
+    inset-inline: 10px;
+    top: auto;
+    bottom: 12px;
+    max-height: min(72vh, 620px);
+    padding: 16px 14px 18px;
+    border-radius: 22px 22px 18px 18px;
+    box-shadow: 0 -8px 40px rgb(0 0 0 / 45%);
+  }
+
+  html[data-shop-design="2"] .shop-menu-grid,
+  html[data-shop-design="2"] .shop-menu-theme-list {
+    display: grid;
+    gap: 8px;
+  }
+
+  html[data-shop-design="2"] .tile {
+    border-radius: 18px;
+  }
+}
+
+/* ── 3. Bottom sheet: large tap rows ──────────────────────────────── */
+
+@media (max-width: 759px) {
+  html[data-shop-design="3"] .shop-header {
+    background: #241812;
+  }
+
+  html[data-shop-design="3"] .shop-nav a {
+    border-radius: 999px;
+    background: rgb(216 179 102 / 8%);
+  }
+
+  html[data-shop-design="3"] .shop-menu summary {
+    border-radius: 999px;
+    background: rgb(216 179 102 / 12%);
+  }
+
+  html[data-shop-design="3"] .shop-menu-panel {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    top: auto;
+    max-height: min(78vh, 680px);
+    padding: 18px 16px calc(22px + env(safe-area-inset-bottom));
+    border-radius: 24px 24px 0 0;
+    border-inline: 0;
+    border-bottom: 0;
+    background: #2c1d16;
+  }
+
+  html[data-shop-design="3"] .shop-menu-panel::before {
+    content: "";
+    display: block;
+    width: 46px;
+    height: 5px;
+    margin: 0 auto 14px;
+    border-radius: 999px;
+    background: rgb(216 179 102 / 35%);
+  }
+
+  html[data-shop-design="3"] .shop-menu-grid,
+  html[data-shop-design="3"] .shop-menu-theme-list {
+    display: grid;
+    gap: 8px;
+  }
+
+  html[data-shop-design="3"] .shop-menu-card > a,
+  html[data-shop-design="3"] .shop-menu-theme-list a {
+    min-height: 56px;
+    padding: 10px 12px;
+    background: rgb(255 248 230 / 6%);
+    border: 1px solid rgb(216 179 102 / 16%);
+  }
+
+  html[data-shop-design="3"] .filter-panel {
+    background: #f3e0b0;
+  }
+}
+
+/* ── 4. Gallery: gold frames and quieter chrome ───────────────────── */
+
+@media (max-width: 759px) {
+  html[data-shop-design="4"] body {
+    background-color: #1a120e;
+  }
+
+  html[data-shop-design="4"] .shop-header {
+    border-bottom: 1px solid rgb(216 179 102 / 45%);
+    box-shadow: none;
+  }
+
+  html[data-shop-design="4"] .shop-nav a.active {
+    box-shadow: none;
+    border: 1px solid rgb(216 179 102 / 45%);
+  }
+
+  html[data-shop-design="4"] .shop-menu summary {
+    border-radius: 8px;
+    letter-spacing: 0;
+  }
+
+  html[data-shop-design="4"] .shop-menu-panel {
+    position: absolute;
+    inset-inline: 0;
+    padding: 16px 14px;
+    border-radius: 4px;
+    border: 1px solid rgb(216 179 102 / 45%);
+    background: #211610;
+  }
+
+  html[data-shop-design="4"] .shop-menu-kicker {
+    letter-spacing: 0.04em;
+    border-bottom: 1px solid rgb(216 179 102 / 22%);
+    padding-bottom: 6px;
+  }
+
+  html[data-shop-design="4"] .shop-menu-grid,
+  html[data-shop-design="4"] .shop-menu-theme-list {
+    display: grid;
+    gap: 0;
+  }
+
+  html[data-shop-design="4"] .shop-menu-card > a,
+  html[data-shop-design="4"] .shop-menu-theme-list a {
+    border-radius: 0;
+    border-bottom: 1px solid rgb(216 179 102 / 12%);
+    background: transparent;
+  }
+
+  html[data-shop-design="4"] .shop-menu-mark {
+    border-radius: 50%;
+    background: transparent;
+    border: 1px solid rgb(216 179 102 / 40%);
+  }
+
+  html[data-shop-design="4"] .section-title {
+    letter-spacing: 0.02em;
+  }
+
+  html[data-shop-design="4"] .tile {
+    box-shadow: 0 0 0 1px rgb(138 97 39 / 55%);
+  }
+}
+
+/* ── 5. Product first: compact chrome, visual type cards ──────────── */
+
+@media (max-width: 759px) {
+  html[data-shop-design="5"] .shop-header-inner {
+    grid-template-areas:
+      "name basket"
+      "tax tax";
+    padding-bottom: 8px;
+  }
+
+  html[data-shop-design="5"] .shop-nav {
+    display: none;
+  }
+
+  html[data-shop-design="5"] .shop-menu summary {
+    min-height: 44px;
+    background: rgb(216 179 102 / 14%);
+    font-size: 0.95rem;
+  }
+
+  html[data-shop-design="5"] .shop-menu-panel {
+    position: fixed;
+    inset: 72px 10px 12px;
+    max-height: none;
+    padding: 16px;
+    border-radius: 20px;
+    background: #2a1c16;
+  }
+
+  html[data-shop-design="5"] .shop-menu-grid,
+  html[data-shop-design="5"] .shop-menu-theme-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  html[data-shop-design="5"] .shop-menu-card {
+    min-height: 92px;
+    padding: 10px;
+    border-radius: 16px;
+    background:
+      radial-gradient(circle at 20% 0%, rgb(216 179 102 / 18%), transparent 55%),
+      rgb(0 0 0 / 18%);
+    border: 1px solid rgb(216 179 102 / 22%);
+  }
+
+  html[data-shop-design="5"] .shop-menu-card > a,
+  html[data-shop-design="5"] .shop-menu-theme-list a {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    justify-content: stretch;
+    min-height: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  html[data-shop-design="5"] .shop-menu-card {
+    display: grid;
+    align-content: center;
+  }
+
+  html[data-shop-design="5"] .shop-menu-mark {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+
+  html[data-shop-design="5"] .shop-menu-group ul {
+    display: none;
+  }
+
+  html[data-shop-design="5"] .site-main {
+    margin-top: 12px;
+  }
+
+  html[data-shop-design="5"] .filter-toggle {
+    min-height: 46px;
+  }
+}

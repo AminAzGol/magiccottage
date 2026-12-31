@@ -14,7 +14,7 @@ import { PrismaClient } from "../src/generated/prisma/client.js";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 const PRODUCT_TYPES = [
-  { slug: "mugs", name: "ماگ", sortOrder: 1, isIndexable: true },
+  { slug: "mugs", name: "ماگ فانتزی", sortOrder: 1, isIndexable: true },
   { slug: "cups-and-shots", name: "فنجان و شات", sortOrder: 2, isIndexable: true },
   { slug: "teapots-and-sets", name: "قوری و ست", sortOrder: 3, isIndexable: true },
   { slug: "incense-and-candle-holders", name: "عودسوز و جاشمعی", sortOrder: 4, isIndexable: true },

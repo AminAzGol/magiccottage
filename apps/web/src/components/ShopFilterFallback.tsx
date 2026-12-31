@@ -23,20 +23,6 @@ export function ShopFilterFallback() {
             <span className="filter-fallback-field" />
           </span>
         </div>
-        <div className="form-row">
-          <span>دسته</span>
-          <span className="select-trigger">
-            <span>همهٔ دسته‌ها</span>
-            <ChevronIcon className="select-chevron" />
-          </span>
-        </div>
-        <div className="form-row">
-          <span>برچسب</span>
-          <span className="select-trigger">
-            <span>همهٔ برچسب‌ها</span>
-            <ChevronIcon className="select-chevron" />
-          </span>
-        </div>
         <fieldset className="choice-list">
           <legend>مرتب‌سازی</legend>
           {SORTS.map((label, index) => (

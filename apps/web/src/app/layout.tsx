@@ -1,10 +1,14 @@
 import { Lalezar, Vazirmatn } from "next/font/google";
 import type { Metadata, Viewport } from "next";
+import { ShopDesignBoot } from "@/components/ShopDesignBoot";
 import { CART_BADGE_BOOT } from "@/lib/cart-badge-boot";
 import { googleSiteVerification, siteUrl } from "@/lib/seo";
 import { Providers } from "./providers";
 import "@/styles/ornaments.css";
 import "@/styles/app.css";
+import "@/styles/shop-designs.css";
+
+const SHOP_DESIGN_BOOT = `(function(){try{var d=new URLSearchParams(location.search).get("design")||sessionStorage.getItem("shopDesign")||"1";if(["1","2","3","4","5"].indexOf(d)<0)d="1";document.documentElement.dataset.shopDesign=d;sessionStorage.setItem("shopDesign",d);}catch(e){}})();`;
 
 const vazirmatn = Vazirmatn({
   subsets: ["arabic", "latin"],
@@ -67,8 +71,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       suppressHydrationWarning
     >
       <body>
+        <script dangerouslySetInnerHTML={{ __html: SHOP_DESIGN_BOOT }} />
         <script dangerouslySetInnerHTML={{ __html: CART_BADGE_BOOT }} />
         <Providers>
+          <ShopDesignBoot />
           <div className="app-shell">{children}</div>
         </Providers>
       </body>

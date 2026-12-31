@@ -90,7 +90,6 @@ h3 {
   display: grid;
   grid-template-areas:
     "name basket"
-    "nav nav"
     "tax tax";
   grid-template-columns: 1fr auto;
   align-items: center;
@@ -3238,8 +3237,8 @@ html[data-cart-count]:not([data-cart-count="0"]) .checkout-pending {
 
 @media (min-width: 760px) {
   .shop-header-inner {
-    grid-template-areas: "name nav tax basket";
-    grid-template-columns: auto 1fr auto auto;
+    grid-template-areas: "name tax basket";
+    grid-template-columns: auto 1fr auto;
     gap: 10px 12px;
     padding: 4px 0;
   }
@@ -3318,14 +3317,7 @@ html[data-cart-count]:not([data-cart-count="0"]) .checkout-pending {
     grid-template-columns: repeat(4, 1fr);
   }
 
-  .shop-layout {
-    grid-template-columns: 260px 1fr;
-    gap: 24px;
-  }
-
-  .shop-layout .filter-panel {
-    position: sticky;
-    top: 72px;
+  .shop-results .filter-panel {
     padding: 20px 20px 22px;
   }
 

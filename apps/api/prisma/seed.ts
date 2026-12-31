@@ -144,7 +144,7 @@ async function main() {
 
   const productTypes = await Promise.all(
     [
-      { slug: "mugs", name: "ماگ", sortOrder: 1, isIndexable: true },
+      { slug: "mugs", name: "ماگ فانتزی", sortOrder: 1, isIndexable: true },
       { slug: "cups-and-shots", name: "فنجان و شات", sortOrder: 2, isIndexable: true },
       { slug: "teapots-and-sets", name: "قوری و ست", sortOrder: 3, isIndexable: true },
       { slug: "incense-and-candle-holders", name: "عودسوز و جاشمعی", sortOrder: 4, isIndexable: true },

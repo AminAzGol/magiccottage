@@ -6,9 +6,7 @@ import { formatNumberFa } from "@magic-cottage/shared";
 import { ChevronIcon, FilterIcon, SearchIcon } from "../components/Icons";
 import { PriceRangePicker } from "../components/PriceRangePicker";
 import { RadioCards } from "../components/RadioCards";
-import { SearchSelect } from "../components/SearchSelect";
 import { parseShopSearchParams, shopFilterCount, shopHref, type ShopSearch } from "../lib/shop-query";
-import type { Category, Tag } from "../lib/types";
 
 const SORT_OPTIONS = [
   { value: "newest", label: "تازه‌ترین" },
@@ -20,17 +18,11 @@ const SORT_OPTIONS = [
 export function ShopFilters({
   pathname,
   search,
-  categorySlug,
-  categories,
-  tags,
   chipCount,
   priceBounds,
 }: {
   pathname: string;
   search: ShopSearch;
-  categorySlug?: string;
-  categories: Category[];
-  tags: Tag[];
   chipCount: number;
   priceBounds: { min: number; max: number };
 }) {
@@ -74,10 +66,6 @@ export function ShopFilters({
 
   function go(next: Partial<ShopSearch>) {
     router.push(shopHref(pathname, search, { ...next, page: "1" }), { scroll: false });
-  }
-
-  function goCategory(slug: string) {
-    router.push(shopHref(slug ? `/shop/${slug}` : "/shop", search, { page: "1" }), { scroll: false });
   }
 
   return (
@@ -126,44 +114,6 @@ export function ShopFilters({
             />
           </span>
         </label>
-        <div className="form-row">
-          <span>دسته</span>
-          <SearchSelect
-            value={categorySlug ?? ""}
-            emptyLabel="همهٔ دسته‌ها"
-            placeholder="همهٔ دسته‌ها"
-            searchPlaceholder="جستجوی دسته…"
-            options={categories
-              .filter((item) => item.kind !== "LEGACY_THEME" && item.kind !== "SUBCATEGORY")
-              .map((item) => ({ value: item.slug, label: item.name }))}
-            onChange={goCategory}
-          />
-        </div>
-        <div className="form-row">
-          <span>سبک ساخت</span>
-          <SearchSelect
-            value={search.craft}
-            emptyLabel="همهٔ سبک‌ها"
-            placeholder="همهٔ سبک‌ها"
-            searchPlaceholder="سبک ساخت…"
-            options={[
-              { value: "sculpted", label: "برجسته / حجمی" },
-              { value: "hand-painted", label: "نقاشی دست" },
-            ]}
-            onChange={(craft) => go({ craft })}
-          />
-        </div>
-        <div className="form-row">
-          <span>برچسب</span>
-          <SearchSelect
-            value={search.tag}
-            emptyLabel="همهٔ برچسب‌ها"
-            placeholder="همهٔ برچسب‌ها"
-            searchPlaceholder="جستجوی برچسب…"
-            options={tags.map((item) => ({ value: item.slug, label: item.name }))}
-            onChange={(tag) => go({ tag })}
-          />
-        </div>
         <RadioCards
           legend="مرتب‌سازی"
           value={search.sort}
@@ -188,12 +138,8 @@ export function ShopFilters({
 }
 
 export function ShopFiltersFromUrl({
-  categories,
-  tags,
   priceBounds,
 }: {
-  categories: Category[];
-  tags: Tag[];
   priceBounds: { min: number; max: number };
 }) {
   const pathname = usePathname();
@@ -206,9 +152,6 @@ export function ShopFiltersFromUrl({
     <ShopFilters
       pathname={pathname}
       search={search}
-      categorySlug={categorySlug}
-      categories={categories}
-      tags={tags}
       chipCount={shopFilterCount(search, subcategorySlug ?? categorySlug)}
       priceBounds={priceBounds}
     />
