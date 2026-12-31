@@ -11,8 +11,12 @@ export function ShopFilterFallback() {
     <aside className="filter-panel panel" aria-hidden="true">
       <div className="filter-toggle">
         <FilterIcon />
-        پالایش و مرتب‌سازی
+        <span className="filter-toggle-label">پالایش و مرتب‌سازی</span>
         <ChevronIcon className="filter-chevron" />
+      </div>
+      <div className="stock-toggle stock-toggle--bar">
+        <span className="stock-toggle-label">فقط کالاهای موجود</span>
+        <span className="stock-toggle-knob" />
       </div>
       <div className="filter-body">
         <h2 className="filter-heading">پالایش</h2>

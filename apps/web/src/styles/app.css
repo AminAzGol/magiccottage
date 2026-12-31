@@ -244,6 +244,32 @@ h3 {
 }
 
 @media (max-width: 759px) {
+  .basket-link {
+    position: relative;
+    justify-content: center;
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+    gap: 0;
+  }
+
+  .basket-count,
+  html[data-cart-count]:not([data-cart-count="0"]):not([data-cart-ready]) .basket-link::after {
+    position: absolute;
+    top: 2px;
+    inset-inline-end: 2px;
+  }
+
+  /* Hidden visually but kept in the accessibility tree so the link stays named. */
+  .basket-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .shop-nav-tax {
     position: relative;
   }
@@ -1743,7 +1769,7 @@ html[data-cart-count]:not([data-cart-count="0"]) .checkout-pending {
   justify-items: center;
   gap: 6px;
   margin-top: auto;
-  padding: 10px;
+  padding: 10px 10px 16px;
 }
 
 .tile-stock {
@@ -1855,6 +1881,7 @@ html[data-cart-count]:not([data-cart-count="0"]) .checkout-pending {
 .filter-toggle {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
   width: 100%;
   min-height: 52px;
@@ -1865,7 +1892,14 @@ html[data-cart-count]:not([data-cart-count="0"]) .checkout-pending {
   color: var(--ink);
   font-family: var(--font-display);
   font-size: 1.05rem;
+  text-align: start;
   cursor: pointer;
+}
+
+.filter-toggle-label {
+  flex: 1;
+  min-width: 0;
+  text-align: start;
 }
 
 .filter-panel.is-open .filter-toggle {
@@ -1905,6 +1939,7 @@ html[data-cart-count]:not([data-cart-count="0"]) .checkout-pending {
 .stock-toggle {
   display: inline-flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
   width: 100%;
   min-height: 46px;
@@ -1915,7 +1950,18 @@ html[data-cart-count]:not([data-cart-count="0"]) .checkout-pending {
   color: var(--ink);
   font-family: var(--font-display);
   font-size: 0.98rem;
+  text-align: start;
   cursor: pointer;
+}
+
+.stock-toggle-label {
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+}
+
+.stock-toggle:disabled {
+  cursor: progress;
 }
 
 .stock-toggle-knob {
@@ -1953,9 +1999,26 @@ html[data-cart-count]:not([data-cart-count="0"]) .checkout-pending {
   inset-inline-end: 2px;
 }
 
+.stock-toggle.is-loading .stock-toggle-knob {
+  width: 20px;
+  height: 20px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.stock-toggle.is-loading .stock-toggle-knob::after {
+  inset: 0;
+  width: auto;
+  height: auto;
+  border: 2px solid rgb(161 111 44 / 22%);
+  border-top-color: var(--gold-dark);
+  background: transparent;
+  animation: route-spin 0.7s linear infinite;
+}
+
 .stock-toggle--bar {
-  margin: 0 12px 10px;
-  width: calc(100% - 24px);
+  margin: 0 16px 16px;
+  width: calc(100% - 32px);
 }
 
 .filter-body .stock-toggle {

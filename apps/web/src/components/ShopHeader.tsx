@@ -40,6 +40,7 @@ export function ShopHeader({ types = [], themes = [] }: { types?: Category[]; th
   const count = useCart((s) => s.items.reduce((sum, item) => sum + (item.kind === "STANDARD" ? item.quantity : 1), 0));
   const ready = useCartReady();
   const pathname = usePathname();
+  const isHome = pathname === "/";
   const navTypes = types.filter((item) => item.showInNav !== false);
   const navThemes = themes.filter((theme) => theme.showInNav !== false);
 
@@ -71,7 +72,7 @@ export function ShopHeader({ types = [], themes = [] }: { types?: Category[]; th
   }, [ready, count]);
 
   return (
-    <header className="shop-header">
+    <header className={`shop-header${isHome ? " is-home" : ""}`}>
       <div className="shop-header-inner">
         <NavLink href="/" className="shop-name" end>
           <ShopWordmark />
@@ -166,7 +167,7 @@ export function ShopHeader({ types = [], themes = [] }: { types?: Category[]; th
             </div>
           </details>
         </nav>
-        <ShopChipRails types={navTypes} themes={navThemes} />
+        {isHome ? null : <ShopChipRails types={navTypes} themes={navThemes} />}
         <NavLink href="/cart" className="basket-link">
           <BasketIcon />
           <span className="basket-text">سبد حصیری</span>

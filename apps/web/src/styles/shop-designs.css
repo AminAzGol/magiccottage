@@ -157,6 +157,11 @@
       "chips chips";
   }
 
+  html[data-shop-design="2"] .shop-header.is-home .shop-header-inner,
+  html[data-shop-design="7"] .shop-header.is-home .shop-header-inner {
+    grid-template-areas: "name basket";
+  }
+
   html[data-shop-design="2"] .shop-nav,
   html[data-shop-design="2"] .shop-side .shop-chip-rails,
   html[data-shop-design="7"] .shop-nav,
@@ -532,7 +537,7 @@
   }
 
   html[data-shop-design="7"] .stock-toggle--bar {
-    display: none;
+    display: inline-flex;
   }
 
   html[data-shop-design="7"] .filter-body,
@@ -547,7 +552,7 @@
   }
 
   html[data-shop-design="7"] .filter-body .stock-toggle {
-    display: inline-flex;
+    display: none;
   }
 
   html[data-shop-design="7"] .filter-heading {
