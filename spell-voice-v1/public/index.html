@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Spell voice v1</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header>
+        <p class="kicker">Hold to cast</p>
+        <h1>Spell recognition</h1>
+        <p class="lede">
+          Hold the button, say one of the ten spell names, then release. The
+          microphone stays off until you hold.
+        </p>
+      </header>
+
+      <p id="key-banner" class="banner" hidden></p>
+      <p id="secure-banner" class="banner warn" hidden>
+        The microphone needs HTTPS or localhost. Open this page on
+        <code>http://localhost</code> or a secure URL.
+      </p>
+
+      <button id="cast" class="cast" type="button" aria-pressed="false">
+        Hold to cast
+      </button>
+      <p id="listen-state" class="listen-state">Microphone idle</p>
+
+      <section class="panel" aria-live="polite">
+        <h2>Transcript</h2>
+        <p id="transcript" class="transcript">—</p>
+        <h2>Matched spell</h2>
+        <p id="match" class="match">—</p>
+      </section>
+
+      <section class="panel">
+        <h2>Typed fallback</h2>
+        <p class="hint">Use this if the microphone is denied, or to check a name without speaking.</p>
+        <form id="typed-form">
+          <label class="sr-only" for="typed">Spell name</label>
+          <input id="typed" name="typed" type="text" autocomplete="off" placeholder="Type a spell, then Cast" />
+          <button type="submit">Cast</button>
+        </form>
+      </section>
+
+      <section class="panel spells">
+        <h2>Spell names</h2>
+        <ul id="spell-list"></ul>
+      </section>
+    </main>
+    <script src="/spells.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>
