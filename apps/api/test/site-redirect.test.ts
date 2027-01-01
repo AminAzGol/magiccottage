@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, test } from "node:test";
-import { canonicalMetadata, canonicalUrl, siteUrl } from "../../web/src/lib/seo.ts";
+import { canonicalMetadata, canonicalUrl, productMetadata, productPageDescription, productPageTitle, productTypePhrase, siteUrl } from "../../web/src/lib/seo.ts";
 import {
   PRODUCTION_SITE_ORIGIN,
   canonicalHostRedirectUrl,
@@ -139,6 +139,33 @@ describe("canonical metadata and crawl files", () => {
     assert.equal(canonicalUrl("/shop"), "https://magiccotage.ir/shop");
     assert.deepEqual(canonicalMetadata("/shop").alternates, { canonical: "https://magiccotage.ir/shop" });
     assert.equal(canonicalMetadata("/shop").openGraph?.url, "https://magiccotage.ir/shop");
+    assert.equal(productTypePhrase("ماگ فانتزی", "سرامیکی"), "ماگ فانتزی سرامیکی");
+    assert.equal(productTypePhrase("ماگ فانتزی", "ماگ سرامیکی"), "ماگ فانتزی سرامیکی");
+    assert.equal(productPageTitle("ماگ کریتوس", "ماگ سرامیکی", "ماگ فانتزی"), "ماگ کریتوس — ماگ فانتزی سرامیکی");
+    assert.equal(productPageTitle("ماگ تایتان دیواری", "سرامیکی", "ماگ فانتزی"), "ماگ تایتان دیواری — ماگ فانتزی سرامیکی");
+    assert.equal(productPageTitle("شات نقاشی", "سرامیکی", "فنجان و شات"), "شات نقاشی — فنجان و شات سرامیکی");
+    const longName = "ماگ دست‌ساز با نام خیلی طولانی که خودش از سقف عنوان نتایج جستجو رد می‌شود";
+    assert.equal(productPageTitle(longName, "سرامیکی", "ماگ فانتزی"), longName);
+    const description = productPageDescription({
+      name: "شات نقاشی",
+      subtitle: "سرامیکی",
+      description: "می‌گن هر شات یه معجون کوچیکه که از دل یک دنیای خیالی بیرون اومده؛ هرکدوم با نقش و نگاری متفاوت و قصه‌ای مخصوص خودش.",
+    });
+    assert.match(description, /^سرامیکی /);
+    assert.ok(description.length <= 160);
+    assert.doesNotMatch(description, /هری‌ پاتر، هالویین، کریسمس/);
+    const metadata = productMetadata({
+      path: "/product/شات-نقاشی",
+      name: "شات نقاشی",
+      subtitle: "سرامیکی",
+      description: "قصهٔ شات",
+      typeName: "فنجان و شات",
+    });
+    assert.equal(metadata.title, "شات نقاشی — فنجان و شات سرامیکی");
+    assert.equal(metadata.description, "سرامیکی قصهٔ شات");
+    assert.equal(metadata.openGraph?.title, metadata.title);
+    assert.equal(metadata.openGraph?.description, metadata.description);
+    assert.equal(metadata.alternates?.canonical, canonicalUrl("/product/شات-نقاشی"));
     assert.equal(`${siteUrl()}/sitemap.xml`, "https://magiccotage.ir/sitemap.xml");
     assert.equal(`${siteUrl()}/robots.txt`, "https://magiccotage.ir/robots.txt");
   });

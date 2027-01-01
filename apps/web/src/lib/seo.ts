@@ -29,6 +29,64 @@ export function canonicalMetadata(path: string): Metadata {
   };
 }
 
+const TITLE_LIMIT = 60;
+const DESCRIPTION_LIMIT = 160;
+
+function plainText(value: string | null | undefined) {
+  return (value ?? "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function clipAtWord(text: string, limit: number) {
+  if (text.length <= limit) return text;
+  const slice = text.slice(0, limit + 1);
+  const cut = Math.max(slice.lastIndexOf(" "), slice.lastIndexOf("،"), slice.lastIndexOf("؛"));
+  return (cut >= Math.floor(limit * 0.7) ? slice.slice(0, cut) : text.slice(0, limit)).trim();
+}
+
+export function productTypePhrase(typeName?: string | null, subtitle?: string | null) {
+  const type = plainText(typeName);
+  let detail = plainText(subtitle);
+  if (type.startsWith("ماگ") && detail.startsWith("ماگ ")) detail = detail.slice("ماگ ".length).trim();
+  if (type && detail && detail.includes(type)) return detail;
+  return [type, detail].filter(Boolean).join(" ");
+}
+
+export function productPageTitle(name: string, subtitle?: string | null, typeName?: string | null) {
+  const productName = plainText(name);
+  const detail = productTypePhrase(typeName, subtitle);
+  const candidates = [
+    detail ? `${productName} — ${detail}` : "",
+    productName,
+  ].filter(Boolean);
+  return candidates.find((candidate) => candidate.length <= TITLE_LIMIT) ?? productName;
+}
+
+export function productPageDescription(input: { name: string; subtitle?: string | null; description?: string | null }) {
+  const summary = [plainText(input.subtitle), plainText(input.description)].filter(Boolean).join(" ");
+  return clipAtWord(summary || plainText(input.name), DESCRIPTION_LIMIT);
+}
+
+export function productMetadata(input: {
+  path: string;
+  name: string;
+  subtitle?: string | null;
+  description?: string | null;
+  typeName?: string | null;
+}): Metadata {
+  const canonical = canonicalUrl(input.path);
+  const title = productPageTitle(input.name, input.subtitle, input.typeName);
+  const description = productPageDescription(input);
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: { title, description, url: canonical },
+  };
+}
+
 export function listingHasFacets(search: ShopSearch) {
   return Boolean(
     search.q ||
