@@ -281,6 +281,15 @@
 }
 
 @media (min-width: 760px) {
+  html[data-shop-design="2"] .shop-side,
+  html[data-shop-design="6"] .shop-side,
+  html[data-shop-design="7"] .shop-side {
+    max-height: calc(100dvh - 96px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+
   html[data-shop-design="2"] .shop-body {
     display: grid;
     grid-template-columns: 280px minmax(0, 1fr);

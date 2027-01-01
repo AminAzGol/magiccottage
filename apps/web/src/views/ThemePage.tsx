@@ -6,7 +6,7 @@ import { ShopInfiniteGrid } from "../components/ShopInfiniteGrid";
 import { JsonLd } from "../components/JsonLd";
 import { ArticleMarkdown } from "../components/ArticleMarkdown";
 import { shopProductQuery, type ShopSearch } from "../lib/shop-query";
-import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd, listingHasFacets } from "../lib/seo";
+import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd, listingHasFacets, listingHeading } from "../lib/seo";
 import type { Category, CollectionCard, FaqItem, Paginated, ProductCard, ThemeCard } from "../lib/types";
 
 function asFaq(value: ThemeCard["faq"]): FaqItem[] {
@@ -33,6 +33,7 @@ export function ThemePage({
   const hideSeoCopy = current > 1 || listingHasFacets(search);
   const faq = asFaq(theme.faq);
   const intro = theme.intro;
+  const heading = listingHeading(theme);
   const productQuery = shopProductQuery({ ...search, themeSlug: theme.slug }).toString();
 
   return (
@@ -41,13 +42,13 @@ export function ThemePage({
         data={breadcrumbJsonLd([
           { name: "خانه", path: "/" },
           { name: "فروشگاه", path: "/shop" },
-          { name: theme.name, path: pathname },
+          { name: heading, path: pathname },
         ])}
       />
       {products?.items.length ? (
         <JsonLd
           data={itemListJsonLd({
-            name: theme.name,
+            name: heading,
             path: pathname,
             items: products.items.map((item) => ({ name: item.name, path: `/product/${item.slug}` })),
           })}
@@ -60,7 +61,7 @@ export function ThemePage({
         <span aria-hidden="true">›</span>
         <Link href="/shop">فروشگاه</Link>
         <span aria-hidden="true">›</span>
-        <span aria-current="page">{theme.name}</span>
+        <span aria-current="page">{heading}</span>
       </nav>
 
       <div className="shop-body">
@@ -71,7 +72,7 @@ export function ThemePage({
         <div className="shop-main">
       <div className="section-head">
         <h1 className="section-title">
-          {theme.name}
+          {heading}
           {current > 1 ? ` — صفحه ${formatNumberFa(current)}` : ""}
         </h1>
         {products ? <p className="result-count">{formatNumberFa(products.total)} قلم</p> : null}

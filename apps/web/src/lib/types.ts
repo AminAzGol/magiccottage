@@ -71,6 +71,7 @@ export type Category = {
   intro?: string | null;
   seoContent?: string | null;
   faq?: FaqItem[] | null;
+  h1?: string | null;
   seoTitle?: string | null;
   seoDescription?: string | null;
   children?: Category[];
@@ -89,8 +90,11 @@ export type ThemeCard = {
   intro?: string | null;
   seoContent?: string | null;
   faq?: FaqItem[] | null;
+  h1?: string | null;
   seoTitle?: string | null;
   seoDescription?: string | null;
+  mugH1?: string | null;
+  mugSeoTitle?: string | null;
   sortOrder: number;
   isActive?: boolean;
   isIndexable?: boolean;

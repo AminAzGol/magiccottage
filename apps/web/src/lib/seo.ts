@@ -87,6 +87,18 @@ export function productMetadata(input: {
   };
 }
 
+export function listingHeading(input?: { h1?: string | null; name?: string | null } | null, fallback = "") {
+  const heading = (input?.h1 ?? "").trim();
+  if (heading) return heading;
+  return (input?.name ?? "").trim() || fallback;
+}
+
+export function listingSeoTitle(input?: { seoTitle?: string | null; h1?: string | null; name?: string | null } | null) {
+  const seoTitle = (input?.seoTitle ?? "").trim();
+  if (seoTitle) return seoTitle;
+  return listingHeading(input);
+}
+
 export function listingHasFacets(search: ShopSearch) {
   return Boolean(
     search.q ||
@@ -118,7 +130,11 @@ export function listingMetadata(input: {
     ...(input.description ? { description: input.description } : {}),
     robots: { index: robotsIndex, follow: true },
     alternates: { canonical },
-    openGraph: { url: canonical },
+    openGraph: {
+      url: canonical,
+      ...(input.title ? { title: input.title } : {}),
+      ...(input.description ? { description: input.description } : {}),
+    },
   };
 }
 

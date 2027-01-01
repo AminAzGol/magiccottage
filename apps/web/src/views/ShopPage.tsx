@@ -6,7 +6,7 @@ import { ShopChipRails } from "../components/ShopChipRails";
 import { ShopFilterSlot } from "../components/ShopFilterSlot";
 import { ShopInfiniteGrid } from "../components/ShopInfiniteGrid";
 import { shopProductQuery, type ShopSearch } from "../lib/shop-query";
-import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd, listingHasFacets } from "../lib/seo";
+import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd, listingHasFacets, listingHeading } from "../lib/seo";
 import type { Category, CollectionCard, FaqItem, Paginated, ProductCard, Tag, ThemeCard } from "../lib/types";
 
 function asFaq(value: Category["faq"] | ThemeCard["faq"]): FaqItem[] {
@@ -37,7 +37,9 @@ export function ShopPage({
 }) {
   const pathname = subcategorySlug && categorySlug ? `/shop/${categorySlug}/${subcategorySlug}` : categorySlug ? `/shop/${categorySlug}` : "/shop";
   const listing = subcategory ?? category ?? categories.find((item) => item.slug === categorySlug);
-  const title = listing?.name ?? "همهٔ قفسه‌ها";
+  const title = listingHeading(listing, "همهٔ قفسه‌ها");
+  const categoryHeading = listingHeading(category);
+  const subcategoryHeading = listingHeading(subcategory);
   const total = products?.total ?? 0;
   const current = Number(search.page) || 1;
   const hideSeoCopy = current > 1 || listingHasFacets(search);
@@ -63,8 +65,8 @@ export function ShopPage({
   const crumbs = [
     { name: "خانه", path: "/" },
     { name: "فروشگاه", path: "/shop" },
-    ...(category ? [{ name: category.name, path: `/shop/${category.slug}` }] : []),
-    ...(subcategory && category ? [{ name: subcategory.name, path: `/shop/${category.slug}/${subcategory.slug}` }] : []),
+    ...(category ? [{ name: categoryHeading, path: `/shop/${category.slug}` }] : []),
+    ...(subcategory && category ? [{ name: subcategoryHeading, path: `/shop/${category.slug}/${subcategory.slug}` }] : []),
   ];
 
   return (
@@ -88,13 +90,13 @@ export function ShopPage({
         {category ? (
           <>
             <span aria-hidden="true">›</span>
-            {subcategory ? <Link href={encodeSitePath(`/shop/${category.slug}`)}>{category.name}</Link> : <span aria-current="page">{category.name}</span>}
+            {subcategory ? <Link href={encodeSitePath(`/shop/${category.slug}`)}>{categoryHeading}</Link> : <span aria-current="page">{categoryHeading}</span>}
           </>
         ) : null}
         {subcategory ? (
           <>
             <span aria-hidden="true">›</span>
-            <span aria-current="page">{subcategory.name}</span>
+            <span aria-current="page">{subcategoryHeading}</span>
           </>
         ) : null}
       </nav>

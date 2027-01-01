@@ -14,7 +14,7 @@ import {
 import { applyConfiguredRedirect } from "@/lib/catalog-redirect";
 import { redirectCanonicalShop } from "@/lib/canonical-slug";
 import { redirectMissingPage } from "@/lib/missing-page";
-import { listingMetadata } from "@/lib/seo";
+import { listingMetadata, listingSeoTitle } from "@/lib/seo";
 import { parseShopSearch } from "@/lib/shop-query";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export async function generateMetadata({ params, searchParams }: PageProps) {
   return listingMetadata({
     path: `/shop/${categorySlug}/${subcategorySlug ?? raw.subSlug}`,
     search,
-    title: sub?.seoTitle || sub?.name,
+    title: listingSeoTitle(sub),
     description: sub?.seoDescription || sub?.intro || sub?.description || undefined,
     indexable: sub?.isIndexable !== false,
     empty: (products?.items.length ?? 0) === 0,

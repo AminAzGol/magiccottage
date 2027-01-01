@@ -130,6 +130,7 @@ model Shelf {
   intro          String?
   seoContent     String?
   faq            Json?
+  h1             String?
   seoTitle       String?
   seoDescription String?
   products       Product[]        @relation("ProductShelves")
@@ -155,8 +156,11 @@ model Theme {
   intro          String?
   seoContent     String?
   faq            Json?
+  h1             String?
   seoTitle       String?
   seoDescription String?
+  mugH1          String?
+  mugSeoTitle    String?
   sortOrder      Int              @default(0)
   isActive       Boolean          @default(true)
   isIndexable    Boolean          @default(false)

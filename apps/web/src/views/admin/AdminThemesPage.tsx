@@ -25,8 +25,11 @@ const empty = {
   kind: "FANDOM" as ThemeKind,
   intro: "",
   seoContent: "",
+  h1: "",
   seoTitle: "",
   seoDescription: "",
+  mugH1: "",
+  mugSeoTitle: "",
   sortOrder: 0,
   isActive: true,
   isIndexable: false,
@@ -76,8 +79,11 @@ export function AdminThemesPage() {
       kind: item.kind,
       intro: item.intro ?? "",
       seoContent: item.seoContent ?? "",
+      h1: item.h1 ?? "",
       seoTitle: item.seoTitle ?? "",
       seoDescription: item.seoDescription ?? "",
+      mugH1: item.mugH1 ?? "",
+      mugSeoTitle: item.mugSeoTitle ?? "",
       sortOrder: item.sortOrder,
       isActive: item.isActive !== false,
       isIndexable: Boolean(item.isIndexable),
@@ -99,8 +105,11 @@ export function AdminThemesPage() {
           kind: form.kind,
           intro: form.intro || null,
           seoContent: form.seoContent || null,
+          h1: form.h1 || null,
           seoTitle: form.seoTitle || null,
           seoDescription: form.seoDescription || null,
+          mugH1: form.mugH1 || null,
+          mugSeoTitle: form.mugSeoTitle || null,
           sortOrder: Number(form.sortOrder),
           isActive: form.isActive,
           isIndexable: form.isIndexable,
@@ -240,8 +249,20 @@ export function AdminThemesPage() {
           </label>
           <AdminMarkdownField label="راهنمای خرید" value={form.seoContent} onChange={(seoContent) => setForm({ ...form, seoContent })} />
           <label className="form-row">
+            عنوان صفحه
+            <input value={form.h1} onChange={(e) => setForm({ ...form, h1: e.target.value })} />
+          </label>
+          <label className="form-row">
             عنوان سئو
             <input value={form.seoTitle} onChange={(e) => setForm({ ...form, seoTitle: e.target.value })} />
+          </label>
+          <label className="form-row">
+            عنوان صفحه ماگ
+            <input value={form.mugH1} onChange={(e) => setForm({ ...form, mugH1: e.target.value })} />
+          </label>
+          <label className="form-row">
+            عنوان سئو ماگ
+            <input value={form.mugSeoTitle} onChange={(e) => setForm({ ...form, mugSeoTitle: e.target.value })} />
           </label>
           <label className="form-row form-row--wide">
             توضیح سئو

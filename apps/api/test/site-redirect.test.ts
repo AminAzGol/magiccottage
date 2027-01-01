@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, test } from "node:test";
-import { canonicalMetadata, canonicalUrl, productMetadata, productPageDescription, productPageTitle, productTypePhrase, siteUrl } from "../../web/src/lib/seo.ts";
+import { canonicalMetadata, canonicalUrl, listingHeading, listingMetadata, listingSeoTitle, productMetadata, productPageDescription, productPageTitle, productTypePhrase, siteUrl } from "../../web/src/lib/seo.ts";
 import {
   PRODUCTION_SITE_ORIGIN,
   canonicalHostRedirectUrl,
@@ -166,6 +166,19 @@ describe("canonical metadata and crawl files", () => {
     assert.equal(metadata.openGraph?.title, metadata.title);
     assert.equal(metadata.openGraph?.description, metadata.description);
     assert.equal(metadata.alternates?.canonical, canonicalUrl("/product/شات-نقاشی"));
+    assert.equal(listingHeading({ name: "ماگ فانتزی", h1: "ماگ فانتزی سرامیکی" }), "ماگ فانتزی سرامیکی");
+    assert.equal(listingHeading({ name: "ماگ فانتزی", h1: "" }), "ماگ فانتزی");
+    assert.equal(listingSeoTitle({ name: "ماگ فانتزی", h1: "ماگ فانتزی سرامیکی", seoTitle: "" }), "ماگ فانتزی سرامیکی");
+    assert.equal(listingSeoTitle({ name: "هری پاتر", h1: "", seoTitle: "ماگ فانتزی سرامیکی هری پاتر" }), "ماگ فانتزی سرامیکی هری پاتر");
+    const listing = listingMetadata({
+      path: "/shop/mugs",
+      search: { q: "", tag: "", craft: "", sort: "newest", page: "1", minPrice: "", maxPrice: "", inStock: "", theme: "" },
+      title: "ماگ فانتزی سرامیکی",
+      description: "ماگ دست‌ساز",
+    });
+    assert.equal(listing.title, "ماگ فانتزی سرامیکی");
+    assert.equal(listing.openGraph?.title, "ماگ فانتزی سرامیکی");
+    assert.equal(listing.openGraph?.description, "ماگ دست‌ساز");
     assert.equal(`${siteUrl()}/sitemap.xml`, "https://magiccotage.ir/sitemap.xml");
     assert.equal(`${siteUrl()}/robots.txt`, "https://magiccotage.ir/robots.txt");
   });

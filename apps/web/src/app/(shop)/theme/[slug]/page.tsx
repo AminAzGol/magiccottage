@@ -3,7 +3,7 @@ import { getCategoryTree, getCollections, getProducts, getTheme, getThemes, shop
 import { applyConfiguredRedirect } from "@/lib/catalog-redirect";
 import { redirectCanonicalSlug } from "@/lib/canonical-slug";
 import { redirectMissingPage } from "@/lib/missing-page";
-import { listingMetadata } from "@/lib/seo";
+import { listingMetadata, listingSeoTitle } from "@/lib/seo";
 import { parseShopSearch } from "@/lib/shop-query";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ export async function generateMetadata({ params, searchParams }: PageProps) {
   return listingMetadata({
     path: `/theme/${slug}`,
     search,
-    title: theme?.seoTitle || theme?.name,
+    title: listingSeoTitle(theme),
     description: theme?.seoDescription || theme?.intro || undefined,
     indexable: theme?.isIndexable === true,
     empty: (products?.items.length ?? 0) === 0,

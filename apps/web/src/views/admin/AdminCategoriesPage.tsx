@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { normalizeSlug, SHELF_KIND_LABELS, SHELF_KINDS, type ShelfKind } from "@magic-cottage/shared";
+import { isMugThemeSlug, normalizeSlug, SHELF_KIND_LABELS, SHELF_KINDS, type ShelfKind } from "@magic-cottage/shared";
 import { api, formatApiError } from "../../lib/api";
 import { matchesQuery } from "../../lib/admin-search";
 import { AdminListBar } from "../../components/admin/AdminListBar";
@@ -11,7 +11,11 @@ import { ListingMediaField } from "../../components/admin/ListingMediaField";
 import { AdminCoverPhoto } from "../../components/admin/AdminCoverPhoto";
 import { AdminMarkdownField } from "../../components/admin/AdminMarkdownField";
 import { type MediaItem } from "../../lib/media";
-import type { Category, FaqItem } from "../../lib/types";
+import type { Category, FaqItem, ThemeCard } from "../../lib/types";
+
+type AdminTheme = ThemeCard & {
+  products?: { id: string; name: string }[];
+};
 
 const empty = {
   slug: "",
@@ -25,6 +29,7 @@ const empty = {
   showInNav: true,
   intro: "",
   seoContent: "",
+  h1: "",
   seoTitle: "",
   seoDescription: "",
   faq: [] as FaqItem[],
@@ -35,23 +40,51 @@ export function AdminCategoriesPage() {
   const client = useQueryClient();
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState<string | null>(null);
+  const [editingMugTheme, setEditingMugTheme] = useState<AdminTheme | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
   const list = useQuery({ queryKey: ["admin", "categories"], queryFn: () => api<Category[]>("/admin/categories") });
+  const themes = useQuery({ queryKey: ["admin", "themes"], queryFn: () => api<AdminTheme[]>("/admin/themes") });
   const rows = list.data ?? [];
+  const mugThemes = (themes.data ?? []).filter((theme) => isMugThemeSlug(theme.slug));
   const types = rows.filter((item) => item.kind !== "SUBCATEGORY");
   const filtered = rows.filter((item) => matchesQuery(query, item.name, item.slug, item.description, item.kind));
 
   function closeSheet() {
     setSheetOpen(false);
     setEditing(null);
+    setEditingMugTheme(null);
     setForm(empty);
   }
 
   const save = useMutation({
-    mutationFn: () =>
-      api(editing ? `/admin/categories/${editing}` : "/admin/categories", {
+    mutationFn: () => {
+      if (editingMugTheme) {
+        return api(`/admin/themes/${editingMugTheme.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            slug: editingMugTheme.slug,
+            name: form.name,
+            kind: editingMugTheme.kind,
+            intro: form.intro || null,
+            seoContent: form.seoContent || null,
+            faq: form.faq.filter((item) => item.question && item.answer),
+            h1: editingMugTheme.h1 || null,
+            seoTitle: editingMugTheme.seoTitle || null,
+            seoDescription: editingMugTheme.seoDescription || null,
+            mugH1: form.h1 || null,
+            mugSeoTitle: form.seoTitle || null,
+            sortOrder: editingMugTheme.sortOrder,
+            isActive: editingMugTheme.isActive !== false,
+            isIndexable: Boolean(editingMugTheme.isIndexable),
+            showInNav: editingMugTheme.showInNav !== false,
+            productIds: editingMugTheme.products?.map((product) => product.id),
+            mediaIds: editingMugTheme.media?.map((item) => item.id),
+          }),
+        });
+      }
+      return api(editing ? `/admin/categories/${editing}` : "/admin/categories", {
         method: editing ? "PATCH" : "POST",
         body: JSON.stringify({
           slug: form.slug,
@@ -65,19 +98,23 @@ export function AdminCategoriesPage() {
           showInNav: form.showInNav,
           intro: form.intro || null,
           seoContent: form.seoContent || null,
+          h1: form.h1 || null,
           seoTitle: form.seoTitle || null,
           seoDescription: form.seoDescription || null,
           faq: form.faq.filter((item) => item.question && item.answer),
           mediaIds: form.media.map((item) => item.id),
         }),
-      }),
+      });
+    },
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ["admin", "categories"] });
+      client.invalidateQueries({ queryKey: ["admin", "themes"] });
       closeSheet();
     },
   });
 
   function edit(item: Category) {
+    setEditingMugTheme(null);
     setEditing(item.id);
     setForm({
       slug: item.slug,
@@ -91,10 +128,30 @@ export function AdminCategoriesPage() {
       showInNav: item.showInNav !== false,
       intro: item.intro ?? "",
       seoContent: item.seoContent ?? "",
+      h1: item.h1 ?? "",
       seoTitle: item.seoTitle ?? "",
       seoDescription: item.seoDescription ?? "",
       faq: Array.isArray(item.faq) ? item.faq : [],
       media: item.media ?? [],
+    });
+    setSheetOpen(true);
+  }
+
+  function editMugTheme(theme: AdminTheme) {
+    setEditing(null);
+    setEditingMugTheme(theme);
+    setForm({
+      ...empty,
+      slug: theme.slug,
+      name: theme.name,
+      kind: "SUBCATEGORY",
+      intro: theme.intro ?? "",
+      seoContent: theme.seoContent ?? "",
+      h1: theme.mugH1 ?? "",
+      seoTitle: theme.mugSeoTitle ?? "",
+      seoDescription: theme.seoDescription ?? "",
+      faq: Array.isArray(theme.faq) ? theme.faq : [],
+      media: theme.media ?? [],
     });
     setSheetOpen(true);
   }
@@ -109,6 +166,7 @@ export function AdminCategoriesPage() {
         addLabel="قفسه تازه"
         onAdd={() => {
           setEditing(null);
+          setEditingMugTheme(null);
           setForm(empty);
           setSheetOpen(true);
         }}
@@ -117,7 +175,11 @@ export function AdminCategoriesPage() {
       {filtered.length === 0 ? <p className="admin-empty panel">قفسه‌ای پیدا نشد.</p> : null}
       <div className="admin-cards">
         {types
-          .filter((item) => filtered.includes(item) || (item.children ?? []).some((child) => filtered.some((row) => row.id === child.id)))
+          .filter((item) => {
+            if (filtered.includes(item)) return true;
+            if (item.slug === "mugs") return mugThemes.some((theme) => matchesQuery(query, theme.name, theme.slug));
+            return (item.children ?? []).some((child) => filtered.some((row) => row.id === child.id));
+          })
           .map((item) => (
             <article key={item.id} className="admin-card panel">
               <AdminCoverPhoto listing={item} name={item.name} />
@@ -137,7 +199,20 @@ export function AdminCategoriesPage() {
                     {Math.max(item._count?.primaryProducts ?? 0, item._count?.products ?? 0)} کالا
                   </span>
                 </div>
-                {(item.children ?? []).map((child) => {
+                {(item.slug === "mugs" ? mugThemes : item.children ?? []).map((child) => {
+                  if (item.slug === "mugs") {
+                    const theme = child as AdminTheme;
+                    return (
+                      <div key={theme.id} className="admin-card-row">
+                        <span>
+                          ↳ {theme.name} <span dir="auto">({theme.slug})</span>
+                        </span>
+                        <button type="button" onClick={() => editMugTheme(theme)}>
+                          ویرایش
+                        </button>
+                      </div>
+                    );
+                  }
                   const full = rows.find((row) => row.id === child.id) ?? child;
                   return (
                     <div key={child.id} className="admin-card-row">
@@ -174,7 +249,7 @@ export function AdminCategoriesPage() {
       </div>
       <AdminSheet
         open={sheetOpen}
-        title={editing ? "ویرایش قفسه" : "قفسه تازه"}
+        title={editingMugTheme ? "ویرایش فهرست ماگ" : editing ? "ویرایش قفسه" : "قفسه تازه"}
         onClose={closeSheet}
         footer={
           <>
@@ -182,7 +257,7 @@ export function AdminCategoriesPage() {
               انصراف
             </button>
             <button className="wax-seal" form="shelf-form" type="submit" disabled={save.isPending}>
-              {editing ? "ذخیره" : "افزودن"}
+              {editing || editingMugTheme ? "ذخیره" : "افزودن"}
             </button>
           </>
         }
@@ -245,6 +320,10 @@ export function AdminCategoriesPage() {
             <textarea value={form.intro} onChange={(e) => setForm({ ...form, intro: e.target.value })} />
           </label>
           <AdminMarkdownField label="راهنمای خرید" value={form.seoContent} onChange={(seoContent) => setForm({ ...form, seoContent })} />
+          <label className="form-row">
+            عنوان صفحه
+            <input value={form.h1} onChange={(e) => setForm({ ...form, h1: e.target.value })} />
+          </label>
           <label className="form-row">
             عنوان سئو
             <input value={form.seoTitle} onChange={(e) => setForm({ ...form, seoTitle: e.target.value })} />

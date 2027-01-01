@@ -226,6 +226,7 @@ const optionalFaq = z.array(faqItemSchema).max(20).nullable().optional();
 const optionalLongText = z.string().trim().max(20_000).nullable().optional();
 const optionalSeoTitle = z.string().trim().max(120).nullable().optional();
 const optionalSeoDescription = z.string().trim().max(320).nullable().optional();
+const optionalHeading = z.string().trim().max(120).nullable().optional();
 
 export const upsertCategorySchema = z.object({
   slug: slugField,
@@ -241,6 +242,7 @@ export const upsertCategorySchema = z.object({
   intro: optionalLongText,
   seoContent: optionalLongText,
   faq: optionalFaq,
+  h1: optionalHeading,
   seoTitle: optionalSeoTitle,
   seoDescription: optionalSeoDescription,
 });
@@ -269,8 +271,11 @@ export const upsertThemeSchema = z.object({
   intro: optionalLongText,
   seoContent: optionalLongText,
   faq: optionalFaq,
+  h1: optionalHeading,
   seoTitle: optionalSeoTitle,
   seoDescription: optionalSeoDescription,
+  mugH1: optionalHeading,
+  mugSeoTitle: optionalSeoTitle,
   sortOrder: z.number().int().min(0).max(100_000, BIG_NUMBER).default(0),
   isActive: z.boolean().optional(),
   isIndexable: z.boolean().optional(),
